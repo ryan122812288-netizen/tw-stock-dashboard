@@ -709,9 +709,9 @@ async function loadExtra(){const miss=watch.filter(c=>!D.stocks[c]);
   for(const c of miss){const s=await twseStock(c);if(s){D.stocks[c]=s;D.inst[c]=D.inst[c]||[]}}}
 let LIVE=null;
 function tradingNow(){const t=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*60000);const w=t.getDay(),m=t.getHours()*60+t.getMinutes();return w>0&&w<6&&m>=540&&m<=820}
-async function pullLive(){try{const j=await fetch('data/live.json?t='+Date.now()).then(r=>r.ok?r.json():null);if(!j||!j.q)return;LIVE=j;
+async function pullLive(){try{let j=null;try{j=await fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/live/live.json?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}if(!j||!j.q)j=await fetch('data/live.json?t='+Date.now()).then(r=>r.ok?r.json():null);if(!j||!j.q)return;LIVE=j;window.TWLIVE=j;try{window.EX&&EX.onLive&&EX.onLive(j)}catch(e){}
   const ix=j.q['t00'];const box=$('liveBox');
-  if(ix&&ix.p){box.hidden=false;const ch=ix.p-ix.y;const lab=tradingNow()?'盤中':'最新報價';box.innerHTML=`<b class="${sg(ch)}">${lab} ${fmt(ix.p,2)}　${pm(ch,2)}（${pm(ch/ix.y*100,2)}%）</b><span>報價時間 ${esc(ix.tm||'')}，${tradingNow()?'約有幾分鐘延遲，每分鐘自動刷新':'已收盤，開盤時間會每分鐘自動刷新'}</span>`}
+  if(ix&&ix.p){box.hidden=false;const ch=ix.p-ix.y;const lab=tradingNow()?'盤中':'最新報價';box.innerHTML=`<b class="${sg(ch)}">${lab} ${fmt(ix.p,2)}　${pm(ch,2)}（${pm(ch/ix.y*100,2)}%）</b><span>報價時間 ${esc(ix.tm||'')}，${tradingNow()?'GitHub 約每 1.5 分鐘抓一次，網頁每分鐘自動刷新':'已收盤，開盤時間會每分鐘自動刷新'}</span>`}
   document.querySelectorAll('.wl li').forEach(li=>{const b=li.querySelector('.pick');if(!b)return;const q=j.q[b.dataset.c];if(!q||!q.p||!q.y)return;const pc=(q.p/q.y-1)*100;
     const px=b.querySelector('.px'),pcs=b.querySelector('.pc');if(px)px.textContent=fmt(q.p,q.p<100?2:q.p<1000?1:0);if(pcs){pcs.className='pc '+sg(pc);pcs.textContent=pm(pc,2)+'%'+(tradingNow()?' 盤中':'')}});
 }catch(e){}}
