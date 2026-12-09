@@ -399,7 +399,7 @@ def fetch_futures():
 
 
 # ---------------------------------------------------------------- 美股
-US_SYMS = ["^DJI", "^GSPC", "^IXIC", "^SOX", "^VIX", "^TNX", "TSM", "NVDA", "AMD", "AVGO", "MU", "AAPL", "NQ=F", "ES=F", "^N225", "^KS11"]
+US_SYMS = ["^DJI", "^GSPC", "^IXIC", "^SOX", "^VIX", "^TNX", "TSM", "NVDA", "AMD", "AVGO", "MU", "AAPL", "NQ=F", "ES=F", "^N225", "^KS11", "UMC", "ASX", "CHT"]
 US_MAP = {"NVDA": "台積電、鴻海、廣達、緯創、緯穎", "AMD": "台積電、日月光、緯創", "AVGO": "台積電、ASIC 設計服務、網通",
           "MU": "南亞科、華邦電、記憶體模組", "AAPL": "鴻海、大立光、台積電、和碩", "TSM": "台積電本身（ADR，1 單位 = 5 股）"}
 
