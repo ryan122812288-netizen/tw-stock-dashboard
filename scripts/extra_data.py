@@ -528,3 +528,128 @@ def push(topic, title, body, tags="chart_with_upwards_trend", click=None):
         print("push ok")
     except Exception as e:  # noqa: BLE001
         print("  ! push failed", e, file=sys.stderr)
+
+
+# ---------------------------------------------------------------- 個股事件：重大訊息、股東會、個股新聞
+def fetch_material(hist_path):
+    """上市公司每日重大訊息（官方），每天累積，保留每家最近 30 天、最多 12 則。"""
+    U = _h()
+    r = U.get("https://openapi.twse.com.tw/v1/opendata/t187ap04_L")
+    H = U.load(hist_path, {})
+    if isinstance(r, list):
+        for x in r:
+            g = {k.strip(): v for k, v in x.items()}
+            c = str(g.get("公司代號", "")).strip()
+            if not CODE4.fullmatch(c):
+                continue
+            d = roc_ymd(str(g.get("發言日期", ""))[:3] + "/" + str(g.get("發言日期", ""))[3:5] + "/" + str(g.get("發言日期", ""))[5:7])
+            tm = str(g.get("發言時間", "")).zfill(6)
+            subj = re.sub(r"\s+", " ", str(g.get("主旨", ""))).strip()
+            desc = re.sub(r"\s+", " ", str(g.get("說明", ""))).strip()[:140]
+            item = [d, tm[:2] + ":" + tm[2:4], subj, desc]
+            lst = H.setdefault(c, [])
+            if not any(i[0] == item[0] and i[2] == item[2] for i in lst):
+                lst.append(item)
+    cut = (datetime.now() - timedelta(days=30)).strftime("%Y%m%d")
+    for c in list(H):
+        H[c] = sorted([i for i in H[c] if i[0] and i[0] >= cut], key=lambda i: (i[0], i[1]), reverse=True)[:12]
+        if not H[c]:
+            del H[c]
+    U.save(hist_path, H)
+    return H
+
+
+def fetch_agm(today):
+    U = _h()
+    r = U.get("https://openapi.twse.com.tw/v1/opendata/t187ap41_L")
+    out = {}
+    for x in r if isinstance(r, list) else []:
+        c = str(x.get("公司代號", "")).strip()
+        d = str(x.get("開會日期", "")).strip()
+        if not CODE4.fullmatch(c) or len(d) < 7:
+            continue
+        ymd = roc_ymd(d[:3] + "/" + d[3:5] + "/" + d[5:7])
+        if ymd and ymd >= today:
+            kind = "臨時會" if "臨時" in str(x.get("股東常(臨時)會", "")) else "常會"
+            out[c] = [ymd, kind, "改選董監" if str(x.get("是否改選董監", "")).strip() in ("是", "Y") else ""]
+    return out
+
+
+def news_codes(D):
+    codes = [r[0] for r in D.get("heat") or []][:150]
+    codes += D.get("watch") or []
+    for k in ("ov", "dt", "lt"):
+        codes += [x["c"] for x in (D.get("picks") or {}).get(k, [])]
+    codes += [a[0] for a in (D.get("regime") or {}).get("avoid", [])]
+    codes += [x["c"] for x in (D.get("screen") or {}).get("top", [])]
+    for k in ("fb", "fs", "tb", "ts"):
+        codes += [x[0] for x in (D.get("top") or {}).get(k, [])]
+    return list(dict.fromkeys(c for c in codes if CODE4.fullmatch(c or "")))[:260]
+
+
+def fetch_stock_news(codes, names):
+    U = _h()
+    import xml.etree.ElementTree as ET
+    from datetime import timezone
+    out = {}
+    for c in codes:
+        nm = names.get(c, "")
+        q = f'"{nm}" {c} when:7d' if nm else f"{c} 股票 when:7d"
+        url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": q, "hl": "zh-TW", "gl": "TW", "ceid": "TW:zh-Hant"})
+        body = U.get(url, as_json=False, pause=0.35, tries=2)
+        if not body:
+            continue
+        try:
+            root = ET.fromstring(body)
+        except ET.ParseError:
+            continue
+        items, seen = [], set()
+        for it in root.iter("item"):
+            title = (it.findtext("title") or "").strip()
+            base = re.sub(r"\s+-\s+[^-]+$", "", title)
+            link = (it.findtext("link") or "").strip()
+            src = (it.findtext("source") or "").strip()
+            if not base or base[:20] in seen or not link.startswith("https://"):
+                continue
+            if nm and nm[:2] not in base and c not in base:
+                continue
+            seen.add(base[:20])
+            try:
+                dt = datetime.strptime((it.findtext("pubDate") or "")[:25], "%a, %d %b %Y %H:%M:%S").replace(tzinfo=timezone.utc).astimezone(U.TW)
+            except ValueError:
+                continue
+            p = sum(k in base for k in U.POS); n = sum(k in base for k in U.NEG)
+            items.append([dt.strftime("%m/%d %H:%M"), "利多" if p > n else "利空" if n > p else "中性", base[:90], src, link, dt.timestamp()])
+        items.sort(key=lambda x: -x[5])
+        if items:
+            out[c] = [i[:5] for i in items[:6]]
+    return out
+
+
+def build_events(D, data_dir, with_news=True):
+    U = _h()
+    path = os.path.join(data_dir, "events.json")
+    E = U.load(path, {})
+    today = D["asof"].replace("-", "")
+    try:
+        E["mi"] = fetch_material(os.path.join(data_dir, "mi_hist.json"))
+    except Exception as e:  # noqa: BLE001
+        print("  ! material failed", e, file=sys.stderr)
+    try:
+        agm = fetch_agm(today)
+        if agm:
+            E["agm"] = agm
+    except Exception as e:  # noqa: BLE001
+        print("  ! agm failed", e, file=sys.stderr)
+    if with_news:
+        try:
+            nw = fetch_stock_news(news_codes(D), D.get("names") or {})
+            if nw:
+                E["news"] = nw
+                E["newsAt"] = U.now_tw().strftime("%m/%d %H:%M")
+        except Exception as e:  # noqa: BLE001
+            print("  ! stock news failed", e, file=sys.stderr)
+    E["asof"] = D["asof"]
+    E["updated"] = U.now_tw().strftime("%Y-%m-%d %H:%M")
+    U.save(path, E)
+    return {"mi": len(E.get("mi", {})), "agm": len(E.get("agm", {})), "news": len(E.get("news", {}))}

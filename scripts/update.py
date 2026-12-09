@@ -259,6 +259,8 @@ def build(full_prev):
         D["names"] = {c: o["n"] for c, o in D0.items() if re.fullmatch(r"\d{4,6}[A-Z]?", c)}
         D["track"] = safe(X.track_record, os.path.join(DATA, "picks_hist.json"), last_ymd, tdays, LAST_DAYS, D.get("picks"))
     D["regime"] = safe(X.regime, D, os.path.join(DATA, "regime_hist.json"), CFG)
+    print("events: material / agm / stock news…")
+    print("  events", safe(X.build_events, D, DATA, True))
     D["updated"] = now_tw().strftime("%Y-%m-%d %H:%M")
     D["watch"] = WATCH
     return D
@@ -690,6 +692,10 @@ def main():
         if pc:
             prev["pc"] = pc
         refresh_regime(prev)
+        try:
+            print("  events", X.build_events(prev, DATA, False))
+        except Exception as e:  # noqa: BLE001
+            print("  ! events failed", e, file=sys.stderr)
         attach_claude(prev)
         prev["updated"] = now_tw().strftime("%Y-%m-%d %H:%M")
         save(path, prev)
