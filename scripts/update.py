@@ -222,6 +222,8 @@ def build(full_prev):
         except Exception as e:  # noqa: BLE001
             print("  !", f.__name__, "failed:", e, file=sys.stderr)
             return None
+    print("sparklines…")
+    D["spark"] = safe(fetch_sparks, D, months) or {}
     D["fut"] = safe(fetch_futures) or full_prev.get("fut")
     us = safe(fetch_us, D["index"])
     D["usx"] = us or full_prev.get("usx")
@@ -316,6 +318,25 @@ def make_picks(DAYS, F, Tt, V, F1, T1, d0):
             lt.append({**base, "s3": round((20 - pe) * 2 + y * 5 + min((f[1] + t[1]) / (o["v"] * 20) * 100, 20) + max(min(base["r60"], 30), -10) * .5)})
     ov.sort(key=lambda x: -x["s"]); dl.sort(key=lambda x: -x["s2"]); lt.sort(key=lambda x: -x["s3"])
     return {"nov": len(ov), "ndt": len(dl), "nlt": len(lt), "ov": ov[:15], "dt": dl[:15], "lt": lt[:15]}
+
+
+def fetch_sparks(D, months):
+    """排行與選股清單裡每檔股票的近 30 日收盤，給網頁畫走勢小圖。"""
+    codes = []
+    for x in (D.get("screen") or {}).get("top", []) + (D.get("screen") or {}).get("bot", []):
+        codes.append(x["c"])
+    for k in ("ov", "dt", "lt"):
+        for x in (D.get("picks") or {}).get(k, []):
+            codes.append(x["c"])
+    out = {}
+    for c in dict.fromkeys(codes):
+        if c in D["stocks"]:
+            out[c] = [r[4] for r in D["stocks"][c]["r"][-30:]]
+            continue
+        s = fetch_stock(c, months[-2:])
+        if s["r"]:
+            out[c] = [r[4] for r in s["r"][-30:]]
+    return out
 
 
 # ---------------------------------------------------------------- 期交所
@@ -554,6 +575,11 @@ def main():
         news = fetch_news()
         if news:
             prev["news"] = news
+        try:
+            import us_update
+            us_update.main()
+        except Exception as e:  # noqa: BLE001
+            print("  ! us dashboard failed:", e, file=sys.stderr)
         if prev.get("index"):
             if us:
                 us_view(prev["usx"])
