@@ -1,0 +1,51 @@
+name: 自動更新股市資料
+
+on:
+  schedule:
+    - cron: "*/10 1-5 * * 1-5"   # 台灣時間 09:00–13:59 盤中，每 10 分鐘
+    - cron: "40 7 * * 1-5"       # 台灣時間 15:40 盤後（三大法人公布後）
+    - cron: "20 9 * * 1-5"       # 台灣時間 17:20 再補一次
+    - cron: "15 22 * * 1-5"      # 台灣時間隔天 06:15，美股收盤後
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "full / live / us"
+        default: "full"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 抓資料
+        run: |
+          MODE="${{ github.event.inputs.mode }}"
+          if [ -z "$MODE" ]; then
+            case "${{ github.event.schedule }}" in
+              "*/10 1-5 * * 1-5") MODE=live ;;
+              "15 22 * * 1-5") MODE=us ;;
+              *) MODE=full ;;
+            esac
+          fi
+          echo "mode=$MODE"
+          python scripts/update.py "$MODE"
+      - name: 存檔
+        run: |
+          git config user.name "stock-bot"
+          git config user.email "stock-bot@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "沒有新資料"; exit 0; fi
+          git commit -m "更新資料 $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')"
+          git pull --rebase
+          git push
