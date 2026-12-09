@@ -14,6 +14,7 @@ import urllib.request, urllib.parse
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
+sys.modules.setdefault("update", sys.modules[__name__])
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 TW = timezone(timedelta(hours=8))
@@ -166,7 +167,7 @@ def build(full_prev):
     d20 = days[-20:]
     D["inst"] = {c: [] for c in WATCH}
     D["mkt"] = []
-    F, Tt, F1, T1 = {}, {}, {}, {}
+    F, Tt, F1, T1, DL, FS = {}, {}, {}, {}, {}, {}
     for i, d in enumerate(d20):
         ds = md_to_ymd(d, t0)
         r = get(f"{TWSE}/rwd/zh/fund/T86?date={ds}&selectType=ALLBUT0999&response=json")
@@ -180,11 +181,13 @@ def build(full_prev):
                 c = x[0].strip()
                 if d == last:
                     F1[c] = num(x[4]) or 0; T1[c] = num(x[10]) or 0
-                F.setdefault(c, [0, 0]); Tt.setdefault(c, [0, 0])
-                f, tv = num(x[4]) or 0, num(x[10]) or 0
-                F[c][1] += f; Tt[c][1] += tv
+                F.setdefault(c, [0, 0]); Tt.setdefault(c, [0, 0]); DL.setdefault(c, [0, 0])
+                f, tv, dv = num(x[4]) or 0, num(x[10]) or 0, num(x[11]) or 0
+                F[c][1] += f; Tt[c][1] += tv; DL[c][1] += dv
                 if i >= len(d20) - 5:
-                    F[c][0] += f; Tt[c][0] += tv
+                    F[c][0] += f; Tt[c][0] += tv; DL[c][0] += dv
+                sgn = (f > 0) - (f < 0); prev_s = FS.get(c, 0)
+                FS[c] = (prev_s + sgn if sgn and (prev_s > 0) == (sgn > 0) and prev_s else sgn)
             if d == last:
                 L = [{"c": x[0].strip(), "n": x[1].strip(), "f": round(num(x[4]) / 1000), "t": round(num(x[10]) / 1000)} for x in r["data"] if not x[0].startswith("00")]
                 top = lambda k, s: [[o["c"], o["n"], o[k]] for o in sorted(L, key=lambda o: s * o[k], reverse=True)[:10]]
@@ -200,6 +203,9 @@ def build(full_prev):
     bw = get(f"{TWSE}/rwd/zh/afterTrading/BWIBBU_d?date={last_ymd}&selectType=ALL&response=json")
     V = {x[0]: [num(x[3]), num(x[5]), num(x[6])] for x in (bw or {}).get("data", []) or []}
     D["val"] = {c: V[c] for c in WATCH if c in V}
+    D["valAll"] = V
+    k = lambda v: round(v / 1000)
+    D["instAll"] = {c: [k(F[c][0]), k(F[c][1]), k(Tt[c][0]), k(Tt[c][1]), k(DL[c][0]), k(DL[c][1]), FS.get(c, 0)] for c in F}
     mi = get(f"{TWSE}/rwd/zh/afterTrading/MI_INDEX?date={last_ymd}&type=IND&response=json")
     D["sect"] = []
     if mi and mi.get("tables"):
@@ -230,6 +236,29 @@ def build(full_prev):
     D["news"] = safe(fetch_news) or full_prev.get("news", [])
     D["cal"] = CFG.get("calendar", [])
     D["analysis"] = safe(auto_analysis, D) or full_prev.get("analysis", {"stocks": {}})
+    print("extra: risk / margin / pc / revenue / tdcc / exright / heat / track / regime…")
+    import extra_data as X
+    tdays = [md_to_ymd(d, t0) for d in days]
+    D["risk"] = safe(X.fetch_risk, tdays) or full_prev.get("risk")
+    D["margin"] = safe(X.fetch_margin, last_ymd) or full_prev.get("margin")
+    D["pc"] = safe(X.fetch_pc) or full_prev.get("pc")
+    rv = safe(X.fetch_revenue) or (None, {})
+    rev, ind = rv
+    if rev:
+        hi = safe(X.rev_history, os.path.join(DATA, "rev_hist.json"), rev) or {}
+        D["rev"] = {c: v + [bool(hi.get(c))] for c, v in rev.items()}
+        D["ind"] = ind
+    else:
+        D["rev"] = full_prev.get("rev"); D["ind"] = full_prev.get("ind", {})
+        ind = D["ind"] or {}
+    D["big"] = safe(X.fetch_tdcc, os.path.join(DATA, "tdcc_hist.json")) or full_prev.get("big")
+    D["exr"] = (safe(X.fetch_exright) or full_prev.get("exr") or [])[:120]
+    D0 = (globals().get("LAST_DAYS") or {}).get(0) or {}
+    if D0:
+        D["heat"], D["close"] = X.heat_and_close(D0, ind or {})
+        D["names"] = {c: o["n"] for c, o in D0.items() if re.fullmatch(r"\d{4,6}[A-Z]?", c)}
+        D["track"] = safe(X.track_record, os.path.join(DATA, "picks_hist.json"), last_ymd, tdays, LAST_DAYS, D.get("picks"))
+    D["regime"] = safe(X.regime, D, os.path.join(DATA, "regime_hist.json"), CFG)
     D["updated"] = now_tw().strftime("%Y-%m-%d %H:%M")
     D["watch"] = WATCH
     return D
@@ -239,6 +268,8 @@ def screener(days, t0, F, Tt, V, F1=None, T1=None, out_picks=None):
     L = len(days) - 1
     pick = lambda back: md_to_ymd(days[L - back], t0)
     DAYS = {b: fetch_day_all(pick(b)) for b in (0, 1, 2, 3, 4, 5, 20, min(60, L))}
+    global LAST_DAYS
+    LAST_DAYS = DAYS
     D0, D5, D20, D60 = DAYS[0], DAYS[5], DAYS[20], DAYS[min(60, L)]
     if out_picks is not None:
         try:
@@ -366,7 +397,7 @@ def fetch_futures():
 
 
 # ---------------------------------------------------------------- 美股
-US_SYMS = ["^DJI", "^GSPC", "^IXIC", "^SOX", "^VIX", "^TNX", "TSM", "NVDA", "AMD", "AVGO", "MU", "AAPL"]
+US_SYMS = ["^DJI", "^GSPC", "^IXIC", "^SOX", "^VIX", "^TNX", "TSM", "NVDA", "AMD", "AVGO", "MU", "AAPL", "NQ=F", "ES=F", "^N225", "^KS11"]
 US_MAP = {"NVDA": "台積電、鴻海、廣達、緯創、緯穎", "AMD": "台積電、日月光、緯創", "AVGO": "台積電、ASIC 設計服務、網通",
           "MU": "南亞科、華邦電、記憶體模組", "AAPL": "鴻海、大立光、台積電、和碩", "TSM": "台積電本身（ADR，1 單位 = 5 股）"}
 
@@ -561,12 +592,108 @@ def live():
         print("live: no quotes")
 
 
+PUSH_STATE = os.path.join(DATA, "push_state.json")
+SITE = CFG.get("site", "")
+
+
+def pushed_once(key):
+    st = load(PUSH_STATE, {})
+    if st.get(key):
+        return True
+    st[key] = now_tw().strftime("%H:%M")
+    if len(st) > 60:
+        st = dict(sorted(st.items())[-60:])
+    save(PUSH_STATE, st)
+    return False
+
+
+def push_close(D):
+    import extra_data as X
+    topic = CFG.get("ntfy")
+    R = D.get("regime")
+    if not topic or not R or pushed_once("close-" + D["asof"]):
+        return
+    nm = {"ov": "隔日沖", "dt": "當沖", "sw": "波段", "lt": "長期"}
+    lines = ["｜".join(f"{nm[k]} {R[k]['l']}({R[k]['s']})" for k in nm)]
+    P = D.get("picks") or {}
+    if P.get("ov"):
+        lines.append("隔日沖符合：" + "、".join(f"{x['n']}{x['c']}" for x in P["ov"][:4]))
+    if R.get("avoid"):
+        lines.append("先不要碰：" + "、".join(f"{x[1]}" for x in R["avoid"][:5]))
+    if R.get("events"):
+        lines.append("事件：" + "、".join(e[1] for e in R["events"][:3]))
+    lines.append("只是環境判斷與條件篩選，不是買賣建議")
+    X.push(topic, f"台股盤後 {D['asof'][5:]} 玩法雷達", "\n".join(lines), click=SITE or None)
+
+
+def push_pre(D):
+    import extra_data as X
+    topic = CFG.get("ntfy")
+    us = D.get("usx") or {}
+    S = us.get("series") or {}
+    if not topic or "^SOX" not in S or pushed_once("pre-" + now_tw().strftime("%Y-%m-%d")):
+        return
+    if now_tw().weekday() >= 5:
+        return
+    c = lambda k: (S[k][-1][1] / S[k][-2][1] - 1) * 100 if k in S and len(S[k]) > 1 else None
+    parts = []
+    for k, n in (("^SOX", "費半"), ("^IXIC", "那斯達克"), ("TSM", "台積電ADR"), ("NVDA", "輝達")):
+        v = c(k)
+        if v is not None:
+            parts.append(f"{n} {v:+.1f}%")
+    if us.get("adrPrem") is not None:
+        parts.append(f"ADR溢價 {us['adrPrem']:+.1f}%")
+    if "^VIX" in S:
+        parts.append(f"VIX {S['^VIX'][-1][1]:.1f}")
+    body = "、".join(parts)
+    R = D.get("regime") or {}
+    if R.get("events"):
+        body += "\n今天事件：" + "、".join(e[1] for e in R["events"][:3])
+    X.push(topic, "台股盤前：美股收盤重點", body, tags="sunrise", click=SITE or None)
+
+
+def refresh_regime(D):
+    import extra_data as X
+    try:
+        D["regime"] = X.regime(D, os.path.join(DATA, "regime_hist.json"), CFG)
+    except Exception as e:  # noqa: BLE001
+        print("  ! regime failed:", e, file=sys.stderr)
+
+
+def attach_claude(D):
+    keep = load(os.path.join(DATA, "claude.json"), {})
+    if keep.get("regime"):
+        D["regimeAI"] = keep["regime"]
+    return keep
+
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "full"
     path = os.path.join(DATA, "data.json")
     prev = load(path, {})
     if mode == "live":
         live()
+        return
+    if mode == "night":  # 晚上補融資融券、處置注意（證交所較晚公布）
+        import extra_data as X
+        if not prev.get("index"):
+            return
+        last_ymd = prev["asof"].replace("-", "")
+        tdays = [md_to_ymd(d, now_tw()) for d in [x[0] for x in prev["index"]]]
+        mg = X.fetch_margin(last_ymd)
+        if mg:
+            prev["margin"] = mg
+        rk = X.fetch_risk(tdays)
+        if rk:
+            prev["risk"] = rk
+        pc = X.fetch_pc()
+        if pc:
+            prev["pc"] = pc
+        refresh_regime(prev)
+        attach_claude(prev)
+        prev["updated"] = now_tw().strftime("%Y-%m-%d %H:%M")
+        save(path, prev)
+        print("night ok", bool(mg))
         return
     if mode == "us":
         us = fetch_us(prev.get("index"))
@@ -583,13 +710,16 @@ def main():
         if prev.get("index"):
             if us:
                 us_view(prev["usx"])
+            refresh_regime(prev)
+            attach_claude(prev)
             prev["updated"] = now_tw().strftime("%Y-%m-%d %H:%M")
             save(path, prev)
+            push_pre(prev)
         print("us ok")
         return
     D = build(prev)
     # 保留 Claude 寫的分析（如果有，而且資料日期相同）
-    keep = load(os.path.join(DATA, "claude.json"), {})
+    keep = attach_claude(D)
     if keep.get("asof") == D["asof"]:
         for k, v in keep.get("stocks", {}).items():
             D["analysis"]["stocks"][k] = v
@@ -601,6 +731,8 @@ def main():
             D["news"] = keep["news"] + D["news"]
     save(path, D)
     print("full ok", D["asof"], len(D["stocks"]), "stocks")
+    if now_tw().hour >= 17:
+        push_close(D)
 
 
 if __name__ == "__main__":
