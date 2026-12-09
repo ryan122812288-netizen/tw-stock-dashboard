@@ -475,6 +475,8 @@ def regime(D, hist_path, cfg):
     lab = lambda v: "適合" if v >= 62 else "中性" if v >= 45 else "先觀望"
     for k in R:
         R[k]["l"] = lab(R[k]["s"])
+    if R["lt"]["l"] == "適合":
+        R["lt"]["l"] = "可以分批"
         R[k]["why"] = [w for w in R[k]["why"] if w][:5]
 
     # 先不要碰
