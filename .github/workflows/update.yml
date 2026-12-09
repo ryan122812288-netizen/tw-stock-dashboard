@@ -2,7 +2,6 @@ name: 自動更新股市資料
 
 on:
   schedule:
-    - cron: "*/10 1-5 * * 1-5"   # 台灣時間 09:00–13:59 盤中，每 10 分鐘
     - cron: "40 7 * * 1-5"       # 台灣時間 15:40 盤後（三大法人公布後）
     - cron: "20 9 * * 1-5"       # 台灣時間 17:20 再補一次
     - cron: "15 22 * * 1-5"      # 台灣時間隔天 06:15，美股收盤後
@@ -36,7 +35,6 @@ jobs:
           MODE="${{ github.event.inputs.mode }}"
           if [ -z "$MODE" ]; then
             case "${{ github.event.schedule }}" in
-              "*/10 1-5 * * 1-5") MODE=live ;;
               "15 22 * * 1-5") MODE=us ;;
               "30 13 * * 1-5") MODE=night ;;
               *) MODE=full ;;

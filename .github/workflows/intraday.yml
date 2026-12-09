@@ -1,0 +1,30 @@
+name: 盤中即時清單
+
+on:
+  schedule:
+    - cron: "50 0 * * 1-5"   # 台灣時間 08:50 開始，一路跑到 13:36
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: intraday
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 盤中每 90 秒更新
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LIVE_INTERVAL: "90"
+        run: python -u scripts/intraday.py
