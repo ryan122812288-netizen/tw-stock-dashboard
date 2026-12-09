@@ -76,7 +76,7 @@ function section(id,html,after,before){const s=document.createElement('section')
 const NM={ov:'隔日沖',dt:'當沖',sw:'波段',lt:'長期'};
 function renderRegime(){const d=D(),R=d.regime;const el=$('regime');if(!el)return;
   if(!R){el.querySelector('.wrap').innerHTML='<h2>玩法雷達</h2><p class="note">下一次盤後更新後就會出現。</p>';return}
-  const cls=l=>l==='適合'?'ok':l==='先觀望'?'no':'mid';
+  const cls=l=>l==='適合'||l==='可以分批'?'ok':l==='先觀望'?'no':'mid';
   const cards=Object.keys(NM).map(k=>{const x=R[k];return `<div class="rc ${cls(x.l)}"><h3>${NM[k]}<span class="num mute" style="font-size:14px">${x.s} 分</span></h3><div class="lb">${esc(x.l)}</div><div class="meter"><i style="width:${x.s}%"></i></div><ul>${x.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`}).join('');
   const AI=d.regimeAI;let ai='';
   if(AI){const stale=AI.date&&AI.date<R.asof;ai=`<div class="aibox"><h3>Claude 今日研判 <span class="note" style="font-weight:400">${esc(AI.date||'')}${stale?'（比資料舊，僅供參考）':''}</span></h3>${(AI.text||[]).map(p=>`<p>${esc(p)}</p>`).join('')}
