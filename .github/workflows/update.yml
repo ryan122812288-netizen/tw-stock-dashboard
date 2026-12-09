@@ -6,10 +6,11 @@ on:
     - cron: "40 7 * * 1-5"       # 台灣時間 15:40 盤後（三大法人公布後）
     - cron: "20 9 * * 1-5"       # 台灣時間 17:20 再補一次
     - cron: "15 22 * * 1-5"      # 台灣時間隔天 06:15，美股收盤後
+    - cron: "30 13 * * 1-5"      # 台灣時間 21:30，補融資融券、處置注意
   workflow_dispatch:
     inputs:
       mode:
-        description: "full / live / us"
+        description: "full / live / us / night"
         default: "full"
 
 permissions:
@@ -37,6 +38,7 @@ jobs:
             case "${{ github.event.schedule }}" in
               "*/10 1-5 * * 1-5") MODE=live ;;
               "15 22 * * 1-5") MODE=us ;;
+              "30 13 * * 1-5") MODE=night ;;
               *) MODE=full ;;
             esac
           fi
