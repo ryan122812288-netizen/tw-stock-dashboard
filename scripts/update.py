@@ -216,12 +216,18 @@ def build(full_prev):
     PK = {}
     D["screen"] = screener(days, t0, F, Tt, V, F1, T1, PK)
     D["picks"] = PK
-    D["fut"] = fetch_futures() or full_prev.get("fut")
-    us = fetch_us(D["index"])
+    def safe(f, *a):
+        try:
+            return f(*a)
+        except Exception as e:  # noqa: BLE001
+            print("  !", f.__name__, "failed:", e, file=sys.stderr)
+            return None
+    D["fut"] = safe(fetch_futures) or full_prev.get("fut")
+    us = safe(fetch_us, D["index"])
     D["usx"] = us or full_prev.get("usx")
-    D["news"] = fetch_news() or full_prev.get("news", [])
+    D["news"] = safe(fetch_news) or full_prev.get("news", [])
     D["cal"] = CFG.get("calendar", [])
-    D["analysis"] = auto_analysis(D)
+    D["analysis"] = safe(auto_analysis, D) or full_prev.get("analysis", {"stocks": {}})
     D["updated"] = now_tw().strftime("%Y-%m-%d %H:%M")
     D["watch"] = WATCH
     return D
@@ -233,7 +239,10 @@ def screener(days, t0, F, Tt, V, F1=None, T1=None, out_picks=None):
     DAYS = {b: fetch_day_all(pick(b)) for b in (0, 1, 2, 3, 4, 5, 20, min(60, L))}
     D0, D5, D20, D60 = DAYS[0], DAYS[5], DAYS[20], DAYS[min(60, L)]
     if out_picks is not None:
-        out_picks.update(make_picks(DAYS, F, Tt, V, F1 or {}, T1 or {}, pick(0)))
+        try:
+            out_picks.update(make_picks(DAYS, F, Tt, V, F1 or {}, T1 or {}, pick(0)))
+        except Exception as e:  # noqa: BLE001
+            print("  ! picks failed:", e, file=sys.stderr)
     U = []
     for c, o in D0.items():
         if not re.fullmatch(r"[1-9]\d{3}", c) or not o["c"] or not o["a"] or o["a"] < 2e8:
@@ -283,7 +292,7 @@ def make_picks(DAYS, F, Tt, V, F1, T1, d0):
             continue
         prev = o["c"] - o["d"]
         last5 = [DAYS[b].get(c) for b in range(5)]
-        if not prev or not all(last5):
+        if not prev or not all(last5) or any(x.get(k) is None for x in last5 for k in ("c", "h", "l", "v", "a")):
             continue
         vavg = sum(x["v"] or 0 for x in last5[1:]) / 4
         aavg = sum(x["a"] or 0 for x in last5) / 5
