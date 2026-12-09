@@ -143,7 +143,8 @@ def main():
         except Exception as e:  # noqa: BLE001
             print("  ! loop error", e, file=sys.stderr)
         t = U.now_tw()
-        if once or t.hour * 60 + t.minute > 13 * 60 + 36:
+        mm = t.hour * 60 + t.minute
+        if once or mm > 13 * 60 + 36 or mm < 8 * 60 + 30 or t.weekday() >= 5:
             break
         time.sleep(max(10, INTERVAL - (time.time() - t0)))
 
