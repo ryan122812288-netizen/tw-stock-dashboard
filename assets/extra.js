@@ -64,6 +64,12 @@ const st=document.createElement('style');st.textContent=`
 .evbox ul{list-style:none;margin:0;padding:0}.evbox li{padding:5px 0;border-bottom:1px solid var(--soft);font-size:14px;display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px}
 .evbox li .d{font-family:Archivo,sans-serif;color:var(--mute);font-size:13px}.evbox a{color:inherit;text-underline-offset:3px}
 .evbox .s{font-size:12px;color:var(--mute)}
+.lvcard{margin:12px 0;padding:12px 14px;background:var(--panel);border-left:4px solid var(--ink)}
+.lvcard .top{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}.lvcard .top b{font-family:Archivo,sans-serif;font-size:28px}
+.lvg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}@media(max-width:640px){.lvg{grid-template-columns:1fr}}
+.lvg>div{background:var(--bg);padding:10px;border-top:3px solid var(--mute)}.lvg .buy{border-color:#2f7de1}.lvg .sell{border-color:var(--up)}.lvg .lvl{border-color:var(--mute)}
+.lvg h5{margin:0 0 6px;font-size:14px}.lvg table{font-size:14px}.lvg td.n{font-size:15px}
+.lvus{margin-top:10px;font-size:14px}.lvus button{border:0;background:none;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit;padding:0}
 `;document.head.appendChild(st);
 
 /* ---------- 標籤 ---------- */
@@ -199,8 +205,9 @@ function exCard(c){const d=D();const m=((d.margin||{}).s||{})[c],rv=(d.rev||{})[
   const exr=ex.length?`<p class="note">除權息：${ex.map(x=>`${x[0].slice(4,6)}/${x[0].slice(6)} 除${esc(x[3])}${x[4]?`，現金 ${fmt(x[4],2)} 元`:''}`).join('；')}</p>`:'';
   return `<div class="excard"><h3>籌碼與基本面補充</h3><div class="g4">${g.join('')}</div>${warn}${exr}<p class="note">融資融券是 ${esc((d.margin||{}).date||'')} 的資料、千張大戶是集保 ${esc((d.big||{}).week||'')} 那週。</p></div>`}
 function hookDetail(){const det=$('detail');if(!det)return;const add=()=>{if(det.querySelector('.excard'))return;const c=window.TWCUR||'';if(!c)return;const h=exCard(c);if(h)det.insertAdjacentHTML('beforeend',h)};
+  const addLv=()=>{const c=window.TWCUR||'';if(!c||det.querySelector('.lvcard'))return;const st=(D().stocks||{})[c];const r=st&&st.r;if(!r||r.length<30)return;const anchor=det.querySelector('.chips')||det.querySelector('.dhead');const h=twCard(c,r).html;if(anchor)anchor.insertAdjacentHTML('afterend',h);else det.insertAdjacentHTML('afterbegin',h)};
   const addEv=()=>{const c=window.TWCUR||'';if(!c||det.querySelector('.evbox'))return;loadEvents().then(E=>{if(!det.querySelector('.evbox')&&window.TWCUR===c)det.insertAdjacentHTML('beforeend',evHTML(c,E))})};
-  new MutationObserver(()=>{add();addEv()}).observe(det,{childList:true});add();addEv()}
+  new MutationObserver(()=>{addLv();add();addEv()}).observe(det,{childList:true});addLv();add();addEv()}
 
 /* ---------- 除權息預告（行事曆旁） ---------- */
 function renderExr(){const d=D();const cal=$('calList');if(!cal||!d.exr||$('exrList'))return;let today='';try{today=d.asof.replace(/-/g,'')}catch(e){}
@@ -256,8 +263,54 @@ function evHTML(c,E){const d=D();const past=[],future=[];
   <p class="s" style="margin:6px 0 0">公司公告來自證交所每日重大訊息、新聞來自 Google 新聞（利多利空用關鍵字判斷）${E.newsAt?'，新聞更新於 '+esc(E.newsAt):''}。</p></div>`}
 function hookQuick(){document.addEventListener('click',e=>{const q=e.target.closest('[data-q]');if(q)EX.qCode=q.dataset.q;else if(e.target.closest('[data-uq]'))EX.qCode=null},true);
   if(window.TWQ&&!window.TWQ._ex){const o=window.TWQ;window.TWQ=c=>{EX.qCode=c;return o(c)};window.TWQ._ex=1}
-  let busy=false;new MutationObserver(()=>{if(busy)return;const b=document.querySelector('.qv-body');const c=EX.qCode;if(!b||!c||b.querySelector('.evbox')||!b.children.length)return;busy=true;
-    loadEvents().then(E=>{if(!b.querySelector('.evbox')&&EX.qCode===c){const first=b.firstElementChild;if(first)first.insertAdjacentHTML('afterend',evHTML(c,E));else b.insertAdjacentHTML('afterbegin',evHTML(c,E))}busy=false})}).observe(document.body,{childList:true,subtree:true})}
+  let busy=false;new MutationObserver(()=>{if(busy)return;const b=document.querySelector('.qv-body');const c=EX.qCode;if(b&&c&&b.querySelector('.qv-head'))try{EX.ensureQuickCard(b,c)}catch(e){console.warn(e)}if(!b||!c||b.querySelector('.evbox')||!b.children.length)return;busy=true;
+    loadEvents().then(E=>{if(!b.querySelector('.evbox')&&EX.qCode===c){const first=b.querySelector('.lvcard')||b.firstElementChild;if(first)first.insertAdjacentHTML('afterend',evHTML(c,E));else b.insertAdjacentHTML('afterbegin',evHTML(c,E))}busy=false})}).observe(document.body,{childList:true,subtree:true})}
+
+/* ---------- 價位卡：現價、支撐壓力、買點、停損、目標、賣點、ADR 與相關美股 ---------- */
+const ADR={'2330':['TSM',5],'2303':['UMC',5],'3711':['ASX',2],'2412':['CHT',10]};
+function tick(v,us){if(us)return Math.round(v*100)/100;const t=v<10?.01:v<50?.05:v<100?.1:v<500?.5:v<1000?1:5;return Math.round(v/t)*t}
+function levels(r,p,us){const c=r.map(z=>z[4]),L=r.length-1;const sma=n=>c.length>=n?c.slice(-n).reduce((a,b)=>a+b,0)/n:null;
+  const hi=n=>Math.max(...r.slice(-n).map(z=>z[2])),lo=n=>Math.min(...r.slice(-n).map(z=>z[3]));
+  let tr=[];for(let i=Math.max(1,L-13);i<=L;i++)tr.push(Math.max(r[i][2]-r[i][3],Math.abs(r[i][2]-c[i-1]),Math.abs(r[i][3]-c[i-1])));const atr=tr.reduce((a,b)=>a+b,0)/tr.length;
+  const m5=sma(5),m20=sma(20),m60=sma(60);p=p||c[L];
+  const cand=[['20 日線',m20],['60 日線',m60],['5 日線',m5],['近 20 日低點',lo(20)],['近 60 日低點',lo(Math.min(60,r.length))],['近 20 日高點',hi(20)],['近 60 日高點',hi(Math.min(60,r.length))],['昨天最高',r[L-1][2]],['昨天最低',r[L-1][3]]].filter(x=>x[1]);
+  const uniq=a=>{const o=[];a.forEach(x=>{if(!o.some(y=>Math.abs(y[1]/x[1]-1)<0.008))o.push(x)});return o};
+  let sup=uniq(cand.filter(x=>x[1]<p*0.998).sort((a,b)=>b[1]-a[1])).slice(0,2),res=uniq(cand.filter(x=>x[1]>p*1.002).sort((a,b)=>a[1]-b[1])).slice(0,2);
+  if(!sup.length)sup=[['用波動推算',p-2*atr]];if(sup.length<2)sup.push(['用波動推算',sup[0][1]-1.5*atr]);
+  if(!res.length)res=[['用波動推算',p+2*atr]];if(res.length<2)res.push(['用波動推算',res[0][1]+1.5*atr]);
+  const S1=sup[0][1],S2=sup[1][1],R1=res[0][1],R2=res[1][1];
+  const buyLo=tick(S1,us),buyHi=tick(Math.min(S1+0.3*atr,p),us);const stop=tick(Math.max(S1-1.0*atr,Math.min(S1-0.5*atr,S2-0.2*atr)),us);
+  const mid=(buyLo+buyHi)/2,t1=tick(R1,us),t2=tick(Math.max(R2,R1+(R1-S1)),us);const rr=(t1-mid)/Math.max(mid-stop,1e-9);
+  const trend=m5&&m20&&m60?(m5>m20&&m20>m60?'up':m5<m20&&m20<m60?'dn':'mix'):'mix';
+  return {p,atr,m5,m20,m60,sup,res,S1,S2,R1,R2,buyLo,buyHi,brk:tick(R1,us),brkStop:tick(R1-0.8*atr,us),stop,t1,t2,rr,trend,near:(R1-p)<0.5*atr}}
+function lvHTML(c,lv,o){const us=o.us,u=us?' 美元':' 元',f=v=>us?fmt(v,2):px(v);
+  const live=o.live;const ch=o.prev?(lv.p/o.prev-1)*100:null;
+  const tnote=lv.trend==='dn'?`目前均線空頭排列（價格在 20 日線 ${f(lv.m20)} 下面），拉回買點只適合短線，波段最好等站回 20 日線再買。`:lv.trend==='up'?'目前均線多頭排列，拉回到支撐附近分批買的勝算比較高。':'目前均線糾結、方向不明，買進部位小一點。';
+  let usx='';if(o.adr||o.rel)usx=`<div class="lvus">${o.adr||''}${o.rel||''}</div>`;
+  return `<div class="lvcard" data-p="${lv.p}"><div class="top"><span class="mute" style="font-size:14px">${live?'盤中 '+esc(live):'最新收盤'}</span><b class="${sg(ch)}">${f(lv.p)}</b>${ch!=null?`<span class="num ${sg(ch)}" style="font-weight:700">${pm(ch,2)}%</span>`:''}<span class="note" style="margin:0">一天正常波動約 ±${f(lv.atr)}${u}</span></div>
+  <div class="lvg"><div class="buy"><h5>要買的話</h5><table><tbody><tr><th>拉回買</th><td class="n">${f(lv.buyLo)} – ${f(lv.buyHi)}</td></tr><tr><th>停損</th><td class="n dn">${f(lv.stop)}</td></tr><tr><th>目標 1</th><td class="n up">${f(lv.t1)}</td></tr><tr><th>目標 2</th><td class="n up">${f(lv.t2)}</td></tr><tr><th>風險報酬比</th><td class="n">${lv.rr>0?'1 : '+fmt(lv.rr,1):'—'}</td></tr></tbody></table>
+    <p class="note" style="margin:6px 0 0">或等收盤站上 ${f(lv.brk)} 再追，停損 ${f(lv.brkStop)}。${lv.rr<1.5?'現在風險報酬比偏低，追價不划算。':''}</p></div>
+  <div class="sell"><h5>已經有的話，要賣在哪</h5><table><tbody><tr><th>先賣一半</th><td class="n up">${f(lv.t1)}</td></tr><tr><th>剩下的</th><td class="n up">${f(lv.t2)}</td></tr><tr><th>跌破就走</th><td class="n dn">${f(lv.stop)}</td></tr><tr><th>移動停損</th><td class="n">20 日線 ${f(lv.m20)}</td></tr></tbody></table>
+    <p class="note" style="margin:6px 0 0">${lv.near?'現在已經很接近第一個壓力，有賺的可以先賣一部分。':'隔日沖的部位：隔天開高就先走，沒開高跌破昨天最低 '+f(o.pl)+' 就出場。'}</p></div>
+  <div class="lvl"><h5>支撐與壓力</h5><table><tbody>${lv.res.slice().reverse().map(x=>`<tr><th>壓力</th><td>${esc(x[0])}</td><td class="n up">${f(x[1])}</td></tr>`).join('')}<tr><th>現在</th><td></td><td class="n"><b>${f(lv.p)}</b></td></tr>${lv.sup.map(x=>`<tr><th>支撐</th><td>${esc(x[0])}</td><td class="n dn">${f(x[1])}</td></tr>`).join('')}</tbody></table></div></div>
+  <p class="note" style="margin:8px 0 0">${tnote} 這些價位也畫在 K 線圖上（藍＝買點、紅＝壓力／目標、綠＝支撐、灰＝停損）。用均線、近期高低點和波動度自動算的，不是買賣建議。</p>${usx}</div>`}
+function usQuote(sym){const d=D();const S=((d.usx||{}).series||{})[sym];if(S&&S.length>1){const v=S[S.length-1][1];return{p:v,ch:(v/S[S.length-2][1]-1)*100,d:S[S.length-1][0]}}const a=EX.US&&EX.US.all&&EX.US.all[sym];return a?{p:a.p,ch:a.ch}:null}
+function usExtras(c,p){const d=D();const fx=(d.usx||{}).fx;let adr='',rel='';const A=ADR[c];
+  if(A){const q=usQuote(A[0]);if(q){const tw=fx?q.p*fx/A[1]:null;adr=`<p style="margin:0 0 4px"><b>美股 ADR：</b><button data-goto="us:${A[0]}">${A[0]}</button> ${fmt(q.p,2)} 美元 <span class="${sg(q.ch)}">${pm(q.ch,2)}%</span>${q.d?`（美東 ${esc(q.d)}）`:''}${tw?`，換算台幣每股 ${px(tw)} 元，比台股${tw>=p?'貴':'便宜'} ${fmt(Math.abs(tw/p-1)*100,1)}%（1 ADR = ${A[1]} 股）`:''}</p>`}}
+  const R=(window.SC&&SC.TW2US&&SC.TW2US[c])||[];const items=R.slice(0,5).map(s=>{const q=usQuote(s);return q?`<button data-goto="us:${s}">${s}</button> ${fmt(q.p,2)} <span class="${sg(q.ch)}">${pm(q.ch,2)}%</span>`:''}).filter(Boolean);
+  if(items.length)rel=`<p style="margin:0"><b>相關美股（昨晚）：</b>${items.join('　')}</p>`;return{adr,rel}}
+function drawLines(series,lv){if(!series||!series.createPriceLine)return;const L=(price,color,title,style=2,w=1)=>{try{series.createPriceLine({price,color,lineWidth:w,lineStyle:style,axisLabelVisible:true,title})}catch(e){}};
+  L(lv.S1,'#2e9e5b','支撐');L(lv.S2,'#2e9e5b','支撐 2');L(lv.R1,'#d6001c','壓力');L(lv.R2,'#d6001c','壓力 2');L(lv.buyLo,'#2f7de1','買點',0,2);L(lv.stop,'#888888','停損',0,1);if(Math.abs(lv.t2/lv.R2-1)>0.01)L(lv.t2,'#d6001c','目標 2',1)}
+function liveOf(c){const j=window.TWLIVE;const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const q=j&&j.q&&j.q[c];if(q&&q.p&&j.t&&j.t.slice(0,10)===today&&j.intra&&j.intra.phase!=='收盤')return{p:q.p,y:q.y,t:j.t.slice(11,16)};return null}
+function twCard(c,r){const lq=liveOf(c);const lv=levels(r,lq&&lq.p,false);const L=r.length-1;const ex=usExtras(c,lv.p);return {lv,html:lvHTML(c,lv,{us:false,live:lq&&lq.t,prev:lq?lq.y:r[L-1][4],pl:r[L][3],adr:ex.adr,rel:ex.rel})}}
+EX.ensureQuickCard=function(b,c){if(!b||b.querySelector('.lvcard'))return;const st=(D().stocks||{})[c];const r=st&&st.r;if(!r||r.length<30)return;const head=b.querySelector('.qv-head');if(!head)return;head.insertAdjacentHTML('afterend',twCard(c,r).html);if(!EX.US&&(SC.TW2US||{})[c])loadUS().then(()=>{const box=b.querySelector('.lvcard');if(box){box.querySelector('.lvus')?.remove();const x=usExtras(c,box.dataset.p?+box.dataset.p:0);box.insertAdjacentHTML('beforeend',`<div class="lvus">${x.adr}${x.rel}</div>`)}})};
+EX.onQuickChart=function(cs,r,o,b){const us=o.unit&&o.unit!=='元';const c=o.code;const lq=us?null:liveOf(c);const lv=levels(r,lq&&lq.p,us);drawLines(cs,lv);
+  const L=r.length-1;const prev=lq?lq.y:r[L-1][4];const ex=us?{}:usExtras(c,lv.p);
+  const html=lvHTML(c,lv,{us,live:lq&&lq.t,prev,pl:r[L][3],adr:ex.adr,rel:ex.rel});const head=b.querySelector('.qv-head');b.querySelector('.lvcard')?.remove();
+  if(head)head.insertAdjacentHTML('afterend',html);else b.insertAdjacentHTML('afterbegin',html);if(!us&&!EX.US&&(SC.TW2US||{})[c])loadUS().then(()=>{const e=b.querySelector('.lvcard .lvus');const x=usExtras(c,lv.p);if(b.querySelector('.lvcard')){const box=b.querySelector('.lvcard');box.querySelector('.lvus')?.remove();box.insertAdjacentHTML('beforeend',`<div class="lvus">${x.adr}${x.rel}</div>`)}})};
+EX.onKChart=function(cs,r){const c=window.TWCUR;if(!c)return;const lq=liveOf(c);const lv=levels(r,lq&&lq.p,false);drawLines(cs,lv);const det=$('detail');if(!det)return;det.querySelector('.lvcard')?.remove();
+  const L=r.length-1;const ex=usExtras(c,lv.p);const html=lvHTML(c,lv,{us:false,live:lq&&lq.t,prev:lq?lq.y:r[L-1][4],pl:r[L][3],adr:ex.adr,rel:ex.rel});
+  const anchor=det.querySelector('.chips')||det.querySelector('.dhead');if(anchor)anchor.insertAdjacentHTML('afterend',html);else det.insertAdjacentHTML('afterbegin',html)};
 
 /* ---------- 啟動 ---------- */
 EX.init=function(d){window.TWD=d;
