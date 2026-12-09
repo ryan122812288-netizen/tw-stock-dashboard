@@ -748,12 +748,13 @@ function twChecks(c,r,o){const cl=r.map(z=>z[4]),L=cl.length-1,p=cl[L],prev=cl[L
   out.push({k:'長期',ok:!h.length,fail:h});
   let html=SC.checkHTML(out);if(o.sc!=null)html+=`<p class="note" style="margin:8px 0 0">系統評分 ${o.sc} 分${o.rank?'，190 檔中第 '+o.rank+' 名':''}（趨勢、法人、評價、短線的綜合排名，和上面三種清單的條件是分開算的）。</p>`;return html}
 function twLinks(c,n){const q=encodeURIComponent(c+' '+n);return '<div class="links">'+[['Yahoo 股市','https://tw.stock.yahoo.com/quote/'+encodeURIComponent(c)+'.TW'],['Goodinfo','https://goodinfo.tw/tw/StockDetail.asp?STOCK_ID='+encodeURIComponent(c)],['鉅亨網','https://www.cnyes.com/twstock/'+encodeURIComponent(c)],['TradingView','https://www.tradingview.com/symbols/TWSE-'+encodeURIComponent(c)+'/'],['Google 新聞','https://www.google.com/search?tbm=nws&q='+q]].map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a>`).join('')+'</div>'}
-async function quick(c,plan){const o=infoOf(c);let rows=(D.stocks[c]||{}).r;
-  SC.openQuick({code:c,name:o.name,rows,load:async()=>{if(typeof twseStock==='function'){const s=await twseStock(c);if(s){o.name=o.name||s.n;return s.r}}return null},
+async function quick(c,plan){const o=infoOf(c);if(o.name===c&&SC.TWN[c])o.name=SC.TWN[c];let rows=(D.stocks[c]||{}).r;
+  const opt={code:c,name:o.name,rows,load:async()=>{if(typeof twseStock==='function'){const s=await twseStock(c);if(s){if(opt.name===c)opt.name=s.n;o.name=opt.name;D.stocks[c]=D.stocks[c]||s;D.inst[c]=D.inst[c]||[];return s.r}}return null},
    extra:{f20:o.f20,t20:o.t20,fstreak:o.fstreak,pe:o.pe,y:o.y},time:T,lastDate:D.asof,plan:plan||0,unit:'元',
-   checks:null,links:twLinks(c,o.name),related:SC.relUS(c),note:'利多、利空因素和進出場價位都是用規則從價量、法人與評價資料算出來的，僅供參考。'});
+   checks:null,links:twLinks(c,o.name),related:SC.relUS(c),note:'利多、利空因素和進出場價位都是用規則從價量、法人與評價資料算出來的，僅供參考。'};
+  SC.openQuick(opt);
   // 等資料進來後補上條件檢查
-  const tick=setInterval(()=>{const box=document.querySelector('.qv-body #qvPlan');if(!box)return;clearInterval(tick);const r=rows||(D.stocks[c]||{}).r;if(r){insertChecks(c,r,o)}else if(typeof twseStock==='function'){twseStock(c).then(s=>{if(s)insertChecks(c,s.r,o)})}},300);setTimeout(()=>clearInterval(tick),15000)}
+  const tick=setInterval(()=>{const box=document.querySelector('.qv-body #qvPlan');if(!box)return;clearInterval(tick);const r=rows||(D.stocks[c]||{}).r;if(r)insertChecks(c,r,o)},300);setTimeout(()=>clearInterval(tick),20000)}
 function insertChecks(c,r,o){const b=document.querySelector('.qv-body');if(!b||b.querySelector('.ck'))return;const div=document.createElement('div');div.className='qv-box';div.style.marginTop='12px';div.innerHTML='<b>條件檢查：符合哪些選股清單</b>'+twChecks(c,r,o);const plan=b.querySelector('#qvPlan').parentElement;plan.parentElement.insertBefore(div,plan)}
 window.TWQ=c=>quick(c);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const inPk=b.closest('#picks');quick(b.dataset.q,inPk?({ov:0,dt:1,lt:3}[pk]||0):2)});
