@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="股市儀表板">
 <title>台股盤後儀表板</title>
-<meta name="claude:search" content="台股與美股儀表板，可以切換並互相連動：隔日沖、當沖、長期條件選股，今日提醒、美股盤與台美連動分析、加權指數、三大法人與台指期未平倉、類股漲跌、利多利空新聞與行事曆，以及全市場系統評分排行。自選股有 K 線、均線、KD、MACD、RSI、布林通道、法人籌碼、未來 10 日預測區間，並連到 Yahoo 股市、Goodinfo 等網站。類似看盤軟體或券商 App 的選股與分析頁。">
+<meta name="claude:search" content="台股與美股儀表板，可以切換並互相連動：隔日沖、當沖、長期條件選股，今日提醒、美股盤與台美連動分析、加權指數、三大法人與台指期未平倉、類股漲跌、利多利空新聞與行事曆，以及全市場系統評分排行。自選股有 K 線、均線、KD、MACD、RSI、布林通道、法人籌碼、未來 10 日預測區間，並連到 Yahoo 股市、Goodinfo 等網站。另有玩法雷達（現在適合隔日沖、當沖、波段或長期）、Claude 今日研判、盤前國際行情、台股與美股熱力圖、推薦成績單、我的持股損益、融資融券、處置注意股、月營收、千張大戶、除權息預告。類似看盤軟體或券商 App 的選股與分析頁。">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -307,7 +307,8 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
     <li>資料來自臺灣證券交易所公開的盤後資料：個股日成交、三大法人買賣超、三大法人買賣金額、本益比與殖利率、類股指數、大盤成交統計。只涵蓋上市股票，上櫃股票目前沒有。</li>
     <li>網站由 GitHub Actions 自動更新：盤中每 10 分鐘抓一次公開報價（有數分鐘延遲），收盤後抓完整盤後資料，美股收盤後更新美股。不是真正的逐筆即時報價。</li>
     <li>美股指數、個股與美債殖利率來自 Yahoo Finance，是美東時間的收盤價。台美相關係數用近三個月「前一晚美股漲跌」對「隔天台股漲跌」計算，排除了 11/24 那個異常交易日。</li>
-    <li>台指期未平倉來自臺灣期貨交易所；新聞與行事曆整理自各新聞網站，點標題可以看原文。還沒有放的：融資融券（證交所晚上才公布）、主力分點進出、上櫃股票。</li>
+    <li>台指期未平倉與選擇權 P/C 比率來自臺灣期貨交易所；融資融券、處置與注意股、除權息預告來自證交所（融資融券晚上 9:30 補更新）；月營收來自證交所開放資料；千張大戶來自集保結算所股權分散表（每週）。新聞與行事曆整理自各新聞網站，點標題可以看原文。還沒有放的：主力分點進出（證交所查詢要輸入驗證碼）、上櫃股票。</li>
+    <li>玩法雷達是規則加上跟歷史比較的排名算出來的環境判斷，「Claude 今日研判」是 Claude 搜尋多家投顧、財經媒體後寫的看法，兩者都不是買賣指令。推薦成績單用實際隔天價格計算，沒有扣交易成本。</li>
     <li>預測區間用近 30 日的實際波動度推算，假設沒有方向（漲跌機率各半），只說明正常波動範圍；系統評分是相對排名。兩者都不能保證未來走勢。</li>
     <li>技術指標用的參數：KD(9,3,3)、RSI(14)、MACD(12,26,9)、布林通道(20,2)。11/24 那天個股都只有一個成交價，K 線會是一條橫線，計算波動度時已排除這天。</li>
   </ul>
@@ -373,6 +374,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="assets/common.js"></script>
+<script src="assets/extra.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -493,14 +495,14 @@ function save(){try{localStorage.setItem('tw-watch',JSON.stringify(watch))}catch
   if(db){db.doc('config/watchlist').set({codes:watch,at:Date.now()}).catch(()=>{})}}
 
 /* ---------- detail ---------- */
-function renderDetail(){
+function renderDetail(){window.TWCUR=cur;
   clearCharts();safe(drawIndex);safe(drawUS);
   const el=$('detail');
   if(!cur){el.innerHTML='<p class="empty">請從左邊選一檔股票。</p>';return}
   const k=calc(cur);
   if(!k){el.innerHTML=`<h3 style="font-size:28px">${esc(cur)}</h3><p class="empty">這檔股票還沒有資料。請按上方「請 Claude 更新資料」，再回到對話跟 Claude 說一聲，下次更新就會補上。</p>`;return}
   const {S,r,c,L,m5,m20,m60,kd,rsi,macd}=k,p=c[L],ch=p-c[L-1],d=p<100?2:p<1000?1:0;
-  const A=(D.analysis.stocks||{})[cur],V=(D.val||{})[cur],I=D.inst[cur]||[];
+  const A=(D.analysis.stocks||{})[cur],V=(D.val||{})[cur]||(D.valAll||{})[cur],I=D.inst[cur]||[],IA=(D.instAll||{})[cur];const isETF=/^00/.test(cur);
   const sig=signals(k);
   const hi=Math.max(...r.map(x=>x[2])),lo=Math.min(...r.map(x=>x[3]));
   const sum=(a,i,n)=>a.slice(-n).reduce((s,x)=>s+x[i],0);
@@ -524,13 +526,14 @@ function renderDetail(){
 
   ${detailExtras(cur,k)}
   <h3 style="margin-top:28px">三大法人買賣超（張）</h3>
-  <div class="cum">${[['外資',1],['投信',2],['自營商',3]].map(([n,i])=>{const s5=sum(I,i,5),s20=sum(I,i,20);return `<div><span>${n} 近 5 日</span><b class="${sg(s5)}">${pm(s5)}</b><span>近 20 日 <b style="display:inline;font-size:14px" class="${sg(s20)}">${pm(s20)}</b> · ${streak(I.map(x=>x[i]))}</span></div>`}).join('')}</div>
+  ${I.length?`<div class="cum">${[['外資',1],['投信',2],['自營商',3]].map(([n,i])=>{const s5=sum(I,i,5),s20=sum(I,i,20);return `<div><span>${n} 近 5 日</span><b class="${sg(s5)}">${pm(s5)}</b><span>近 20 日 <b style="display:inline;font-size:14px" class="${sg(s20)}">${pm(s20)}</b> · ${streak(I.map(x=>x[i]))}</span></div>`}).join('')}</div>
   <div class="scroll" style="margin-top:12px"><table><thead><tr><th>日期</th><th class="n">外資</th><th class="n">投信</th><th class="n">自營商</th><th class="n">合計</th><th class="n">收盤</th></tr></thead><tbody>
    ${I.slice().reverse().slice(0,10).map(x=>{const t=x[1]+x[2]+x[3];const row=r.find(z=>z[0]==x[0]);return `<tr><td>${esc(x[0])}</td><td class="n ${sg(x[1])}">${pm(x[1])}</td><td class="n ${sg(x[2])}">${pm(x[2])}</td><td class="n ${sg(x[3])}">${pm(x[3])}</td><td class="n ${sg(t)}">${pm(t)}</td><td class="n">${row?fmt(row[4],d):'—'}</td></tr>`}).join('')}
-  </tbody></table></div>
+  </tbody></table></div>`:IA?`<div class="cum">${[['外資',0,1],['投信',2,3],['自營商',4,5]].map(([n,a,b],j)=>`<div><span>${n} 近 5 日</span><b class="${sg(IA[a])}">${pm(IA[a])}</b><span>近 20 日 <b style="display:inline;font-size:14px" class="${sg(IA[b])}">${pm(IA[b])}</b>${j===0&&IA[6]?' · '+(IA[6]>0?'連買 ':'連賣 ')+Math.abs(IA[6])+' 天':''}</span></div>`).join('')}</div>
+  <p class="note">這檔是你自己加的股票，目前只有 5 日與 20 日累計。想看每天的明細，可以把代號加進 GitHub 上 config.json 的 watch。</p>`:`<p class="note">${isETF?'這檔 ETF 沒有三大法人資料，或資料還沒更新。':'這檔股票還沒有三大法人資料，下次盤後自動更新（15:40）就會出現。'}</p>`}
 
   <h3 style="margin-top:28px">評價</h3>
-  <div class="fund">${V?`<div><b>${fmt(V[1],2)}</b><span>本益比（倍）</span></div><div><b>${fmt(V[0],2)}%</b><span>殖利率</span></div><div><b>${fmt(V[2],2)}</b><span>股價淨值比（倍）</span></div>`:'<div><span>ETF 沒有本益比資料</span></div>'}</div>`;
+  <div class="fund">${V?`<div><b>${fmt(V[1],2)}</b><span>本益比（倍）</span></div><div><b>${fmt(V[0],2)}%</b><span>殖利率</span></div><div><b>${fmt(V[2],2)}</b><span>股價淨值比（倍）</span></div>`:`<div><span>${isETF?'ETF 沒有本益比資料':'沒有本益比資料（可能是虧損中或剛上市）'}</span></div>`}</div>`;
   {const sd=vol(r,4),cn=cone(p,sd),e=cn[cn.length-1],W=(D.screen&&D.screen.w||{})[cur],ln=lean(W&&W[0]);
    $('fcBox').innerHTML=`<div class="secthead"><h3>未來 10 個交易日預測區間（到 ${FUT[FUT.length-1]}）</h3><span class="tag ${ln[0]}">系統方向：${ln[1]}</span></div>
    <div class="fc"><div><b>${fmt(e.l1,d)} – ${fmt(e.u1,d)}</b><span>大約 68% 機率落在這裡</span></div><div><b>${fmt(e.l2,d)} – ${fmt(e.u2,d)}</b><span>大約 95% 機率落在這裡</span></div><div><b>${W?W[0]+' 分':'—'}</b><span>${W?'系統評分，190 檔中第 '+W[5]+' 名（趨'+W[1]+'·法'+W[2]+'·評'+W[3]+'·短'+W[4]+'）':'ETF 不列入評分'}</span></div></div>
@@ -622,7 +625,7 @@ function renderNews(){
 document.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>{nf=b.dataset.nf;document.querySelectorAll('[data-nf]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderNews()});
 const Y=c=>'https://tw.stock.yahoo.com/quote/'+encodeURIComponent(c)+'.TW';
 function rrow(x,i){const inW=watch.includes(x.c);
-  return `<tr><td class="n">${i}</td><td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span></td><td>${SC.spark((D.spark||{})[x.c])}</td><td class="n">${fmt(x.p,x.p<100?2:x.p<1000?1:0)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,1)}%</td><td class="n ${sg(x.r20)}">${pm(x.r20,1)}%</td><td class="n ${sg(x.r60)}">${pm(x.r60,1)}%</td><td class="n ${sg(x.f20)}">${pm(x.f20)}</td><td class="n ${sg(x.t20)}">${pm(x.t20)}</td><td class="n">${x.pe?fmt(x.pe,1):'—'}</td><td class="n">${x.y?fmt(x.y,1)+'%':'—'}</td>
+  return `<tr><td class="n">${i}</td><td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${window.EX?EX.tag(x.c):''}</td><td>${SC.spark((D.spark||{})[x.c])}</td><td class="n">${fmt(x.p,x.p<100?2:x.p<1000?1:0)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,1)}%</td><td class="n ${sg(x.r20)}">${pm(x.r20,1)}%</td><td class="n ${sg(x.r60)}">${pm(x.r60,1)}%</td><td class="n ${sg(x.f20)}">${pm(x.f20)}</td><td class="n ${sg(x.t20)}">${pm(x.t20)}</td><td class="n">${x.pe?fmt(x.pe,1):'—'}</td><td class="n">${x.y?fmt(x.y,1)+'%':'—'}</td>
   <td class="sc"><div class="sbar"><b>${x.sc}</b><i style="width:${x.sc*0.9}px"></i></div><div class="sub">趨${x.sT}·法${x.sI}·評${x.sV}·短${x.sM}</div></td><td><button class="addb" data-add="${esc(x.c)}" ${inW?'disabled':''} aria-label="把 ${esc(x.n)} 加入自選股">${inW?'✓':'＋'}</button></td></tr>`}
 function renderRank(){const R=D.screen;if(!R)return;
   $('rankN').textContent='共評分 '+R.n+' 檔';
@@ -724,7 +727,7 @@ const PKC={
  lt:{t:'長期：價格合理、有配息、法人在買',c:'條件：本益比 20 倍以下、殖利率 3% 以上、外資加投信近 20 日合計買超、近 60 日跌幅沒超過 10%、成交值 1 億元以上。分數綜合本益比、殖利率、法人買超和中期趨勢。',w:'長期投資最重要的是公司本身：營收、獲利能不能持續成長。這份清單只看價格和籌碼，請再查月營收和財報（點股票名稱可到 Yahoo 股市）。也建議分批買進，不要一次重壓單一股票。',h:['#','股票','收盤','本益比','殖利率','股價淨值比','外資20日','投信20日','近60日'],r:(x,i)=>`<td class="n">${i}</td>${nm(x)}<td class="n">${px(x.p)}</td><td class="n">${fmt(x.pe,1)}</td><td class="n">${fmt(x.y,1)}%</td><td class="n">${fmt(x.pb,2)}</td><td class="n ${sg(x.f20)}">${pm(x.f20)}</td><td class="n ${sg(x.t20)}">${pm(x.t20)}</td><td class="n ${sg(x.r60)}">${x.r60==null?'—':pm(x.r60,1)+'%'}</td>${addB(x)}`}
 };
 const px=p=>fmt(p,p<100?2:p<1000?1:0);
-const nm=x=>`<td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span></td><td>${SC.spark((D.spark||{})[x.c])}</td>`;
+const nm=x=>`<td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${window.EX?EX.tag(x.c):''}</td><td>${SC.spark((D.spark||{})[x.c])}</td>`;
 const addB=x=>{const inW=watch.includes(x.c);return `<td><button class="addb" data-add="${esc(x.c)}" ${inW?'disabled':''} aria-label="把 ${esc(x.n)} 加入自選股">${inW?'✓':'＋'}</button></td>`};
 function renderPicks(){const P=D.picks;if(!P){$('picks').hidden=true;return}const C=PKC[pk],list=P[pk]||[],tot=P['n'+pk];
   $('pkCrit').innerHTML=`<b>${C.t}</b>${C.c}<div class="note" style="margin:6px 0 0">${D.asof} 收盤後共 ${tot} 檔符合條件${list.length<tot?'，列出前 '+list.length+' 檔':''}。</div>`;
@@ -741,7 +744,8 @@ function infoOf(c){const all=[...((D.screen||{}).top||[]),...((D.screen||{}).bot
   const I=D.inst[c]||[];const v=(D.val||{})[c];const w=((D.screen||{}).w||{})[c];
   const o={...s,...(lt||{}),...(dt||{}),...(ov||{})};o.name=o.n||(D.stocks[c]||{}).n||c;
   if(I.length){o.f20=o.f20??I.reduce((a,x)=>a+x[1],0);o.t20=o.t20??I.reduce((a,x)=>a+x[2],0);o.f1=o.f1??I[I.length-1][1];o.t1=o.t1??I[I.length-1][2];o.fstreak=streak(I.map(x=>x[1]))}
-  if(v){o.y=o.y??v[0];o.pe=o.pe??v[1];o.pb=o.pb??v[2]}
+  const IA=(D.instAll||{})[c];if(!I.length&&IA){o.f20=o.f20??IA[1];o.t20=o.t20??IA[3];if(IA[6])o.fstreak=(IA[6]>0?'連買 ':'連賣 ')+Math.abs(IA[6])+' 天'}
+  const va=v||(D.valAll||{})[c];if(va){o.y=o.y??va[0];o.pe=o.pe??va[1];o.pb=o.pb??va[2]}
   o.sc=o.sc??(w&&w[0]);o.rank=w&&w[5];o.inDT=!!dt;o.inOV=!!ov;o.inLT=!!lt;return o}
 function twChecks(c,r,o){const cl=r.map(z=>z[4]),L=cl.length-1,p=cl[L],prev=cl[L-1],t=r[L];const ch=(p/prev-1)*100,nh=(t[2]-p)/p*100;
   const vavg=r.slice(-5,-1).reduce((a,z)=>a+z[5],0)/4,vr=vavg?t[5]/vavg:0,amt=t[5]*1000*p;const last5=r.slice(-5);
@@ -777,10 +781,10 @@ function bindDetailPlan(c,k){const o=infoOf(c);const F=SC.factors(k.r,{f20:o.f20
 /* ---------- boot ---------- */
 async function boot(){
   if(window.SC)SC.injectCSS();
-  try{const res=await fetch('data/data.json?t='+Date.now());D=await res.json();if(D.watch&&!localStorage.getItem('tw-watch'))watch=D.watch.slice()}catch(e){$('asof').textContent='資料載入失敗，請重新整理頁面。';return}
+  try{const res=await fetch('data/data.json?t='+Date.now());D=await res.json();window.TWD=D;if(D.watch&&!localStorage.getItem('tw-watch'))watch=D.watch.slice()}catch(e){$('asof').textContent='資料載入失敗，請重新整理頁面。';return}
   mkFut();if(!watch.includes(cur))cur=watch[0]||'';
   await loadExtra();
-  renderMarket();renderUS();renderNews();renderRank();renderPicks();renderFut();renderWL();renderDetail();const al=renderAlerts();setupDesktop(al);startLive();standalone();
+  renderMarket();renderUS();renderNews();renderRank();renderPicks();renderFut();renderWL();renderDetail();const al=renderAlerts();setupDesktop(al);startLive();standalone();try{window.EX&&EX.init(D)}catch(e){console.warn(e)}
 }
 boot();
 new MutationObserver(()=>D&&renderDetail()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
