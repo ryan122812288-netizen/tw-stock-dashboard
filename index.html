@@ -395,10 +395,10 @@ function drawIndex(){
   const el=$('ixChart');el.innerHTML='';if(!HAS()){el.innerHTML='<p class="empty">圖表元件沒有載入，請重新整理頁面。</p>';return}const ch=mk(el);
   const ln=ch.addAreaSeries({lineColor:css('--ink'),topColor:'rgba(128,128,128,.18)',bottomColor:'rgba(128,128,128,0)',lineWidth:2,priceLineVisible:false});
   ln.setData(D.index.map(x=>({time:T(x[0]),value:x[1]})));
-  const vol=ch.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+  const vh=ch.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
   ch.priceScale('v').applyOptions({scaleMargins:{top:.8,bottom:0},visible:false});
   ln.priceScale().applyOptions({scaleMargins:{top:.08,bottom:.25}});
-  vol.setData(D.index.map((x,i)=>({time:T(x[0]),value:x[2],color:i&&x[1]<D.index[i-1][1]?css('--dn'):css('--up')})));
+  vh.setData(D.index.map((x,i)=>({time:T(x[0]),value:x[2],color:i&&x[1]<D.index[i-1][1]?css('--dn'):css('--up')})));
   const m20=SMA(D.index.map(x=>x[1]),20);
   const s20=ch.addLineSeries({color:css('--acc'),lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false});
   s20.setData(D.index.map((x,i)=>m20[i]==null?null:{time:T(x[0]),value:m20[i]}).filter(Boolean));
