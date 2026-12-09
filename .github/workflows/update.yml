@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -47,5 +49,9 @@ jobs:
           git add data
           if git diff --cached --quiet; then echo "沒有新資料"; exit 0; fi
           git commit -m "更新資料 $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')"
-          git pull --rebase
-          git push
+          for i in 1 2 3; do
+            git fetch origin main
+            git rebase -X theirs origin/main || { git rebase --abort; git reset --soft origin/main; git commit -m "更新資料（合併）"; }
+            git push && break
+            sleep 5
+          done
