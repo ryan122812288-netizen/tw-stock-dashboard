@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="股市儀表板">
 <title>台股盤後儀表板</title>
 <meta name="claude:search" content="台股與美股儀表板，可以切換並互相連動：隔日沖、當沖、長期條件選股，今日提醒、美股盤與台美連動分析、加權指數、三大法人與台指期未平倉、類股漲跌、利多利空新聞與行事曆，以及全市場系統評分排行。自選股有 K 線、均線、KD、MACD、RSI、布林通道、法人籌碼、未來 10 日預測區間，並連到 Yahoo 股市、Goodinfo 等網站。類似看盤軟體或券商 App 的選股與分析頁。">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
@@ -32,10 +40,10 @@ button,input,select{font:inherit;font-size:16px}
 </head>
 <body>
 <style>
-.mnav{position:sticky;top:0;z-index:15;background:var(--bg);border-bottom:2px solid var(--line);padding:8px max(4vw,16px);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mnav{position:sticky;top:0;padding-top:max(8px,env(safe-area-inset-top))!important;z-index:15;background:var(--bg);border-bottom:2px solid var(--line);padding:8px max(4vw,16px);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .mnav button{min-height:40px;padding:0 18px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800;font-size:16px;cursor:pointer}
 .mnav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.mnav span{font-size:13px;color:var(--mute)}
+.mnav span{font-size:13px;color:var(--mute)}@media(max-width:600px){.mnav span{display:none}.mnav button{flex:1}}
 #usView{--acc:light-dark(#1a56db,#6b9bff)}
 .sep{border-top:6px solid var(--line)}
 </style>
@@ -857,6 +865,7 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-goto]');if
 window.addEventListener('hashchange',()=>show(location.hash.slice(1),true));
 show(location.hash.slice(1)||'tw',true);
 }
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
