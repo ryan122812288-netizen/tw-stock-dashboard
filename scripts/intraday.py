@@ -48,6 +48,8 @@ def quotes(codes):
 def frac_now():
     t = U.now_tw()
     m = t.hour * 60 + t.minute - 9 * 60
+    if m < 0 or m > 275:  # 盤前或收盤後：報價是前一個完整交易日
+        return 1.0
     return max(0.03, min(1.0, m / 270))
 
 
@@ -87,7 +89,7 @@ def compute(D, Q):
     lu.sort(key=lambda x: -x["amt"]); ld.sort(key=lambda x: -x["amt"])
     t = U.now_tw()
     m = t.hour * 60 + t.minute
-    phase = "盤前" if m < 540 else "早盤" if m < 630 else "盤中" if m < 750 else "尾盤" if m <= 810 else "收盤"
+    phase = "收盤" if m < 540 or m > 815 else "早盤" if m < 630 else "盤中" if m < 750 else "尾盤"
     return {"ov": ov[:20], "dt": dt[:20], "lu": lu[:20], "ld": ld[:20], "hot": hot[:20], "nov": len(ov), "ndt": len(dt), "nlu": len(lu), "nld": len(ld),
             "phase": phase, "n": len(Q), "frac": round(fr, 2)}
 
