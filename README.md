@@ -4,7 +4,8 @@
 
 - 資料由 GitHub Actions 自動抓取（`scripts/update.py`），寫在 `data/`。
 - 盤中每 10 分鐘更新公開報價（有數分鐘延遲），收盤後更新完整資料，早上更新美股。
-- 想改自選股或新聞關鍵字，編輯 `config.json`。
+- 想改自選股或新聞關鍵字，編輯 `config.json`（台股是 watch，美股是 us_watch）。
+- 美股儀表板在 `us.html`，每個交易日台灣時間早上自動更新。
 - 想手動更新：到 Actions → 「自動更新股市資料」→ Run workflow。
 
 資料來源：臺灣證券交易所、臺灣期貨交易所、Yahoo Finance、Google 新聞。內容僅供參考，不是投資建議。
