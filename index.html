@@ -558,6 +558,7 @@ function drawK(k){
   ch.priceScale('v').applyOptions({scaleMargins:{top:.8,bottom:0},visible:false});
   v.setData(r.map(x=>({time:T(x[0]),value:x[5],color:x[4]>=x[1]?css('--up'):css('--dn')})));
   if(k.cone)drawCone(ch,T(r[r.length-1][0]),r[r.length-1][4],k.cone);
+  try{window.EX&&EX.onKChart&&EX.onKChart(cs,r)}catch(e){console.warn(e)}
   ch.timeScale().fitContent();
 }
 function drawPane(k){
