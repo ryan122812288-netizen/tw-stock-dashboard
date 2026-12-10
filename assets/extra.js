@@ -429,41 +429,44 @@ function yesterdayOv(live){const d=D();const P=adjust((d.picks||{}).ov||[]).filt
     const adv=now<=-2?`走弱了，跌破昨天低點${yl}就出場，不要攤平`:gap>0.5?(now>=gap?'開高又往上，可以先賣一半，剩下用今天最低當停損':now>0?'開高後拉回，隔日沖最好的賣點已經過了，剩下的趁還在紅盤先出':'開高走低翻黑，盡快出場'):now>=1.5?`開盤沒開高，但盤中轉強（現在 ${pm(now,1)}%），可以趁強先賣一半，剩下跌破今天最低就走`:`沒有開高，照紀律：跌破昨天低點${yl}就出場，不要硬抱`;
     return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b>：今天開盤 ${pm(gap,2)}%、現在 <span class="${sg(now)}">${pm(now,2)}%</span>　→ ${adv}</li>`}).join('')}</ul></div>`}
 function twNow(){const t=new Date(Date.now()+480*60000);return{iso:t.toISOString().slice(0,10),hm:t.getUTCHours()*60+t.getUTCMinutes(),wd:t.getUTCDay()}}
-function focusDay(){const n=twNow();const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);return tr&&n.hm<=940?n.iso:fdays(n.iso,1)[0]}
+function focusDay(){const n=twNow();const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);return tr&&n.hm<=810?n.iso:fdays(n.iso,1)[0]}
 function usLine(){const u=D().usx;if(!u||!u.series)return null;const ch=k=>{const s=u.series[k];if(!s||s.length<2)return null;const a=s[s.length-1][1],b=s[s.length-2][1];return b?(a/b-1)*100:null};
   return{sox:ch('^SOX'),nq:ch('NQ=F'),tsm:ch('TSM'),asof:u.asof}}
-function nextPlan(){const d=D();const fd=focusDay();const A=avoidSet();const st=c=>(d.stocks||{})[c];
+function nextPlan(L){const d=D();const fd=focusDay();const n0=twNow();const liveSrc=!!(L&&L.intra&&L.t&&L.t.slice(0,10)===n0.iso&&d.asof!==n0.iso);const srcDay=liveSrc?n0.iso:d.asof;const A=avoidSet();const st=c=>(d.stocks||{})[c];
   const lowOf=x=>{if(x.lo)return x.lo;const s=st(x.c);return s&&s.r&&s.r.length&&s.r[s.r.length-1][0]===mdS(d.asof).replace(/^(\d)\//,'0$1/').replace(/\/(\d)$/,'/0$1')?s.r[s.r.length-1][3]:null};const hiOf=x=>x.hi||x.p*(1+(x.nh||0)/100);
   const U=usLine();let usTxt='',usAdj=0;
-  const usFresh=U&&U.asof&&(()=>{const m=U.asof.match(/(\d+)\/(\d+)/);if(!m)return false;return (+m[1])*100+ +m[2]>=(+d.asof.slice(5,7))*100+ +d.asof.slice(8,10)||(+m[1]===1&&+d.asof.slice(5,7)===12)})();
+  const usFresh=U&&U.asof&&(()=>{const m=U.asof.match(/(\d+)\/(\d+)/);if(!m)return false;return (+m[1])*100+ +m[2]>=(+srcDay.slice(5,7))*100+ +srcDay.slice(8,10)||(+m[1]===1&&+srcDay.slice(5,7)===12)})();
   if(U&&U.sox!=null&&!usFresh)usTxt=`美股：今晚美股收盤後（明早 06:15）會自動加入判斷。${U.nq!=null?`目前那斯達克期貨 <b class="${sg(U.nq)}">${pm(U.nq,2)}%</b>。`:''}`;
   else if(U&&U.sox!=null){usAdj=U.sox<=-2?-1:U.sox>=2?1:0;usTxt=`美股（${esc(U.asof)}）：費半 <b class="${sg(U.sox)}">${pm(U.sox,2)}%</b>${U.tsm!=null?`、台積電 ADR <b class="${sg(U.tsm)}">${pm(U.tsm,2)}%</b>`:''}${U.nq!=null?`、那斯達克期貨 <b class="${sg(U.nq)}">${pm(U.nq,2)}%</b>`:''}。${usAdj<0?'美股大跌，明天開盤容易開低：隔日沖持股開盤先處理、當沖前 30 分鐘先別動。':usAdj>0?'美股大漲，明天容易開高：隔日沖持股可以賣在開高，當沖不要追開盤第一根。':'美股變化不大，照計畫走。'}`}
-  const pend=(d.pending||[]).length?`<p class="s" style="color:#d97706">${esc(d.pending.join('、'))}還沒公布，先用前一次的資料，17:20 會自動補上。</p>`:'';
-  const md0=(+d.asof.slice(5,7))+'/'+(+d.asof.slice(8,10));const ev=((d.regime||{}).events||[]).find(e=>new RegExp(md0+'\\s*(晚上|晚間|深夜)').test(e[1])||(e[0]===fd&&/21:30|晚上|開盤前/.test(e[1])));
+  const pend=liveSrc?'<p class="s" style="color:#d97706">現在是用收盤即時資料算的；三大法人（約 16:30）和完整收盤資料出來後會自動換成更準的版本。</p>':(d.pending||[]).length?`<p class="s" style="color:#d97706">${esc(d.pending.join('、'))}還沒公布，先用前一次的資料，17:20 會自動補上。</p>`:'';
+  const md0=(+srcDay.slice(5,7))+'/'+(+srcDay.slice(8,10));const ev=((d.regime||{}).events||[]).find(e=>new RegExp(md0+'\\s*(晚上|晚間|深夜)').test(e[1])||(e[0]===fd&&/21:30|晚上|開盤前/.test(e[1])));
   const evTxt=ev?`<p class="s" style="color:var(--dn);margin:6px 0 0">今晚到明早有 ${esc(ev[1])}：明天開盤可能大幅跳空，隔日沖持股開盤就先處理，當沖等 09:30 方向出來再動。</p>`:'';
   const vo=verdict('ov',fd),vd=verdict('dt',fd);
-  const ovP=adjust((d.picks||{}).ov||[]).filter(x=>!x.av&&(x.st||0)>=3).slice(0,5);
+  const fromLive=x=>({...x,lo:x.l,hi:x.h,lu:x.lu});
+  const ovSrc=liveSrc?(L.intra.ro||[]).map(fromLive):((d.picks||{}).ov||[]);
+  const ovP=adjust(ovSrc).filter(x=>!x.av&&(x.st||0)>=3).sort((a,b)=>(b.st||0)-(a.st||0)).slice(0,5);
   const ovRows=ovP.map(x=>{const lo=lowOf(x);return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}</span> <span style="color:#d97706">${'★'.repeat(x.st)}</span> 收 ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>${x.lu?' <span class="xt r">漲停</span>':''}
     <div>明天開高 1–3% 先賣一半，開高走低剩下的也出；沒開高${lo?`、跌破 <b class="dn">${px(lo)}</b>（今天低點）`:''}就出場</div></li>`}).join('');
-  const dtP=adjust([...((d.picks||{}).dt||[])]).filter(x=>!x.av).slice(0,6).map(x=>{const s=st(x.c);let sc=x.st||3;let f=null;if(s&&s.r&&s.r.length>=25){try{f=forecast(x.c,s.r);if(f.score<=-.2)sc--;if(f.score>=.2)sc++}catch(e){}}return{...x,sc,f}}).sort((a,b)=>b.sc-a.sc).slice(0,4);
-  const dtRows=dtP.map(x=>{const hi=hiOf(x),lo=lowOf(x);const k=Math.max(1,Math.min(5,x.sc));return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}</span> <span style="color:#d97706">${'★'.repeat(k)}</span> 收 ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>・平常一天波動 ${fmt(x.amp,1)}%
+  const dtSrc=liveSrc?[...(L.intra.rd||[]),...(L.intra.dt||[]).filter(x=>!(L.intra.rd||[]).some(y=>y.c===x.c))].map(fromLive):((d.picks||{}).dt||[]);
+  const dtP=adjust([...dtSrc]).filter(x=>!x.av).slice(0,6).map(x=>{const s=st(x.c);let sc=x.st||3;let f=null;if(s&&s.r&&s.r.length>=25){try{f=forecast(x.c,s.r);if(f.score<=-.2)sc--;if(f.score>=.2)sc++}catch(e){}}return{...x,sc,f}}).sort((a,b)=>b.sc-a.sc).slice(0,4);
+  const dtRows=dtP.map(x=>{const hi=hiOf(x),lo=lowOf(x);const k=Math.max(1,Math.min(5,x.sc));return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}</span> <span style="color:#d97706">${'★'.repeat(k)}</span> 收 ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>・${liveSrc?'今天振幅':'平常一天波動'} ${fmt(x.amp,1)}%
     <div>站上 <b class="up">${px(hi)}</b>（今天高點）帶量才做多${lo?`；跌破 <b class="dn">${px(lo)}</b>（今天低點）不碰`:''}</div>${x.f?`<div class="s">走勢預估${x.f.score>=.12?'偏多':x.f.score<=-.12?'偏空':'中性'}・5 日上漲機率 ${fmt(x.f.path[4].pu*100,0)}%</div>`:''}</li>`}).join('');
   const lbl=v=>`<span class="lb2">${esc(v.l)}</span>`;const cls=v=>v.l==='先觀望'?'no':v.l==='中性'?'mid':'ok';
   return `<div class="pgrid"><div class="pc ${cls(vo)}"><h3>隔日沖（${mdS(fd)}）：${lbl(vo)}</h3>
-    <p style="margin:6px 0 2px"><b>${esc(d.asof)} 收盤選出的，${mdS(fd)} 怎麼賣</b>（收盤有買的話）</p>${ovRows?`<ol class="pl">${ovRows}</ol>`:'<p class="s">今天收盤沒有夠好的隔日沖標的。</p>'}
+    <p style="margin:6px 0 2px"><b>${esc(srcDay)} 收盤${liveSrc?'（用收盤即時資料，傍晚法人資料出來後會再更新）':''}選出的，${mdS(fd)} 怎麼賣</b>（收盤有買的話）</p>${ovRows?`<ol class="pl">${ovRows}</ol>`:'<p class="s">今天收盤沒有夠好的隔日沖標的。</p>'}
     <p class="s" style="margin:6px 0 0">${mdS(fd)} 要再買新的：12:30 以後這裡會換成盤中即時推薦。</p></div>
     <div class="pc ${cls(vd)}"><h3>當沖觀察名單（${mdS(fd)}）：${lbl(vd)}</h3><p class="s" style="margin:4px 0">${esc((RULE.dt[vd.l]||RULE.dt['中性'])[2])}</p>${dtRows?`<ol class="pl">${dtRows}</ol>`:'<p class="s">沒有合適的觀察名單。</p>'}
     <p class="s" style="margin:6px 0 0">開盤後 09:10 起這裡會換成盤中即時推薦。</p></div></div>
     ${usTxt?`<p style="margin:10px 0 0">${usTxt}</p>`:''}${evTxt}${pend}`}
 function renderPlan(j){const P=$('picks');if(!P)return;let box=$('plan');if(!box){const w=P.querySelector('.wrap');const anchor=$('intra')||w.querySelector('.pk-tabs');if(!anchor)return;box=document.createElement('div');box.id='plan';anchor.before(box)}
   const n=twNow();const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);const isToday=j&&j.t&&j.t.slice(0,10)===n.iso;const hm=isToday?+j.t.slice(11,13)*60+ +j.t.slice(14,16):0;
-  const d=D();const phase=tr&&isToday&&n.hm>=540&&n.hm<=815?'live':tr&&n.hm>815&&n.hm<=940&&d.asof!==n.iso?'closed':'next';
+  const d=D();const phase=tr&&isToday&&n.hm>=540&&n.hm<810?'live':'next';
   const title=phase==='live'?'今天的作戰計畫（只看這裡就好）':phase==='closed'?'收盤了：今天的結果和明天怎麼做':`${mdS(focusDay())}（${wd(focusDay())}）的作戰計畫`;
-  const note=phase==='live'?`依 ${esc(j.t.slice(11,16))} 盤中資料・每 1.5 分鐘自動更新`:phase==='closed'?'15:40 收盤資料出來後，會自動換成明天的完整計畫':`依 ${esc(d.asof)} 收盤資料（${esc(d.updated||'')} 更新）・明早 06:15 加入美股結果再更新`;
+  const useLive=isToday&&d.asof!==n.iso&&tr;const note=phase==='live'?`依 ${esc(j.t.slice(11,16))} 盤中資料・每 1.5 分鐘自動更新`:useLive?`依今天收盤即時資料（${esc(j.t.slice(11,16))}）・傍晚法人資料出來後自動更新`:`依 ${esc(d.asof)} 收盤資料（${esc(d.updated||'')} 更新）・明早 06:15 加入美股結果再更新`;
   let inner;
   if(phase==='live')inner=`<div class="pgrid">${planCol('ov',j,hm)}${planCol('dt',j,hm)}</div>${yesterdayOv(j)}`;
   else if(phase==='closed')inner=`<div class="pgrid">${planCol('ov',j,810)}${planCol('dt',j,810)}</div><p class="s">上面是 13:30 收盤時的最後排名（收盤前有買的參考）。</p>`;
-  else inner=nextPlan();
+  else inner=nextPlan(j);
   box.innerHTML=`<div class="plan"><div class="ih"><h3>${title}</h3><span class="note" style="margin:0">${note}</span></div>${inner}
   <p class="s" style="margin:8px 0 0">這裡已經把「環境判斷、要避開的股票、星等、走勢預估、美股和重大事件」合在一起給一個答案；下面的清單是完整排名。都只是條件和機率，不是保證，停損一定要設。</p></div>`}
 setInterval(()=>{try{renderPlan(window.TWLIVE)}catch(e){}},60000);
