@@ -224,15 +224,15 @@ function renderIntra(j){const P=$('picks');if(!P)return;let box=$('intra');if(!b
   const d=D();const I=j&&j.intra;const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);
   if(!I){box.innerHTML='<div class="ih"><h3>盤中即時清單</h3><span class="note" style="margin:0">交易日 09:00 到 13:30 會出現，約每 1.5 分鐘更新</span></div><p class="note">現在不是交易時間，下面是昨天收盤後的條件選股。</p>';return}
   const hm=j.t?+j.t.slice(11,13)*60+ +j.t.slice(14,16):0;const live=j.t&&j.t.slice(0,10)===today&&hm>=540&&hm<=820;const list=I[IT]||[];
-  const head='<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th class="n">成交值(億)</th><th class="n">量比(估)</th><th class="n">振幅</th><th class="n">離最高</th></tr>';
-  const rows=list.map((x,i)=>`<tr><td class="n">${i+1}</td><td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${EX.tag(x.c)}</td><td class="n">${px(x.p)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,2)}%</td><td class="n">${fmt(x.amt,1)}</td><td class="n">${x.vr==null?'—':fmt(x.vr,2)}</td><td class="n">${fmt(x.amp,1)}%</td><td class="n">${fmt(x.nh,1)}%</td></tr>`).join('');
+  const head='<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th class="n">成交值(億)</th><th class="n">量比(估)</th><th class="n">振幅</th><th class="n">離最高</th><th class="n">委買/委賣</th></tr>';
+  const rows=list.map((x,i)=>`<tr><td class="n">${i+1}</td><td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${EX.tag(x.c)}</td><td class="n">${px(x.p)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,2)}%</td><td class="n">${fmt(x.amt,1)}</td><td class="n">${x.vr==null?'—':fmt(x.vr,2)}</td><td class="n">${fmt(x.amp,1)}%</td><td class="n">${fmt(x.nh,1)}%</td><td class="n ${x.imb>=1.3?'up':x.imb!=null&&x.imb<0.77?'dn':''}">${x.imb==null?'—':fmt(x.imb,2)}</td></tr>`).join('');
   const tip={ov:'條件：現在漲 2.5% 到 9.5%、離今天最高 1.5% 以內、量比（跟昨天同時間估算）1.3 倍以上、成交值 3 億以上，已排除處置與快處置股。'+(I.phase==='尾盤'?'現在是尾盤，最接近收盤後的結果。':'13:00 以後比較準，太早進場容易被洗。'),
     dt:'條件：成交值 3 億以上、今天振幅 2.5% 以上、股價 20 元以上，依振幅和成交值排序。只代表「現在波動大、好進出」，不代表方向；是否可當沖請以券商為準。',lu:'目前鎖在漲停價的股票。',ld:'目前在跌停價的股票。',hot:'今天到目前成交值最大的股票。'}[IT];
   box.innerHTML=`<div class="ih"><h3>${live?'<span class="dot"></span>':''}盤中即時清單（${esc(I.phase)}）</h3><span class="note" style="margin:0">${live?'更新於 '+esc(j.t.slice(11,16))+'・約每 1.5 分鐘更新、網頁每分鐘自動刷新':'上次盤中資料 '+esc((j.t||'').slice(5,16))}</span></div>
   <div class="pk-tabs" style="margin:10px 0">${Object.keys(ITN).map(k=>`<button class="tab" data-it="${k}" aria-pressed="${k===IT}">${ITN[k]}（${I['n'+k]!=null?I['n'+k]:(I[k]||[]).length}）</button>`).join('')}</div>
   <p class="note" style="margin:0 0 8px">${tip}</p>
-  <div class="scroll"><table><thead>${head}</thead><tbody>${rows||'<tr><td colspan="8" class="mute" style="padding:12px 4px">目前沒有股票符合。</td></tr>'}</tbody></table></div>
-  <p class="note">涵蓋成交值較大的約 ${I.n} 檔上市股票；量比是用「到目前的成交值 ÷（昨天成交值 × 已經過的交易時間比例）」估算的。</p>`}
+  <div class="scroll"><table><thead>${head}</thead><tbody>${rows||'<tr><td colspan="9" class="mute" style="padding:12px 4px">目前沒有股票符合。</td></tr>'}</tbody></table></div>
+  <p class="note">涵蓋成交值較大的約 ${I.n} 檔上市股票；量比是用「到目前的成交值 ÷（昨天成交值 × 已經過的交易時間比例）」估算的；委買/委賣是最佳五檔掛買張數 ÷ 掛賣張數，大於 1.3 代表買方掛單比較多（但掛單可能是假單，要配合成交看）。</p>`}
 
 /* ---------- 個股：最近發生 / 接下來會發生 ---------- */
 let EVP=null;
@@ -255,7 +255,7 @@ function evHTML(c,E){const d=D();const past=[],future=[];
   const bd=t=>t==='利多'?'<span class="bd up">利多</span>':t==='利空'?'<span class="bd dn">利空</span>':'';
   const pn=nw.filter(n=>n[1]==='利多').length,nn=nw.filter(n=>n[1]==='利空').length;
   const sum=nw.length?`近 7 天抓到 ${nw.length} 則新聞：利多 ${pn}、利空 ${nn}${pn>nn?'，消息面偏正面':nn>pn?'，消息面偏負面':''}。`:'';
-  return `<div class="evbox"><h4>最近發生的事</h4>${sum?`<p class="note" style="margin:0 0 6px">${sum}</p>`:''}<ul>${past.map(x=>`<li><span class="d">${esc(x[0])}</span><span>${esc(x[1])}${tag(x[2])}</span></li>`).join('')}
+  return `<div class="evbox">${window.PRO?PRO.block(c):''}<h4>最近發生的事</h4>${sum?`<p class="note" style="margin:0 0 6px">${sum}</p>`:''}<ul>${past.map(x=>`<li><span class="d">${esc(x[0])}</span><span>${esc(x[1])}${tag(x[2])}</span></li>`).join('')}
   ${mi.slice(0,5).map(x=>`<li><span class="d">${ymd2(x[0])} 公告</span><span><a href="https://mopsov.twse.com.tw/mops/web/t146sb05?step=1&firstin=Y&co_id=${encodeURIComponent(c)}" target="_blank" rel="noopener">${esc(x[2])}</a>${x[3]?`<div class="s">${esc(x[3])}</div>`:''}</span></li>`).join('')}
   ${nw.slice(0,6).map(x=>`<li><span class="d">${esc(x[0].slice(0,5))}</span><span>${bd(x[1])}<a href="${esc(x[4])}" target="_blank" rel="noopener">${esc(x[2])}</a> <span class="s">${esc(x[3])}</span></span></li>`).join('')}</ul>
   ${!mi.length&&!nw.length?`<p class="note">這檔最近沒有抓到公司公告或新聞（新聞只預先抓成交值較大、清單裡和自選股的約 250 檔）。<a href="https://www.google.com/search?tbm=nws&q=${encodeURIComponent(c+' '+((d.names||{})[c]||''))}" target="_blank" rel="noopener">用 Google 新聞查</a></p>`:''}
@@ -312,6 +312,7 @@ EX.onKChart=function(cs,r){const c=window.TWCUR;if(!c)return;const lq=liveOf(c);
   const L=r.length-1;const ex=usExtras(c,lv.p);const html=lvHTML(c,lv,{us:false,live:lq&&lq.t,prev:lq?lq.y:r[L-1][4],pl:r[L][3],adr:ex.adr,rel:ex.rel});
   const anchor=det.querySelector('.chips')||det.querySelector('.dhead');if(anchor)anchor.insertAdjacentHTML('afterend',html);else det.insertAdjacentHTML('afterbegin',html)};
 
+EX.levels=levels;EX.liveOf=liveOf;EX.loadEvents=loadEvents;EX.usQuote=usQuote;EX.priceOf=priceOf;EX.getPort=()=>PORT;EX.sellCost=sellCost;EX.buyCost=buyCost;EX.loadUS=loadUS;
 /* ---------- 啟動 ---------- */
 EX.init=function(d){window.TWD=d;
   const hero=document.querySelector('#twView header .wrap');if(hero&&!document.querySelector('.jump'))hero.insertAdjacentHTML('beforeend','<nav class="jump" aria-label="跳到">'+[['regime','玩法雷達'],['pre','盤前國際'],['market','大盤'],['heat','熱力圖'],['picks','條件選股'],['track','成績單'],['rank','系統評分'],['port','我的持股'],['watch','自選股'],['news','消息面']].map(x=>`<a href="#${x[0]}">${x[1]}</a>`).join('')+'</nav>');
