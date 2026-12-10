@@ -65,6 +65,7 @@ const st=document.createElement('style');st.textContent=`
 .plan .pc{padding:10px 12px;background:var(--bg);border-left:4px solid var(--line)}.plan .pc.ok{border-left-color:var(--up)}.plan .pc.no{border-left-color:var(--mute)}.plan .pc.mid{border-left-color:#d97706}
 .plan .pc h3{margin:0;font-size:17px}.plan .lb2{font-size:19px}.plan .pc.ok .lb2{color:var(--up)}.plan .pc.mid .lb2{color:#d97706}
 .plan .pl{margin:4px 0 0;padding-left:20px;font-size:14px}.plan .pl li{margin:6px 0}.plan>.pc{margin-top:12px}
+.patbox{padding:0 0 10px;border-bottom:1px solid var(--line)}.patbox h4{margin:0 0 2px;font-size:15px}.patbox table{font-size:13px}
 .bt{font-size:13px;margin-top:3px;padding:3px 8px;background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:3px}
 .fccard{margin:12px 0;padding:12px 14px;background:var(--panel);border-left:4px solid #9b51e0}
 .fccard h4{margin:0 0 4px;font-size:15px}.fccard table{font-size:14px}
@@ -359,11 +360,11 @@ function forecast(c,r,opt){opt=opt||{};const us=!!opt.us;const d=us?{}:D();const
   if(us){const a=((window.USD||{}).all||{})[c];if(a){if(a.a200!=null)add(a.a200?.5:-.5,.8,a.a200?'在 200 日線上，長期趨勢向上':'在 200 日線下，長期趨勢偏弱');if(a.ud)add(Math.tanh((a.ud-1)*1.5),.5,`上漲日成交量是下跌日的 ${fmt(a.ud,2)} 倍`)}}
   const R=d.regime||{};const sw=us?null:(R.sw||{}).l;if(sw)add(sw==='先觀望'?-.6:sw==='可以分批'||sw==='適合'?.5:0,.6,`大盤環境：波段${sw}`);
   const rk=d.risk||{};if((rk.punish||{})[c])add(-.5,.5,'處置中，成交受限');
-  const W=F.reduce((a,x)=>a+x.w,0)||1;const score=F.reduce((a,x)=>a+x.v*x.w,0)/W;
-  const mu=score*0.2*sd;const N=20;const days=fdays(base,N,us?HOLUS:HOL);
+  const W=F.reduce((a,x)=>a+x.w,0)||1;let score=F.reduce((a,x)=>a+x.v*x.w,0)/W;
+  const PT=us?null:patOf(c);let mu=score*0.2*sd;if(PT&&PT.h[5]){const e5=PT.h[5][6],e10=PT.h[10]?PT.h[10][6]:e5;mu=Math.log(1+(e5/5*0.5+e10/10*0.5)/100);score=Math.max(-1,Math.min(1,(PT.h[5][5]-.5)*4))}const N=20;const days=fdays(base,N,us?HOLUS:HOL);
   const path=days.map((s,i)=>{const t=i+1,k=sd*Math.sqrt(t);return{d:s,m:p*Math.exp(mu*t),u1:p*Math.exp(mu*t+k),l1:p*Math.exp(mu*t-k),u2:p*Math.exp(mu*t+2*k),l2:p*Math.exp(mu*t-2*k),pu:Phi(mu*t/k)}});
   const lv=levels(r,p,us);const touch=(lvl,T)=>hitP(p,lvl,mu,sd,T);
-  return{c,p,sd,mu,score,F,days,path,lv,base,us,live:!!lq,pR1:touch(lv.R1,20),pS1:touch(lv.S1,20),pT1:touch(lv.t1,20),pStop:touch(lv.stop,20)}}
+  return{c,p,sd,mu,score,F,days,path,lv,base,us,PT,live:!!lq,pR1:touch(lv.R1,20),pS1:touch(lv.S1,20),pT1:touch(lv.t1,20),pStop:touch(lv.stop,20)}}
 function fcEvents(c,f,E){const d=f.us?{regime:(D()||{}).regime}:D();const ev={};const put=(s,txt,k)=>{if(!s)return;(ev[s]=ev[s]||[]).push([txt,k||''])};const inR=s=>s>f.base&&s<=f.days[f.days.length-1];
   const nm=(d.names||{})[c]||c;
   (d.exr||[]).filter(x=>x[1]===c).forEach(x=>{const s=x[0].slice(0,4)+'-'+x[0].slice(4,6)+'-'+x[0].slice(6);if(inR(s)||s===f.base)put(s,`除${x[3]}${x[4]?`：參考價會扣掉現金股利 ${fmt(x[4],2)} 元（約 ${fmt(x[4]/f.p*100,2)}%），這不是下跌；之後漲回去叫「填息」`:''}`,'k')});
@@ -379,15 +380,16 @@ function fcEvents(c,f,E){const d=f.us?{regime:(D()||{}).regime}:D();const ev={};
 function hitP(p,lvl,mu,sd,T){if(!lvl||!p)return null;const a=Math.abs(Math.log(lvl/p));if(a<1e-6)return 1;const m=(lvl>p?1:-1)*mu,s=sd*Math.sqrt(T);const v=Phi((m*T-a)/s)+Math.exp(Math.min(50,2*m*a/(sd*sd)))*Phi((-a-m*T)/s);return Math.max(0,Math.min(.99,v))}
 function touch5(f,lvl){return hitP(f.p,lvl,f.mu,f.sd,5)||0}
 function fcHTML(f,E){const ev=fcEvents(f.c,f,E);const P=f.path;const pick=[0,4,9,19].map(i=>[i,P[i]]);
-  const lean=f.score>=.35?['up','偏多']:f.score>=.12?['up','略偏多']:f.score<=-.35?['dn','偏空']:f.score<=-.12?['dn','略偏空']:['','中性'];
+  const PV=f.PT?patVerdict(f.PT):null;const lean=PV?[PV[0],PV[1]]:f.score>=.35?['up','偏多']:f.score>=.12?['up','略偏多']:f.score<=-.35?['dn','偏空']:f.score<=-.12?['dn','略偏空']:['','中性'];
   const e20=P[19];const exp20=(e20.m/f.p-1)*100;
   const pros=f.F.filter(x=>x.v>.15).sort((a,b)=>b.v*b.w-a.v*a.w).slice(0,4),cons=f.F.filter(x=>x.v<-.15).sort((a,b)=>a.v*a.w-b.v*b.w).slice(0,4);
   const rows=pick.map(([i,x])=>`<tr><td>${i===0?'下一個交易日':i+1+' 個交易日後'}<div class="s">${mdS(x.d)}（${wd(x.d)}）</div></td><td class="n"><b>${px(x.m)}</b> <span class="${sg(x.m-f.p)}" style="font-size:12px">${pm((x.m/f.p-1)*100,1)}%</span></td><td class="n">${px(x.l1)} – ${px(x.u1)}</td><td class="n mute">${px(x.l2)} – ${px(x.u2)}</td><td class="n ${x.pu>=.55?'up':x.pu<=.45?'dn':''}">${fmt(x.pu*100,0)}%</td></tr>`).join('');
   const tl=f.days.slice(0,20).map((s,i)=>{const x=P[i];const e=ev[s]||[];if(i>=5&&!e.length&&i!==9&&i!==19)return'';return `<li><span class="d">${mdS(s)}（${wd(s)}）</span><span>預估 ${px(x.l1)}–${px(x.u1)}（中間值 ${px(x.m)}）${e.map(z=>`<div class="s"${z[1]==='k'?' style="color:var(--ink)"':''}>• ${esc(z[0])}</div>`).join('')}</span></li>`}).join('');
-  return `<div class="fccard"><h4>走勢預估（未來 20 個交易日）<span class="xt ${lean[0]==='up'?'g':lean[0]==='dn'?'r':''}" style="margin-left:6px">${lean[1]}</span></h4>
-  <p style="margin:4px 0 8px">綜合判斷 20 天後中間值約 <b>${px(e20.m)}</b>（<span class="${sg(exp20)}">${pm(exp20,1)}%</span>），大概 2/3 機率落在 <b>${px(e20.l1)} – ${px(e20.u1)}</b>；上漲機率約 <b class="${e20.pu>=.5?'up':'dn'}">${fmt(e20.pu*100,0)}%</b>。圖上紫色虛線是預估中間路線，淡紫色是 2/3 機率區間。</p>
+  const patH=f.PT?patHTML(f.PT):'';
+  return `<div class="fccard">${patH}<h4${patH?' style="margin-top:12px"':''}>走勢預估（未來 20 個交易日）<span class="xt ${lean[0]==='up'?'g':lean[0]==='dn'?'r':''}" style="margin-left:6px">${lean[1]}</span></h4>
+  <p style="margin:4px 0 8px">${f.PT?'依上面的型態機率（假設大盤持平）推算，':'綜合判斷'} 20 天後中間值約 <b>${px(e20.m)}</b>（<span class="${sg(exp20)}">${pm(exp20,1)}%</span>），大概 2/3 機率落在 <b>${px(e20.l1)} – ${px(e20.u1)}</b>；上漲機率約 <b class="${e20.pu>=.5?'up':'dn'}">${fmt(e20.pu*100,0)}%</b>。圖上紫色虛線是預估中間路線，淡紫色是 2/3 機率區間。</p>
   <div class="scroll"><table><thead><tr><th>時間</th><th class="n">預估中間值</th><th class="n">2/3 機率區間</th><th class="n">95% 區間</th><th class="n">比現在高的機率</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <div class="fcgrid"><div><b class="up">偏多的理由</b><ul>${pros.map(x=>`<li>${esc(x.txt)}</li>`).join('')||'<li class="mute">沒有明顯的</li>'}</ul></div><div><b class="dn">偏空的理由</b><ul>${cons.map(x=>`<li>${esc(x.txt)}</li>`).join('')||'<li class="mute">沒有明顯的</li>'}</ul></div></div>
+  ${f.PT?'<p class="s" style="margin:8px 0 0">其他參考（技術面、籌碼面）：</p>':''}<div class="fcgrid"><div><b class="up">偏多的理由</b><ul>${pros.map(x=>`<li>${esc(x.txt)}</li>`).join('')||'<li class="mute">沒有明顯的</li>'}</ul></div><div><b class="dn">偏空的理由</b><ul>${cons.map(x=>`<li>${esc(x.txt)}</li>`).join('')||'<li class="mute">沒有明顯的</li>'}</ul></div></div>
   <p class="s" style="margin:6px 0">20 天內碰到 ${f.lv.t1?`目標 ${px(f.lv.t1)} 的機率約 ${fmt((f.pT1||0)*100,0)}%、`:''}${f.lv.stop?`跌破停損 ${px(f.lv.stop)} 約 ${fmt((f.pStop||0)*100,0)}%`:''}。</p>
   <h4 style="margin-top:10px">每個時間點會發生什麼</h4><ul class="fctl">${tl}</ul>
   <p class="s" style="margin:6px 0 0">${f.us?`價格單位是美元（20 天後中間值約 NT$${Math.round(e20.m*(((D()||{}).usx||{}).fx||32.5)).toLocaleString()}）。`:''}怎麼算的：用這檔近 40 天的波動算出區間寬度，再依${f.us?'趨勢、均線、200 日線和量能':'趨勢、均線、法人、RS、營收、融資、借券和大盤環境'}把中間值往上或往下調。沒有人能準確預測股價，這是「機率上比較可能」的範圍；突發消息（財報、美股大跌）會讓股價跑出區間。不是買賣建議。</p></div>`}
@@ -465,7 +467,7 @@ function nextPlan(L){const d=D();const fd=focusDay();const n0=twNow();const live
   const ovSrc=liveSrc?(L.intra.ro||[]).map(fromLive):((d.picks||{}).ov||[]);
   const ovP=adjust(ovSrc).filter(x=>!x.av&&(x.st||0)>=3).sort((a,b)=>(b.st||0)-(a.st||0)).slice(0,5);
   const ovRows=ovP.map(x=>{const lo=lowOf(x);return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}</span> <span style="color:#d97706">${'★'.repeat(x.st)}</span> 收 ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>${x.lu?' <span class="xt r">漲停</span>':''}
-    <div>明天開高 1–3% 先賣一半，開高走低剩下的也出；沒開高${lo?`、跌破 <b class="dn">${px(lo)}</b>（今天低點）`:''}就出場</div>${btHTML(x,'ov')}</li>`}).join('');
+    <div>明天開高 1–3% 先賣一半，開高走低剩下的也出；沒開高${lo?`、跌破 <b class="dn">${px(lo)}</b>（今天低點）`:''}就出場</div>${btHTML(x,'ov')}${(()=>{const P=patOf(x.c);const v=P&&P.h[5];return v&&v[5]<=.4?`<div class="s" style="color:#c2410c">⚠ 5 天型態偏弱（跑贏大盤只有 ${Math.round(v[5]*100)}%）：隔天開高就走，不要抱成波段</div>`:''})()}</li>`}).join('');
   const dtSrc=liveSrc?[...(L.intra.rd||[]),...(L.intra.dt||[]).filter(x=>!(L.intra.rd||[]).some(y=>y.c===x.c))].map(fromLive):((d.picks||{}).dt||[]);
   const dtP=adjust([...dtSrc]).filter(x=>!x.av).slice(0,6).map(x=>{const s=st(x.c);let sc=x.st||3;let f=null;if(s&&s.r&&s.r.length>=25){try{f=forecast(x.c,s.r);if(f.score<=-.2)sc--;if(f.score>=.2)sc++}catch(e){}}return{...x,sc,f}}).sort((a,b)=>b.sc-a.sc).slice(0,4);
   const dtRows=dtP.map(x=>{const hi=hiOf(x),lo=lowOf(x);const k=Math.max(1,Math.min(5,x.sc));return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}</span> <span style="color:#d97706">${'★'.repeat(k)}</span> 收 ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>・${liveSrc?'今天振幅':'平常一天波動'} ${fmt(x.amp,1)}%
@@ -476,7 +478,7 @@ function nextPlan(L){const d=D();const fd=focusDay();const n0=twNow();const live
     <p class="s" style="margin:6px 0 0">${mdS(fd)} 要再買新的：12:30 以後這裡會換成盤中即時推薦。</p></div>
     <div class="pc ${cls(vd)}"><h3>當沖觀察名單（${mdS(fd)}）：${lbl(vd)}</h3><p class="s" style="margin:4px 0">${esc((RULE.dt[vd.l]||RULE.dt['中性'])[2])}下面是 ${dtP.length} 檔觀察名單，開盤後照關鍵價挑出真的轉強的${(RULE.dt[vd.l]||RULE.dt['中性'])[1]} 檔就好。</p>${dtRows?`<ol class="pl">${dtRows}</ol>`:'<p class="s">沒有合適的觀察名單。</p>'}
     <p class="s" style="margin:6px 0 0">開盤後 09:10 起這裡會換成盤中即時推薦。</p></div></div>
-    ${usTxt?`<p style="margin:10px 0 0">${usTxt}</p>`:''}${evTxt}${pend}`}
+    ${patBoard()}${usTxt?`<p style="margin:10px 0 0">${usTxt}</p>`:''}${evTxt}${pend}`}
 function renderPlan(j){const P=$('picks');if(!P)return;let box=$('plan');if(!box){const w=P.querySelector('.wrap');const anchor=$('intra')||w.querySelector('.pk-tabs');if(!anchor)return;box=document.createElement('div');box.id='plan';anchor.before(box)}
   const n=twNow();const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);const isToday=j&&j.t&&j.t.slice(0,10)===n.iso;const hm=isToday?+j.t.slice(11,13)*60+ +j.t.slice(14,16):0;
   const d=D();const phase=tr&&isToday&&n.hm>=540&&n.hm<810?'live':'next';
@@ -500,6 +502,29 @@ function sysStatus(){const top=document.querySelector('#twView .band.top .wrap')
 function collapseAI(){const a=document.querySelector('#regime .aibox');if(!a||a.closest('details')||!/盤前的看法/.test(a.querySelector('h3')?.textContent||''))return;const d=document.createElement('details');d.className='aiold';d.innerHTML=`<summary style="cursor:pointer;min-height:40px;display:flex;align-items:center;color:var(--mute)">${esc(a.querySelector('h3').childNodes[0].textContent.trim())} ${esc((D().regimeAI||{}).date||'')} 盤前的看法（已過期，上面的判斷已用最新資料，點開看原文）</summary>`;a.before(d);d.appendChild(a)}
 setInterval(()=>{try{renderPlan(window.TWLIVE);collapseAI();sysStatus()}catch(e){}},60000);
 
+
+/* ---------- 型態機率（歷史實測） ---------- */
+const PD={r:{A:'近 20 日大跌超過 15%',B:'近 20 日跌 5–15%',C:'近 20 日盤整（±5%）',D:'近 20 日漲 5–15%',E:'近 20 日大漲超過 15%'},m:{Uu:'站上往上的 20 日線',Ud:'站上 20 日線但 20 日線還往下',Du:'跌破往上的 20 日線',Dd:'在往下的 20 日線下面'},s:{'1':'RSI 超賣','2':'RSI 偏弱','3':'RSI 偏強','4':'RSI 過熱'},q:{d:'今天大跌',f:'今天漲跌不大',u:'今天大漲'},v:{l:'量縮',n:'量正常',h:'爆量'}};
+function patDesc(k){const a=(k||'').split('|');return [PD.r[a[0]],PD.m[a[1]],PD.s[a[2]],PD.q[a[3]],PD.v[a[4]]].filter(Boolean).join('、')}
+function patOf(c){const F=D().fc;return F&&F.s&&F.s[c]?{key:F.s[c][0],h:{1:F.s[c][1],5:F.s[c][2],10:F.s[c][3],20:F.s[c][4]},base:F.base,F}:null}
+EX.patOf=patOf;
+function patVerdict(P){const v5=P.h[5],v10=P.h[10];if(!v5)return null;const b=v5[5],b10=v10?v10[5]:b;const n=v5[0];
+  if(n>=40&&b>=.65&&b10>=.55)return['up','高機率跑贏大盤'];if(n>=40&&b<=.35&&b10<=.45)return['dn','高機率輸給大盤'];if(b>=.58)return['up','略偏強'];if(b<=.42)return['dn','略偏弱'];return['','沒有明顯優勢']}
+EX.patVerdict=patVerdict;
+function patHTML(P){if(!P)return'';const H=[1,5,10,20];const lab={1:'1 天後',5:'5 天後',10:'10 天後',20:'20 天後'};const big={1:3,5:5,10:7,20:10};const V=patVerdict(P)||['','—'];
+  const lvl=n=>['只比對近 20 日漲跌','再加上 20 日線','再加上 RSI','再加上今天漲跌','五個條件都相同'][n]||'';
+  const row=h=>{const v=P.h[h];if(!v)return'';const B=(P.base||{})[h]||[];const hp=x=>x>=.65?'up':x<=.35?'dn':'';
+    return `<tr><td>${lab[h]}</td><td class="n">${v[0]}</td><td class="n ${hp(v[5])}"><b>${Math.round(v[5]*100)}%</b></td><td class="n ${sg(v[6])}">${pm(v[6],1)}%</td><td class="n ${hp(v[1])}">${Math.round(v[1]*100)}%</td><td class="n ${sg(v[2])}">${pm(v[2],1)}%</td><td class="n">${Math.round(v[3]*100)}%</td><td class="n">${Math.round(v[4]*100)}%</td></tr>`};
+  const F=P.F;const b5=(P.base||{})[5];
+  return `<div class="patbox"><h4>歷史型態機率 <span class="xt ${V[0]==='up'?'g':V[0]==='dn'?'r':''}">${V[1]}</span></h4>
+  <p class="s" style="margin:2px 0 6px">現在的型態：<b>${esc(patDesc(P.key))}</b>。用 ${esc(String(F.from||'').slice(4,6))}/${esc(String(F.from||'').slice(6))}–${esc(String(F.to||'').slice(4,6))}/${esc(String(F.to||'').slice(6))} 全部上市股票實際算的（${lvl((P.h[5]||[])[7])}）：</p>
+  <div class="scroll"><table><thead><tr><th></th><th class="n">次數</th><th class="n">跑贏大盤</th><th class="n">平均贏大盤</th><th class="n">上漲機率</th><th class="n">平均漲跌</th><th class="n">大漲機率</th><th class="n">大跌機率</th></tr></thead><tbody>${H.map(row).join('')}</tbody></table></div>
+  <p class="s" style="margin:6px 0 0">「大漲／大跌」是 1 天 ±3%、5 天 ±5%、10 天 ±7%、20 天 ±10%。這段期間大盤整體偏弱（所有股票 5 天後上漲的只有 ${b5?Math.round(b5[1]*100):'—'}%），所以「上漲機率」普遍偏低；「跑贏大盤」不受大盤方向影響，比較能看出這檔本身強不強。<b>65% 以上或 35% 以下、而且次數夠多</b>才算高機率。</p></div>`}
+function patBoard(){const F=D().fc;if(!F||!F.up)return'';const nm=c=>(D().names||{})[c]||c;
+  const li=(x,up)=>`<li><b><button class="nm-btn" data-q="${esc(x[0])}">${esc(nm(x[0]))}</button></b> <span class="mute">${esc(x[0])}</span>：5 天後跑贏大盤 <b class="${up?'up':'dn'}">${Math.round(x[2][5]*100)}%</b>（平均 ${pm(x[2][6],1)}%）、10 天後 ${x[3]?Math.round(x[3][5]*100)+'%':'—'}<span class="s">・過去 ${x[2][0]} 次</span></li>`;
+  return `<div class="pgrid" style="margin-top:12px"><div class="pc ok"><h3>高勝率型態（未來 5–10 天）</h3><p class="s">現在的型態，歷史上最常跑贏大盤的股票。適合波段，不是隔日沖。</p><ol class="pl">${F.up.slice(0,6).map(x=>li(x,1)).join('')||'<li class="mute">今天沒有</li>'}</ol></div>
+  <div class="pc no"><h3>最該避開的型態</h3><p class="s">歷史上最常輸給大盤的；手上有的考慮減碼，不要攤平。</p><ol class="pl">${F.dn.slice(0,5).map(x=>li(x,0)).join('')||'<li class="mute">今天沒有</li>'}</ol></div></div>`}
+EX.patBoard=patBoard;
 
 EX.levels=levels;EX.liveOf=liveOf;EX.loadEvents=loadEvents;EX.usQuote=usQuote;EX.priceOf=priceOf;EX.getPort=()=>PORT;EX.sellCost=sellCost;EX.buyCost=buyCost;EX.loadUS=loadUS;
 /* ---------- 啟動 ---------- */
