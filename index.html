@@ -375,6 +375,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="assets/common.js"></script>
 <script src="assets/extra.js"></script>
+<script src="assets/pro.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -785,7 +786,7 @@ async function boot(){
   try{const res=await fetch('data/data.json?t='+Date.now());D=await res.json();window.TWD=D;if(D.watch&&!localStorage.getItem('tw-watch'))watch=D.watch.slice()}catch(e){$('asof').textContent='資料載入失敗，請重新整理頁面。';return}
   mkFut();if(!watch.includes(cur))cur=watch[0]||'';
   await loadExtra();
-  renderMarket();renderUS();renderNews();renderRank();renderPicks();renderFut();renderWL();renderDetail();const al=renderAlerts();setupDesktop(al);startLive();standalone();try{window.EX&&EX.init(D)}catch(e){console.warn(e)}
+  renderMarket();renderUS();renderNews();renderRank();renderPicks();renderFut();renderWL();renderDetail();const al=renderAlerts();setupDesktop(al);startLive();standalone();try{window.EX&&EX.init(D)}catch(e){console.warn(e)}try{window.PRO&&PRO.init()}catch(e){console.warn(e)}
 }
 boot();
 new MutationObserver(()=>D&&renderDetail()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
