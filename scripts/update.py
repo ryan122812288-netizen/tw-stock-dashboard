@@ -243,6 +243,7 @@ def build(full_prev):
     except Exception as e:  # noqa: BLE001
         print("  ! backtest", e)
         D["bt"] = full_prev.get("bt")
+    D["fc"] = ((D.get("bt") or {}).pop("fc", None)) or full_prev.get("fc")
     try:
         apply_bt(PK, D.get("bt"), D["index"])
     except Exception as e:  # noqa: BLE001

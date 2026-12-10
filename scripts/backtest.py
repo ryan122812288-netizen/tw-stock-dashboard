@@ -82,7 +82,7 @@ def run(days_md, index_rows, t0, fetch_day_all, md_to_ymd, data_dir, max_new=70,
         if not da:
             continue
         C[y] = {c: [o.get("o"), o.get("h"), o.get("l"), o.get("c"), o.get("v"), o.get("a"), o.get("d")]
-                for c, o in da.items() if len(c) == 4 and c.isdigit() and o.get("c") and (o.get("a") or 0) >= 3e7}
+                for c, o in da.items() if len(c) == 4 and c.isdigit() and o.get("c") and (o.get("a") or 0) >= 1e7}
         with open(os.path.join(bdir, y + ".json"), "w", encoding="utf-8") as fh:
             json.dump(C[y], fh, separators=(",", ":"))
         new += 1
@@ -143,7 +143,15 @@ def run(days_md, index_rows, t0, fetch_day_all, md_to_ymd, data_dir, max_new=70,
             "ovUp": r2(sum(1 for g, _, _ in allg if g > 0) / len(allg)) if allg else None,
             "ovGap": r2(statistics.mean(g for g, _, _ in allg)) if allg else None}
     print("  bt ov keys", len(OV), "dt keys", len(DT), summ)
-    return {"ov": OV, "dt": DT, "sum": summ}
+    try:
+        icl = {}
+        for row in index_rows:
+            icl[md_to_ymd(row[0], t0)] = row[1]
+        fc = pattern_stats(C, seq, icl)
+    except Exception as e:  # noqa: BLE001
+        print("  ! pattern", e)
+        fc = None
+    return {"ov": OV, "dt": DT, "sum": summ, "fc": fc}
 
 
 def stars_from(stat, base_up):
@@ -153,3 +161,107 @@ def stars_from(stat, base_up):
     n, up, gap, oc, hi, p2 = stat["v"]
     sc = (up - base_up) * 100 + gap * 8 + (p2 - 0.4) * 30 + min(n, 200) / 40
     return 5 if sc >= 22 else 4 if sc >= 12 else 3 if sc >= 4 else 2 if sc >= -4 else 1
+
+
+# ---------------------------------------------------------------- 型態機率：現在的型態，歷史上之後 1/5/10/20 天怎麼走
+HZ = (1, 5, 10, 20)
+FC_MIN = 40
+
+
+def _bk(v, cuts, names):
+    for c, n in zip(cuts, names):
+        if v < c:
+            return n
+    return names[-1]
+
+
+def state_key(cl, vo, i):
+    """cl、vo：某檔股票依日期排列的收盤、成交量（缺的是 None）；i：今天的位置。"""
+    if i < 24:
+        return None
+    w = cl[i - 24:i + 1]
+    if any(x is None or x <= 0 for x in w):
+        return None
+    ma20 = sum(cl[i - 19:i + 1]) / 20
+    ma20p = sum(cl[i - 24:i - 4]) / 20
+    r20 = (cl[i] / cl[i - 20] - 1) * 100
+    g = l = 0.0
+    for j in range(i - 13, i + 1):
+        d = cl[j] - cl[j - 1]
+        if d > 0:
+            g += d
+        else:
+            l -= d
+    rsi = 100 - 100 / (1 + g / l) if l else 100
+    ch = (cl[i] / cl[i - 1] - 1) * 100
+    vs = [x for x in vo[i - 5:i] if x]
+    vr = vo[i] / (sum(vs) / len(vs)) if vs and vo[i] else 1
+    r = _bk(r20, (-15, -5, 5, 15), ("A", "B", "C", "D", "E"))          # 近 20 日：大跌/跌/盤/漲/大漲
+    m = ("U" if cl[i] > ma20 else "D") + ("u" if ma20 > ma20p else "d")  # 站上/跌破 20 日線、20 日線往上/往下
+    s = _bk(rsi, (30, 50, 70), ("1", "2", "3", "4"))                   # RSI：超賣/偏弱/偏強/過熱
+    q = _bk(ch, (-3, 3), ("d", "f", "u"))                               # 今天：大跌/普通/大漲
+    v = _bk(vr, (1, 2), ("l", "n", "h"))                                # 量：縮/正常/爆量
+    return [f"{r}|{m}|{s}|{q}|{v}", f"{r}|{m}|{s}|{q}", f"{r}|{m}|{s}", f"{r}|{m}", r]
+
+
+def pattern_stats(C, seq, idxc=None):
+    idxc = idxc or {}
+    days = [d for d in seq if d in C]
+    ic = [idxc.get(d) for d in days]
+    codes = set()
+    for d in days:
+        codes.update(C[d].keys())
+    acc = {}
+    base = {h: [] for h in HZ}
+    series = {}
+    for c in codes:
+        cl = [(C[d].get(c) or [None] * 7)[3] for d in days]
+        vo = [(C[d].get(c) or [None] * 7)[4] for d in days]
+        series[c] = (cl, vo)
+        for i in range(24, len(days) - 1):
+            ks = state_key(cl, vo, i)
+            if not ks:
+                continue
+            for h in HZ:
+                if i + h >= len(days) or not cl[i + h]:
+                    continue
+                ret = (cl[i + h] / cl[i] - 1) * 100
+                ir = (ic[i + h] / ic[i] - 1) * 100 if ic[i] and ic[i + h] else 0.0
+                base[h].append((ret, ret - ir))
+                for k in ks:
+                    acc.setdefault(k, {}).setdefault(h, []).append((ret, ret - ir))
+    big = {1: 3, 5: 5, 10: 7, 20: 10}
+
+    def st(a, h):
+        """[次數, 上漲機率, 平均報酬%, 大漲機率, 大跌機率, 跑贏大盤機率, 平均贏大盤%]"""
+        n = len(a)
+        return [n, round(sum(1 for x, _ in a if x > 0) / n, 3), round(sum(x for x, _ in a) / n, 2),
+                round(sum(1 for x, _ in a if x >= big[h]) / n, 3), round(sum(1 for x, _ in a if x <= -big[h]) / n, 3),
+                round(sum(1 for _, e in a if e > 0) / n, 3), round(sum(e for _, e in a) / n, 2)]
+    T = {k: {h: st(a, h) for h, a in hs.items() if len(a) >= 15} for k, hs in acc.items()}
+    B = {h: st(a, h) for h, a in base.items() if a}
+    S, rank = {}, []
+    for c, (cl, vo) in series.items():
+        i = len(days) - 1
+        ks = state_key(cl, vo, i)
+        if not ks:
+            continue
+        out = {}
+        for h in HZ:
+            for lv, k in enumerate(ks):
+                v = (T.get(k) or {}).get(h)
+                if v and v[0] >= FC_MIN:
+                    out[h] = v + [4 - lv]
+                    break
+        if not out:
+            continue
+        S[c] = [ks[0]] + [out.get(h) for h in HZ]
+        v5, v10 = out.get(5), out.get(10)
+        if v5 and v10:
+            edge = (v5[5] - 0.5) * 100 + v5[6] * 3 + (v10[5] - 0.5) * 50 + v10[6] * 1.5
+            rank.append((edge, c, v5, v10))
+    rank.sort(key=lambda x: -x[0])
+    pick = lambda L: [[c, round(e, 1), v5, v10] for e, c, v5, v10 in L]
+    print("  pattern keys", len(T), "stocks", len(S), "base", B)
+    return {"base": B, "s": S, "up": pick([r for r in rank if r[2][5] >= 0.6 and r[2][6] > 0][:25]),
+            "dn": pick([r for r in reversed(rank) if r[2][5] <= 0.4 and r[2][6] < 0][:15]), "days": len(days), "from": days[0] if days else None, "to": days[-1] if days else None}
