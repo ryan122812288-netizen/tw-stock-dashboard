@@ -672,7 +672,8 @@ function buildAlerts(){const out=[];
     const st=streak(I.map(x=>x[1]));if(/ ([3-9]|\d\d) 天/.test(st))out.push([st.startsWith('連買')?'b':'r',S.n+' 外資'+st,'']);
     if(Math.abs((cl[l]/cl[l-1]-1)*100)>=4)out.push([cl[l]>cl[l-1]?'b':'r',S.n+' 單日'+(cl[l]>cl[l-1]?'大漲 ':'大跌 ')+pm((cl[l]/cl[l-1]-1)*100,1)+'%','']);
   }
-  const up=D.cal[0];if(up)out.push(['','即將發生：'+up[1],up[0]]);
+  const nowT=new Date(Date.now()+480*60000).toISOString();const tdy=nowT.slice(5,10).replace('-','/');const nhm=nowT.slice(11,16);const afterClose=D.asof&&D.asof.slice(5).replace('-','/')>=tdy;
+  const up=(D.cal||[]).find(e=>{const m=String(e[0]).match(/^(\d+)\/(\d+)(?:\s+(\d+:\d+))?/);if(!m)return false;const md=m[1].padStart(2,'0')+'/'+m[2].padStart(2,'0');if(md>tdy)return true;if(md<tdy)return false;return m[3]?m[3]>nhm:!afterClose});if(up)out.push(['','即將發生：'+up[1],up[0]]);
   return out}
 function renderAlerts(){const A=buildAlerts();$('alerts').innerHTML=A.map(a=>`<div class="${a[0]}"><b>${esc(a[1])}</b><span class="mute" style="font-size:13px">${esc(a[2])}</span></div>`).join('');return A}
 
