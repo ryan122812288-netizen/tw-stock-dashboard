@@ -861,6 +861,16 @@ document.addEventListener('click',e=>{const q=e.target.closest('[data-uq]');if(q
   const n=e.target.closest('[data-unf]');if(n){nf=n.dataset.unf;document.querySelectorAll('[data-unf]').forEach(x=>x.setAttribute('aria-pressed',x===n));news()}});
 async function boot(){try{D=await fetch('data/us.json?t='+Date.now()).then(r=>r.json());window.USD=D}catch(e){$('u_asof').textContent='美股資料還沒產生。第一次自動更新在台灣時間早上 6:15，之後重新整理就會出現。';return}
   [kpis,alerts,ixChart,market,sect,wcards,picks,rank,news].forEach(f=>{try{f()}catch(e){console.warn('us',f.name,e)}});try{window.USLIVEINIT&&USLIVEINIT()}catch(e){console.warn(e)}}
+let liveAt=null;
+window.USAPPLY=function(L){if(!D||!L||!L.q||!L.day)return;const Q=L.q;let n=0;
+  const upd=x=>{const q=x&&Q[x.c];if(q){x.p=q[0];x.ch=q[1];n++}};
+  Object.values(D.all||{}).forEach(upd);((D.screen||{}).top||[]).forEach(upd);((D.screen||{}).bot||[]).forEach(upd);Object.values(D.picks||{}).forEach(v=>Array.isArray(v)&&v.forEach(upd));
+  (D.index||[]).forEach(x=>{const q=Q[x.c];if(q){x.p=q[0];x.ch=q[1];if(x.rows&&x.rows.length){const lr=x.rows[x.rows.length-1];if(String(lr[0])>=L.day)lr[1]=q[0];else x.rows.push([L.day,q[0]])}}});
+  Object.entries(D.stocks||{}).forEach(([c,s])=>{const q=Q[c];if(!q||!s.r||!s.r.length)return;const r=s.r;const last=r[r.length-1];const bar=[L.day,q[2],q[3],q[4],q[0],q[5]];if(String(last[0])>=L.day)r[r.length-1]=bar;else r.push(bar)});
+  if(D.ohlc)Object.entries(D.ohlc).forEach(([c,r])=>{const q=Q[c];if(!q||!r.length)return;const last=r[r.length-1];const bar=[L.day,q[2],q[3],q[4],q[0],q[5]];if(String(last[0])>=L.day)r[r.length-1]=bar;else r.push(bar)});
+  liveAt=L;[kpis,alerts,ixChart,wcards,picks,rank].forEach(f=>{try{f()}catch(e){console.warn('usapply',f.name,e)}});
+  const h=$('u_heat');if(h){delete h.dataset.done;try{window.EX&&EX.renderUSHeat&&EX.renderUSHeat()}catch(e){}}
+  const a=$('u_asof');if(a){a.innerHTML=`<b style="color:var(--acc)">● 即時價格</b>：美東 ${esc(L.et.slice(5))}（台灣 ${esc(L.t.slice(11,16))}），每 2 分鐘自動更新・其他分析用 ${esc(D.asof)} 收盤資料`}};
 let booting=null;window.USBOOT=()=>booting||(booting=boot());window.USQ=c=>{window.USBOOT().then(()=>D&&quick(c))};
 new MutationObserver(()=>D&&ixChart()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 }
