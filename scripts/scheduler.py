@@ -1,0 +1,109 @@
+"""排班員：不靠 GitHub cron，自己在時間到時啟動各個更新，跑到快 6 小時上限前再叫出下一班接手。
+只用 GITHUB_TOKEN（workflow_dispatch 是 GitHub 允許用 GITHUB_TOKEN 觸發的例外）。"""
+import json, os, sys, time, urllib.request, datetime as dt
+
+REPO = os.environ["GITHUB_REPOSITORY"]
+TOKEN = os.environ["GITHUB_TOKEN"]
+API = "https://api.github.com/repos/" + REPO
+TW = dt.timezone(dt.timedelta(hours=8))
+RUN_SECONDS = int(os.environ.get("RUN_SECONDS", str(5 * 3600 + 40 * 60)))
+
+# (名稱, 台灣時間 時, 分, 星期幾(0=一), workflow 檔名, mode, 可補跑分鐘)
+TASKS = [
+    ("intraday", 8, 50, {0, 1, 2, 3, 4}, "intraday.yml", None, 240),
+    ("full",    15, 40, {0, 1, 2, 3, 4}, "update.yml", "full", 90),
+    ("full2",   17, 20, {0, 1, 2, 3, 4}, "update.yml", "full", 90),
+    ("night",   21, 30, {0, 1, 2, 3, 4}, "update.yml", "night", 120),
+    ("us",       6, 15, {1, 2, 3, 4, 5}, "update.yml", "us", 150),
+]
+
+
+def log(*a):
+    print(datetime_now().strftime("%m-%d %H:%M:%S"), *a, flush=True)
+
+
+def datetime_now():
+    return dt.datetime.now(TW)
+
+
+def gh(method, path, body=None):
+    req = urllib.request.Request(API + path, method=method,
+                                 data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Authorization": "Bearer " + TOKEN,
+                                          "Accept": "application/vnd.github+json",
+                                          "X-GitHub-Api-Version": "2022-11-28"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        raw = r.read()
+        return json.loads(raw) if raw else {}
+
+
+def already_ran(wf, since):
+    """since 之後這個 workflow 已經有人啟動過（cron、手動或別班排班員）就不重跑。"""
+    try:
+        runs = gh("GET", f"/actions/workflows/{wf}/runs?per_page=10").get("workflow_runs", [])
+    except Exception as e:
+        log("查詢失敗，照樣啟動", wf, e)
+        return False
+    for r in runs:
+        t = dt.datetime.fromisoformat(r["created_at"].replace("Z", "+00:00"))
+        if t >= since:
+            return True
+    return False
+
+
+def dispatch(wf, mode=None):
+    body = {"ref": "main"}
+    if mode:
+        body["inputs"] = {"mode": mode}
+    for i in range(3):
+        try:
+            gh("POST", f"/actions/workflows/{wf}/dispatches", body)
+            log("已啟動", wf, mode or "")
+            return True
+        except Exception as e:
+            log("啟動失敗", wf, e)
+            time.sleep(20)
+    return False
+
+
+def occurrences(now, horizon):
+    """從 now 往前（補跑期內）到 horizon 之間所有該跑的時間點。"""
+    out = []
+    for day in range(-1, 2):
+        d = (now + dt.timedelta(days=day)).date()
+        for name, h, m, wds, wf, mode, grace in TASKS:
+            if d.weekday() not in wds:
+                continue
+            t = dt.datetime(d.year, d.month, d.day, h, m, tzinfo=TW)
+            if t + dt.timedelta(minutes=grace) >= now and t <= horizon:
+                out.append((t, name, wf, mode))
+    return sorted(out)
+
+
+def main():
+    start = datetime_now()
+    deadline = start + dt.timedelta(seconds=RUN_SECONDS)
+    log("排班員上班，到", deadline.strftime("%H:%M"), "交班")
+    done = set()
+    while True:
+        now = datetime_now()
+        todo = [o for o in occurrences(now, deadline) if (o[0], o[1]) not in done]
+        if not todo:
+            break
+        t, name, wf, mode = todo[0]
+        while datetime_now() < t:
+            time.sleep(min(60, max(1, (t - datetime_now()).total_seconds())))
+        done.add((t, name))
+        if already_ran(wf, t - dt.timedelta(minutes=5)):
+            log("已經有人跑過，略過", name)
+            continue
+        dispatch(wf, mode)
+    while datetime_now() < deadline:
+        time.sleep(60)
+    log("交班，叫下一班")
+    if not dispatch("scheduler.yml"):
+        sys.exit("叫不出下一班")
+
+
+if __name__ == "__main__":
+    main()
