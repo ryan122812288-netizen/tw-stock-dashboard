@@ -6,6 +6,8 @@ REPO = os.environ["GITHUB_REPOSITORY"]
 TOKEN = os.environ["GITHUB_TOKEN"]
 API = "https://api.github.com/repos/" + REPO
 TW = dt.timezone(dt.timedelta(hours=8))
+from zoneinfo import ZoneInfo
+ET = ZoneInfo("America/New_York")
 RUN_SECONDS = int(os.environ.get("RUN_SECONDS", str(5 * 3600 + 40 * 60)))
 
 # (名稱, 台灣時間 時, 分, 星期幾(0=一), workflow 檔名, mode, 可補跑分鐘)
@@ -15,6 +17,11 @@ TASKS = [
     ("full2",   17, 20, {0, 1, 2, 3, 4}, "update.yml", "full", 90),
     ("night",   21, 30, {0, 1, 2, 3, 4}, "update.yml", "night", 120),
     ("us",       6, 15, {1, 2, 3, 4, 5}, "update.yml", "us", 150),
+]
+# 美股盤中：用美東時間（自動處理夏令時間）；跑不滿一整盤，所以中午再接一班
+US_TASKS = [
+    ("usopen",  9, 25, {0, 1, 2, 3, 4}, "us_intraday.yml", None, 200),
+    ("usnoon", 12, 55, {0, 1, 2, 3, 4}, "us_intraday.yml", None, 150),
 ]
 
 
@@ -75,6 +82,13 @@ def occurrences(now, horizon):
             if d.weekday() not in wds:
                 continue
             t = dt.datetime(d.year, d.month, d.day, h, m, tzinfo=TW)
+            if t + dt.timedelta(minutes=grace) >= now and t <= horizon:
+                out.append((t, name, wf, mode))
+        de = (now.astimezone(ET) + dt.timedelta(days=day)).date()
+        for name, h, m, wds, wf, mode, grace in US_TASKS:
+            if de.weekday() not in wds:
+                continue
+            t = dt.datetime(de.year, de.month, de.day, h, m, tzinfo=ET).astimezone(TW)
             if t + dt.timedelta(minutes=grace) >= now and t <= horizon:
                 out.append((t, name, wf, mode))
     return sorted(out)
