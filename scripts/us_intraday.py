@@ -277,8 +277,9 @@ def main():
                     Q[s] = q
             if Q:
                 I = compute(A, Q, t)
+                allq = {c: [v["p"], round((v["p"] / v["y"] - 1) * 100, 2), v["o"], v["h"], v["l"], v["v"], v.get("xp")] for c, v in Q.items() if v.get("y")}
                 obj = {"t": datetime.now(TW).strftime("%Y-%m-%d %H:%M:%S"), "et": t.strftime("%Y-%m-%d %H:%M"), "day": t.strftime("%Y-%m-%d"),
-                       "intra": I, "pushed": PUSHED}
+                       "intra": I, "q": allq, "pushed": PUSHED}
                 HIST.append((time.time(), {c: (v["p"], v["v"]) for c, v in Q.items()}, {s: Q[s]["p"] for s in IDX if Q.get(s)}))
                 del HIST[:-3]
                 publish(obj, first)
