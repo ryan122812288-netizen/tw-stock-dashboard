@@ -419,7 +419,7 @@ function renderBT(){const sec=$('track');const bt=D().bt;if(!sec||!bt||!bt.ov)re
   <p style="margin:6px 0 2px"><b class="up">最有效的條件</b></p><div class="scroll"><table><thead>${head}</thead><tbody>${best.map(tr).join('')}</tbody></table></div>
   <p style="margin:10px 0 2px"><b class="dn">最容易失敗的條件（看起來強，隔天卻常開低）</b></p><div class="scroll"><table><thead>${head}</thead><tbody>${worst.map(tr).join('')}</tbody></table></div>
   <p class="s" style="margin:6px 0 0">沒算手續費和證交稅（一買一賣約 0.4–0.6%）。樣本越多越可靠；市場氣氛改變時，過去有效的條件也可能失效。</p>`}
-EX.renderBT=renderBT;EX.sysStatus=()=>{try{sysStatus()}catch(e){}};
+EX.renderBT=renderBT;EX.renderUSHeat=()=>renderUSHeat();EX.sysStatus=()=>{try{sysStatus()}catch(e){}};
 function avoidSet(){const d=D(),R=d.regime||{},rk=d.risk||{};return new Set([...(R.avoid||[]).map(a=>a[0]),...Object.keys(rk.punish||{}),...(rk.near||[])])}
 function adjust(list){const A=avoidSet();return (list||[]).map(x=>A.has(x.c)?{...x,st:1,ok:false,av:true}:x).sort((a,b)=>(a.av?1:0)-(b.av?1:0))}
 EX.adjust=adjust;EX.avoidSet=avoidSet;

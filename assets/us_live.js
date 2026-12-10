@@ -16,7 +16,7 @@ function session(){const e=etNow();const wk=e.wd>=1&&e.wd<=5;if(!wk)return'off';
 async function pull(){let j=null;
   if(Date.now()>apiOff){try{const r=await fetch(API,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-cache'});if(r.ok)j=await r.json();else if(r.status===403||r.status===429)apiOff=Date.now()+900000}catch(e){}}
   if(!j){try{j=await fetch(RAW+'?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}
-  if(j&&j.intra){L=j;window.USLIVE=j}render();strip();window.EX&&EX.sysStatus&&EX.sysStatus()}
+  if(j&&j.intra){L=j;window.USLIVE=j}const s0=session();if(j&&(s0==='live'||s0==='post')&&window.USAPPLY&&window.USD&&j.q&&(Date.now()-Date.parse(j.t.replace(' ','T')+'+08:00'))<20*60e3){try{USAPPLY(j)}catch(e){console.warn(e)}}render();strip();window.EX&&EX.sysStatus&&EX.sysStatus()}
 const stars=n=>`<span style="color:#d97706">${'★'.repeat(n||0)}${'☆'.repeat(5-(n||0))}</span>`;
 const nb=x=>`<b><button class="nm-btn" data-uq="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}</span>`;
 function ixRow(I){const ix=I.ix||{};const k=['^GSPC','^IXIC','^SOX','^VIX','TSM','NQ=F'].filter(s=>ix[s]);
