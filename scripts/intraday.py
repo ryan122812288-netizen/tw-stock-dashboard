@@ -156,6 +156,26 @@ def compute(D, Q):
     for L, top in ((rd, 70), (ro, 65)):
         for x in L:
             x["st"] = 5 if x["ok"] and x["s"] >= top else 4 if x["ok"] else 3 if x["s"] >= top * .7 else 2 if x["s"] >= top * .45 else 1
+    bt = D.get("bt")
+    if bt and bt.get("ov"):
+        try:
+            import backtest as BT
+            ix0 = Q.get("t00") or {}
+            mk = BT.b_mkt((ix0["p"] / ix0["y"] - 1) * 100) if ix0.get("p") and ix0.get("y") else "f"
+            base_up = (bt.get("sum") or {}).get("ovUp") or 0.5
+            for x in ro:
+                st = BT.lookup(bt["ov"], BT.ov_keys(x["ch"], x["nh"], x.get("vr"), mk))
+                if not st:
+                    continue
+                x["bt"], x["btl"] = st["v"], st["k"].count("|")
+                e = BT.stars_from(st, base_up)
+                x["st0"] = x["st"]
+                x["st"] = e if st["v"][0] >= 40 else max(1, min(5, round((x["st"] + e) / 2)))
+                if x["st"] < 4:
+                    x["ok"] = False
+            ro.sort(key=lambda x: (-x["st"], -((x.get("bt") or [0, 0, 0])[2]), -x["s"]))
+        except Exception as e:  # noqa: BLE001
+            print("bt live", e)
     jump = sorted([r for r in hot if not r["c"].startswith("00") and (r.get("mo") or 0) >= 1.5 and (r.get("dv") or 0) >= 2.5 and not r["bad"]], key=lambda r: -r["mo"])
     lu.sort(key=lambda x: -x["amt"]); ld.sort(key=lambda x: -x["amt"])
     t = U.now_tw()
@@ -174,10 +194,17 @@ PUSHED = {"ov": [], "am": [], "jump": [], "ix": [], "sum": []}
 MAXP = {"ov": 3, "am": 3, "jump": 4, "ix": 2}
 
 
+def bt_txt(x):
+    b = x.get("bt")
+    if not b:
+        return ""
+    return f"\n   📊 過去 {b[0]} 次類似：隔天開高 {round(b[1] * 100)}%、平均開盤 {b[2]:+.1f}%、盤中最高平均 {b[4]:+.1f}%"
+
+
 def plan(x, kind):
     if kind == "rd":
         return f"參考：拉回 {x['e']} 附近、停損 {x['sl']}、目標 {x['tg']} / {x['tg2']}"
-    return f"參考：收盤前 {x['e']} 附近、停損 {x['sl']}（今天低點或 -3%）、隔天目標 {x['tg']}"
+    return f"參考：收盤前 {x['e']} 附近、停損 {x['sl']}（今天低點或 -3%）、隔天目標 {x['tg']}" + bt_txt(x)
 
 
 def alerts(D, I):
@@ -230,7 +257,7 @@ def alerts(D, I):
         good = [x for x in I.get("ro") or [] if x.get("st", 0) >= 3 and not x.get("bad")][:3]
         if good:
             PUSHED["sum"].append("close")
-            lines = [f"{i + 1}. {x['n']} {x['c']} 收 {x['p']}（{x['ch']:+.2f}%）{'★' * x.get('st', 0)}{'（鎖漲停）' if x.get('lu') else ''}\n   明天開高 1–3% 先賣一半；沒開高、跌破 {x['l']}（今天低點）就出場" for i, x in enumerate(good)]
+            lines = [f"{i + 1}. {x['n']} {x['c']} 收 {x['p']}（{x['ch']:+.2f}%）{'★' * x.get('st', 0)}{'（鎖漲停）' if x.get('lu') else ''}\n   明天開高 1–3% 先賣一半；沒開高、跌破 {x['l']}（今天低點）就出場" + bt_txt(x) for i, x in enumerate(good)]
             X.push(topic, "收盤速報：今天的隔日沖明天怎麼賣", "\n".join(lines) + "\n網站已換成明天的作戰計畫；傍晚法人資料出來後會再更新。\n條件篩選，不是買賣指令。", tags="bell", click=site)
     # 兩次清單整理：09:20 當沖觀察、12:50 隔日沖候選
     for key, lo, hi, kind, title in (("am-list", 560, 575, "rd", "當沖觀察清單"), ("pm-list", 770, 785, "ro", "隔日沖候選清單")):

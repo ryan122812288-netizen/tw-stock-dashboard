@@ -20,8 +20,8 @@ TASKS = [
 ]
 # 美股盤中：用美東時間（自動處理夏令時間）；跑不滿一整盤，所以中午再接一班
 US_TASKS = [
-    ("usopen",  9, 25, {0, 1, 2, 3, 4}, "us_intraday.yml", None, 200),
-    ("usnoon", 12, 55, {0, 1, 2, 3, 4}, "us_intraday.yml", None, 150),
+    ("uspre",   3, 58, {0, 1, 2, 3, 4}, "us_intraday.yml", None, 900),   # 盤前開始，之後程式自己交班到盤後結束
+    ("usopen",  9, 22, {0, 1, 2, 3, 4}, "us_intraday.yml", None, 30),    # 備援：開盤前確認有在跑
 ]
 
 
@@ -53,7 +53,7 @@ def already_ran(wf, since):
         return False
     for r in runs:
         t = dt.datetime.fromisoformat(r["created_at"].replace("Z", "+00:00"))
-        if t >= since:
+        if t >= since or (wf != "update.yml" and r.get("status") in ("in_progress", "queued")):
             return True
     return False
 

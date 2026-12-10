@@ -236,6 +236,17 @@ def build(full_prev):
     PK = {}
     D["screen"] = screener(days, t0, F, Tt, V, F1, T1, PK)
     D["picks"] = PK
+    print("backtest…")
+    try:
+        import backtest as BT
+        D["bt"] = BT.run(days, D["index"], t0, fetch_day_all, md_to_ymd, DATA)
+    except Exception as e:  # noqa: BLE001
+        print("  ! backtest", e)
+        D["bt"] = full_prev.get("bt")
+    try:
+        apply_bt(PK, D.get("bt"), D["index"])
+    except Exception as e:  # noqa: BLE001
+        print("  ! apply_bt", e)
     def safe(f, *a):
         try:
             return f(*a)
@@ -287,6 +298,33 @@ def build(full_prev):
     D["updated"] = now_tw().strftime("%Y-%m-%d %H:%M")
     D["watch"] = WATCH
     return D
+
+
+def apply_bt(PK, bt, index_rows):
+    """把歷史驗證結果貼到每一檔推薦上，星等改成「規則 + 實際勝率」。"""
+    if not bt or not PK:
+        return
+    import backtest as BT
+    ich = (index_rows[-1][1] / index_rows[-2][1] - 1) * 100 if len(index_rows) >= 2 else 0
+    mk = BT.b_mkt(ich)
+    base_up = (bt.get("sum") or {}).get("ovUp") or 0.5
+    for x in PK.get("ov") or []:
+        st = BT.lookup(bt["ov"], BT.ov_keys(x["ch"], x.get("nh") or 0, x.get("vr"), mk))
+        if not st:
+            continue
+        x["bt"] = st["v"]
+        x["btl"] = st["k"].count("|")  # 0 = 只用漲幅比對（最粗），3 = 四個條件都相同（最細）
+        e = BT.stars_from(st, base_up)
+        x["st0"] = x.get("st")
+        x["st"] = e if st["v"][0] >= 40 else max(1, min(5, round(((x.get("st") or 3) + e) / 2)))
+        if x["st"] < 4:
+            x["ok"] = False
+    PK["ov"] = sorted(PK.get("ov") or [], key=lambda x: (-x.get("st", 0), -((x.get("bt") or [0, 0, 0])[2]), -x.get("s", 0)))
+    for x in PK.get("dt") or []:
+        st = BT.lookup(bt["dt"], BT.dt_keys(x.get("amp") or 0, (x.get("amt") or 0) * 1e8, x["ch"]))
+        if st:
+            x["bt"] = st["v"]
+    PK["btUp"] = base_up
 
 
 def fix_exright(DAYS, ymd):

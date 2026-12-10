@@ -14,6 +14,7 @@ import extra_data as X  # noqa: E402
 
 ET, TW = ZoneInfo("America/New_York"), ZoneInfo("Asia/Taipei")
 INTERVAL = int(os.environ.get("US_INTERVAL", "150"))
+FEE = 0.0016  # 國泰複委託網路單 0.08% 一買一賣（美元交割，不含換匯）
 MAX_RUN = 5 * 3600 + 40 * 60
 REPO, TOKEN = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
 OUT = os.path.join(os.path.dirname(__file__), "..", ".live-us")
@@ -29,21 +30,27 @@ def et_now():
 
 
 def quote(sym):
-    r = U.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range=1d&interval=5m", pause=0.15, tries=2)
+    r = U.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range=1d&interval=5m&includePrePost=true", pause=0.12, tries=2)
     try:
         R = r["chart"]["result"][0]
         m = R["meta"]
+        ts = R.get("timestamp") or []
         q = R["indicators"]["quote"][0]
-        cl = [c for c in q.get("close") or [] if c is not None]
-        hi = [c for c in q.get("high") or [] if c is not None]
-        lo = [c for c in q.get("low") or [] if c is not None]
-        vol = sum(v for v in q.get("volume") or [] if v)
-        p = m.get("regularMarketPrice") or (cl[-1] if cl else None)
+        reg = (m.get("currentTradingPeriod") or {}).get("regular") or {}
+        rs, re_ = reg.get("start"), reg.get("end")
+        rix = [i for i, t in enumerate(ts) if rs and re_ and rs <= t < re_] if rs else list(range(len(ts)))
+        g = lambda k, ii: [q[k][i] for i in ii if (q.get(k) or [None] * len(ts))[i] is not None]
+        p = m.get("regularMarketPrice")
         y = m.get("chartPreviousClose") or m.get("previousClose")
         if not p or not y:
             return None
-        op = next((c for c in q.get("open") or [] if c), p)
-        return {"p": round(p, 2), "y": round(y, 2), "o": round(op, 2), "h": round(max(hi + [p]), 2), "l": round(min(lo + [p]), 2), "v": vol}
+        hi, lo, vol, op = g("high", rix), g("low", rix), sum(g("volume", rix)), g("open", rix)
+        allc = [(ts[i], c) for i, c in enumerate(q.get("close") or []) if c is not None]
+        xp = xt = None
+        if allc and re_ and (allc[-1][0] >= re_ or allc[-1][0] < (rs or 0)):
+            xt, xp = allc[-1]
+        return {"p": round(p, 2), "y": round(y, 2), "o": round(op[0], 2) if op else round(p, 2), "h": round(max(hi + [p]), 2), "l": round(min(lo + [p]), 2),
+                "v": vol, "xp": round(xp, 2) if xp else None, "xt": xt}
     except Exception:  # noqa: BLE001
         return None
 
@@ -60,7 +67,7 @@ def tick(p):
 def compute(A, Q, t):
     fr = frac_now(t)
     old = HIST[0][1] if len(HIST) >= 3 else {}
-    sw, lt, jump, drop, hot = [], [], [], [], []
+    sw, lt, jump, drop, hot, dt = [], [], [], [], [], []
     for c, a in A.items():
         q = Q.get(c)
         if not q:
@@ -90,13 +97,26 @@ def compute(A, Q, t):
             if a.get("a200"):
                 why.append("在 200 日線上（長期趨勢向上）")
             sw.append({**row, "s": round(sc), "ok": ok, "e": e, "sl": sl, "tg": tg, "why": "、".join(why)})
+        # 當沖推薦：流動性很大、平常波動夠、今天站上開盤價往上走（複委託只能先買後賣）
+        if (a.get("dv") or 0) >= 800 and (a.get("atr") or 0) >= 2 and 0.5 <= ch <= 8 and p > o and pos >= 55 and h > l:
+            ok = (a.get("dv") or 0) >= 1500 and (a.get("atr") or 0) >= 2.5 and 1 <= ch <= 6 and pos >= 70 and (vr or 0) >= 1.3
+            e = round(max(min(o, p), l + 0.6 * (h - l)), 2)
+            e = min(e, p)
+            sl = round(min(e - 0.01, max(l, e - max(0.01 * e, 0.35 * (h - l)))), 2)
+            risk = e - sl
+            tg = round(max(h, e + 1.5 * risk, e * (1 + 3 * FEE)), 2)
+            net = (tg / e - 1 - FEE) * 100
+            sc = ch * 3 + min(vr or 0, 5) * 5 + (pos - 55) / 4 + min(a.get("atr") or 0, 6) * 3 + math.log10(max(a.get("dv") or 1, 1)) * 4 + max(0, row.get("mo") or 0) * 4 + (12 if ok else 0)
+            why = [f"站上開盤價 ${o}", f"量比 {vr:.1f} 倍" if vr else "量比未知", f"在今天區間 {round(pos)}% 位置", f"平常一天波動 {a.get('atr')}%"]
+            dt.append({**row, "s": round(sc), "ok": ok and net >= 3 * FEE * 100, "e": e, "sl": sl, "tg": tg, "net": round(net, 2),
+                       "why": "、".join(why)})
         # 長期分批：長期趨勢向上的好公司今天跌下來
         if ch <= -1.5 and a.get("a200") and (a.get("dv") or 0) >= 300:
             ok = ch <= -3 and (a.get("rsi") or 50) <= 45
             sc = -ch * 5 + (10 if ok else 0) + max(0, 50 - (a.get("rsi") or 50)) / 2
             lt.append({**row, "s": round(sc), "ok": ok, "e": round(p, 2), "sl": round(p - 3 * atr, 2), "tg": None,
                        "why": f"長期還在 200 日線上，今天跌 {ch:.1f}%；分 3–5 次買，不要一次買滿"})
-    for L, top in ((sw, 60), (lt, 40)):
+    for L, top in ((sw, 60), (lt, 40), (dt, 70)):
         L.sort(key=lambda x: -x["s"])
         for x in L:
             x["st"] = 5 if x["ok"] and x["s"] >= top else 4 if x["ok"] else 3 if x["s"] >= top * .7 else 2 if x["s"] >= top * .45 else 1
@@ -108,10 +128,20 @@ def compute(A, Q, t):
     ixo = HIST[0][2] if len(HIST) >= 3 else {}
     qmo = round((Q["^IXIC"]["p"] / ixo["^IXIC"] - 1) * 100, 2) if ixo.get("^IXIC") and Q.get("^IXIC") else None
     m = t.hour * 60 + t.minute
-    phase = "盤前" if m < 570 else "盤中" if m < 960 else "收盤"
+    phase = "夜盤" if m < 240 else "盤前" if m < 570 else "盤中" if m < 960 else "盤後" if m < 1200 else "夜盤"
+    ext = []
+    if phase in ("盤前", "盤後"):
+        for c, a in A.items():
+            q = Q.get(c)
+            if not q or not q.get("xp") or (a.get("dv") or 0) < 300:
+                continue
+            xch = (q["xp"] / q["p"] - 1) * 100
+            if abs(xch) >= 2:
+                ext.append({"c": c, "n": a.get("n") or c, "p": q["p"], "xp": q["xp"], "xch": round(xch, 2), "dv": a.get("dv"), "a200": a.get("a200")})
+        ext.sort(key=lambda x: -abs(x["xch"]))
     return {"phase": phase, "et": t.strftime("%m/%d %H:%M"), "frac": round(fr, 2), "n": len(hot), "ix": ix, "qmo": qmo,
-            "sw": sw[:20], "lt": lt[:15], "jump": jump, "drop": drop, "hot": hot[:20],
-            "nsw": sum(1 for x in sw if x["ok"]), "nlt": sum(1 for x in lt if x["ok"])}
+            "sw": sw[:20], "lt": lt[:15], "dt": dt[:20], "ndt": sum(1 for x in dt if x["ok"]), "jump": jump, "drop": drop, "hot": hot[:20],
+            "nsw": sum(1 for x in sw if x["ok"]), "nlt": sum(1 for x in lt if x["ok"]), "ext": ext[:20]}
 
 
 def tw_impact(I):
@@ -132,11 +162,28 @@ def alerts(I, t):
     m = t.hour * 60 + t.minute
     # 開盤 30 分鐘後：波段強勢名單
     if 600 <= m <= 615 and "open" not in PUSHED["sum"]:
-        good = [x for x in I["sw"] if x["st"] >= 3][:3]
-        if good:
+        good = [x for x in I["sw"] if x["st"] >= 3][:2]
+        dg = [x for x in I.get("dt") or [] if x["st"] >= 3][:3]
+        if good or dg:
             PUSHED["sum"].append("open")
-            lines = [f"{i + 1}. {x['n']} {x['c']} ${x['p']}（{x['ch']:+.2f}%）{'★' * x['st']}\n   拉回 ${x['e']} 附近、停損 ${x['sl']}、目標 ${x['tg']}" for i, x in enumerate(good)]
-            X.push(topic, "美股開盤 30 分鐘：波段強勢", "\n".join(lines) + "\n複委託手續費較高，適合波段不適合當沖。\n條件篩選，不是買進指令。", tags="us", click=site)
+            lines = ["【當沖】"] + [f"{i + 1}. {x['n']} {x['c']} ${x['p']}（{x['ch']:+.2f}%）{'★' * x['st']}\n   拉回 ${x['e']}、停損 ${x['sl']}、目標 ${x['tg']}（扣手續費淨 {x['net']:+.2f}%）" for i, x in enumerate(dg)] if dg else []
+            if good:
+                lines += ["【波段】"] + [f"{i + 1}. {x['n']} {x['c']} ${x['p']}（{x['ch']:+.2f}%）{'★' * x['st']}\n   拉回 ${x['e']}、停損 ${x['sl']}、目標 ${x['tg']}" for i, x in enumerate(good)]
+            X.push(topic, "美股開盤 30 分鐘：當沖＋波段", "\n".join(lines) + "\n複委託只能先買後賣；收盤前一定要賣掉。條件篩選，不是買進指令。", tags="us", click=site)
+    # 美股當沖：收盤前 20 分鐘提醒出場
+    if 940 <= m <= 950 and "dtexit" not in PUSHED["sum"] and PUSHED["sum"].count("open"):
+        PUSHED["sum"].append("dtexit")
+        X.push(topic, "美股收盤前 20 分鐘", "有美股當沖部位的話，現在開始準備出場，不要留到收盤後。", tags="alarm_clock", click=site)
+    # 盤前異動（美東 08:00–09:20）、盤後異動（16:15–17:30，多半是財報）
+    for key, lo, hi, title in (("pre", 480, 560, "美股盤前異動"), ("post", 975, 1050, "美股盤後異動（多半是財報）")):
+        if lo <= m <= hi and key not in PUSHED["sum"]:
+            ex = I.get("ext") or []
+            up = [x for x in ex if x["xch"] > 0][:3]
+            dn = [x for x in ex if x["xch"] < 0][:3]
+            if up or dn:
+                PUSHED["sum"].append(key)
+                body = "\n".join([f"▲ {x['n']} {x['c']} ${x['xp']}（{x['xch']:+.1f}%）" for x in up] + [f"▼ {x['n']} {x['c']} ${x['xp']}（{x['xch']:+.1f}%）" for x in dn])
+                X.push(topic, title, body + "\n盤前盤後成交量少、價差大，開盤後常會變；想做的等正常盤開盤 15–30 分鐘方向確定再說。", tags="chart_with_upwards_trend", click=site)
     # 那斯達克急殺
     qmo = I.get("qmo")
     if qmo is not None and qmo <= -0.8 and 575 <= m <= 955 and len(PUSHED["drop"]) < 2 and (not PUSHED["drop"] or m - PUSHED["drop"][-1] >= 60):
@@ -180,6 +227,36 @@ def publish(obj, first):
     print("push", "ok" if r.returncode == 0 else r.stderr[-200:])
 
 
+def restore_pushed(t):
+    try:
+        j = U.get(f"https://raw.githubusercontent.com/{REPO}/live-us/us_live.json", tries=1)
+        if j and j.get("day") == t.strftime("%Y-%m-%d") and j.get("pushed"):
+            PUSHED.update(j["pushed"])
+            print("restored pushed", PUSHED)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def relay():
+    """快到 GitHub 6 小時上限前，叫下一班接手（GITHUB_TOKEN 可以觸發 workflow_dispatch）。"""
+    if not (REPO and TOKEN):
+        return
+    import urllib.request
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/actions/workflows/us_intraday.yml/dispatches", method="POST",
+                                 data=json.dumps({"ref": "main"}).encode(),
+                                 headers={"Authorization": "Bearer " + TOKEN, "Accept": "application/vnd.github+json"})
+    try:
+        urllib.request.urlopen(req, timeout=30)
+        print("relay ok")
+    except Exception as e:  # noqa: BLE001
+        print("relay fail", e)
+
+
+def active(t):
+    m = t.hour * 60 + t.minute
+    return t.weekday() < 5 and 235 <= m <= 1205  # 美東 03:55–20:05：盤前、正常盤、盤後
+
+
 def main():
     once = len(sys.argv) > 1 and sys.argv[1] == "once"
     US = U.load(os.path.join(U.DATA, "us.json"), {})
@@ -188,6 +265,7 @@ def main():
     print("universe", len(syms))
     setup_branch()
     start, first = time.time(), True
+    restore_pushed(et_now())
     while True:
         t0 = time.time()
         t = et_now()
@@ -199,19 +277,25 @@ def main():
                     Q[s] = q
             if Q:
                 I = compute(A, Q, t)
-                obj = {"t": datetime.now(TW).strftime("%Y-%m-%d %H:%M:%S"), "et": t.strftime("%Y-%m-%d %H:%M"), "intra": I}
+                obj = {"t": datetime.now(TW).strftime("%Y-%m-%d %H:%M:%S"), "et": t.strftime("%Y-%m-%d %H:%M"), "day": t.strftime("%Y-%m-%d"),
+                       "intra": I, "pushed": PUSHED}
                 HIST.append((time.time(), {c: (v["p"], v["v"]) for c, v in Q.items()}, {s: Q[s]["p"] for s in IDX if Q.get(s)}))
                 del HIST[:-3]
                 publish(obj, first)
                 first = False
                 alerts(I, t)
-                print(obj["t"], "ET", I["et"], "quotes", len(Q), "sw", I["nsw"], "lt", I["nlt"], "jump", len(I["jump"]), "qmo", I["qmo"])
+                print(obj["t"], "ET", I["et"], I["phase"], "quotes", len(Q), "dt", I.get("ndt"), "sw", I["nsw"], "ext", len(I.get("ext") or []), "qmo", I["qmo"])
         except Exception as e:  # noqa: BLE001
             print("error", e)
         t = et_now()
-        if once or t.hour * 60 + t.minute > 16 * 60 + 10 or t.weekday() >= 5 or time.time() - start > MAX_RUN:
+        if once or not active(t):
             break
-        time.sleep(max(10, INTERVAL - (time.time() - t0)))
+        if time.time() - start > MAX_RUN:
+            relay()
+            break
+        m = t.hour * 60 + t.minute
+        iv = 120 if 570 <= m < 960 else 150
+        time.sleep(max(10, iv - (time.time() - t0)))
 
 
 if __name__ == "__main__":
