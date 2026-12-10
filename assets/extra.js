@@ -60,6 +60,12 @@ const st=document.createElement('style');st.textContent=`
 .intra .ih{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:baseline}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--up);margin-right:6px;animation:blink 1.6s infinite}@keyframes blink{50%{opacity:.25}}
 .evbox{margin:12px 0;padding:12px 14px;background:var(--panel);border-left:4px solid var(--acc)}
+.fccard{margin:12px 0;padding:12px 14px;background:var(--panel);border-left:4px solid #9b51e0}
+.fccard h4{margin:0 0 4px;font-size:15px}.fccard table{font-size:14px}
+.fcgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.fcgrid ul{margin:4px 0 0;padding-left:18px;font-size:14px}
+@media(max-width:560px){.fcgrid{grid-template-columns:1fr}}
+.fctl{list-style:none;margin:4px 0 0;padding:0;font-size:14px}.fctl li{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:5px 0;border-top:1px solid var(--line)}.fctl .d{color:var(--mute);white-space:nowrap}
+.fctl .s{color:var(--mute);font-size:13px;margin-top:2px}
 .evbox h4{margin:10px 0 4px;font-size:15px}.evbox h4:first-child{margin-top:0}
 .evbox ul{list-style:none;margin:0;padding:0}.evbox li{padding:5px 0;border-bottom:1px solid var(--soft);font-size:14px;display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px}
 .evbox li .d{font-family:Archivo,sans-serif;color:var(--mute);font-size:13px}.evbox a{color:inherit;text-underline-offset:3px}
@@ -227,7 +233,7 @@ function renderIntra(j){const P=$('picks');if(!P)return;let box=$('intra');if(!b
   if(!IT||!(IT in ITN))IT=(I.rd?(hm>=750?'ro':'rd'):'ov');
   const list=I[IT]||[];
   const PL=IT==='rd'||IT==='ro';const xt=x=>x.x==='otc'?' <span class="xt">上櫃</span>':'';
-  const nmc=x=>`<button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${xt(x)}${EX.tag(x.c)}`;
+  const nmc=x=>`<button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${xt(x)}${EX.tag(x.c)}${x.st?`<div class="s" style="white-space:nowrap"><span style="color:#d97706">${'★'.repeat(x.st)}${'☆'.repeat(5-x.st)}</span> ${x.ok?'<span class="xt g">符合條件</span>':'<span class="xt">接近條件</span>'}${x.lu?' <span class="xt r">鎖漲停</span>':''}</div>`:''}`;
   const head=PL?'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th class="n">'+(IT==='rd'?'拉回買點':'收盤前參考')+'</th><th class="n">停損</th><th class="n">目標</th><th class="n">量比</th><th class="n">委買/委賣</th><th>為什麼</th></tr>'
     :IT==='jump'?'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">今天</th><th class="n">近 5 分鐘</th><th class="n">這幾分鐘量（倍）</th><th class="n">成交值(億)</th><th class="n">委買/委賣</th></tr>'
     :'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th class="n">成交值(億)</th><th class="n">量比(估)</th><th class="n">振幅</th><th class="n">離最高</th><th class="n">委買/委賣</th></tr>';
@@ -238,7 +244,7 @@ function renderIntra(j){const P=$('picks');if(!P)return;let box=$('intra');if(!b
   const tip={rd:'條件：漲 1.5% 到 8.5%、站在開盤價上、在今天區間 65% 以上的高檔、量比 1.5 倍以上、委買不少於委賣、成交值夠大（上市 3 億、上櫃 1.5 億）。買點是「拉回到開盤價或今天區間 6 成位置」，不是現在追價；跌破停損就出場。',ro:'條件：漲 3% 到 9.5%、離今天最高 1.2% 以內、量比 1.5 倍以上、委買不少於委賣、沒有鎖漲停。做法是收盤前買、隔天早盤開高就賣；停損用今天最低或 -3%。12:30 以後比較準。',jump:'最近約 5 分鐘漲 1.5% 以上，而且這幾分鐘的量是今天平均速度的 2.5 倍以上。急拉後常常回測，追價要小量，跌回拉之前的價格就代表失敗。',ov:'條件：現在漲 2.5% 到 9.5%、離今天最高 1.5% 以內、量比（跟昨天同時間估算）1.3 倍以上、成交值 3 億以上，已排除處置與快處置股。'+(I.phase==='尾盤'?'現在是尾盤，最接近收盤後的結果。':'13:00 以後比較準，太早進場容易被洗。'),
     dt:'條件：成交值 3 億以上、今天振幅 2.5% 以上、股價 20 元以上，依振幅和成交值排序。只代表「現在波動大、好進出」，不代表方向；是否可當沖請以券商為準。',lu:'目前鎖在漲停價的股票。',ld:'目前在跌停價的股票。',hot:'今天到目前成交值最大的股票。'}[IT];
   box.innerHTML=`<div class="ih"><h3>${live?'<span class="dot"></span>':''}盤中即時清單（${esc(I.phase)}）</h3><span class="note" style="margin:0">${live?'更新於 '+esc(j.t.slice(11,16))+'・約每 1.5 分鐘更新、網頁每分鐘自動刷新':'上次盤中資料 '+esc((j.t||'').slice(5,16))}</span></div>
-  <div class="pk-tabs" style="margin:10px 0">${Object.keys(ITN).map(k=>`<button class="tab" data-it="${k}" aria-pressed="${k===IT}">${ITN[k]}（${I['n'+k]!=null?I['n'+k]:(I[k]||[]).length}）</button>`).join('')}</div>
+  <div class="pk-tabs" style="margin:10px 0">${Object.keys(ITN).map(k=>`<button class="tab" data-it="${k}" aria-pressed="${k===IT}">${ITN[k]}（${(k==='rd'||k==='ro')?((I[k]||[]).length?((I['n'+k]||0)+' 符合／排 '+(I[k]||[]).length):'0'):(I['n'+k]!=null?I['n'+k]:(I[k]||[]).length)}）</button>`).join('')}</div>
   <p class="note" style="margin:0 0 8px">${tip}</p>
   <div class="scroll"><table><thead>${head}</thead><tbody>${rows||'<tr><td colspan="10" class="mute" style="padding:12px 4px">目前沒有股票符合。</td></tr>'}</tbody></table></div>
   <p class="note">涵蓋成交值較大的約 ${I.n} 檔股票（其中上櫃 ${I.notc||0} 檔）；量比是用「到目前的成交值 ÷（昨天成交值 × 已經過的交易時間比例）」估算的；委買/委賣是最佳五檔掛買張數 ÷ 掛賣張數，大於 1.3 代表買方掛單比較多（但掛單可能是假單，要配合成交看）。</p>`}
@@ -313,13 +319,74 @@ function drawLines(series,lv){if(!series||!series.createPriceLine)return;const L
 function liveOf(c){const j=window.TWLIVE;const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const q=j&&j.q&&j.q[c];const hm=j&&j.t?+j.t.slice(11,13)*60+ +j.t.slice(14,16):0;if(q&&q.p&&j.t.slice(0,10)===today&&hm>=540&&hm<=820)return{p:q.p,y:q.y,t:j.t.slice(11,16)};return null}
 function twCard(c,r){const lq=liveOf(c);const lv=levels(r,lq&&lq.p,false);const L=r.length-1;const ex=usExtras(c,lv.p);return {lv,html:lvHTML(c,lv,{us:false,live:lq&&lq.t,prev:lq?lq.y:r[L-1][4],pl:r[L][3],adr:ex.adr,rel:ex.rel})}}
 EX.ensureQuickCard=function(b,c){if(!b||b.querySelector('.lvcard'))return;const st=(D().stocks||{})[c];const r=st&&st.r;if(!r||r.length<30)return;const head=b.querySelector('.qv-head');if(!head)return;head.insertAdjacentHTML('afterend',twCard(c,r).html);if(!EX.US&&(SC.TW2US||{})[c])loadUS().then(()=>{const box=b.querySelector('.lvcard');if(box){box.querySelector('.lvus')?.remove();const x=usExtras(c,box.dataset.p?+box.dataset.p:0);box.insertAdjacentHTML('beforeend',`<div class="lvus">${x.adr}${x.rel}</div>`)}})};
-EX.onQuickChart=function(cs,r,o,b){const us=o.unit&&o.unit!=='元';const c=o.code;const lq=us?null:liveOf(c);const lv=levels(r,lq&&lq.p,us);drawLines(cs,lv);
+EX.onQuickChart=function(cs,r,o,b,ch){const us=o.unit&&o.unit!=='元';const c=o.code;if(!us&&c&&r.length>=25)setTimeout(()=>addFC(b,c,r,ch,(o.time||(x=>x))(r[r.length-1][0])),0);const lq=us?null:liveOf(c);const lv=levels(r,lq&&lq.p,us);drawLines(cs,lv);
   const L=r.length-1;const prev=lq?lq.y:r[L-1][4];const ex=us?{}:usExtras(c,lv.p);
   const html=lvHTML(c,lv,{us,live:lq&&lq.t,prev,pl:r[L][3],adr:ex.adr,rel:ex.rel});const head=b.querySelector('.qv-head');b.querySelector('.lvcard')?.remove();
   if(head)head.insertAdjacentHTML('afterend',html);else b.insertAdjacentHTML('afterbegin',html);if(!us&&!EX.US&&(SC.TW2US||{})[c])loadUS().then(()=>{const e=b.querySelector('.lvcard .lvus');const x=usExtras(c,lv.p);if(b.querySelector('.lvcard')){const box=b.querySelector('.lvcard');box.querySelector('.lvus')?.remove();box.insertAdjacentHTML('beforeend',`<div class="lvus">${x.adr}${x.rel}</div>`)}})};
-EX.onKChart=function(cs,r){const c=window.TWCUR;if(!c)return;const lq=liveOf(c);const lv=levels(r,lq&&lq.p,false);drawLines(cs,lv);const det=$('detail');if(!det)return;det.querySelector('.lvcard')?.remove();
+EX.onKChart=function(cs,r,ch){const c=window.TWCUR;if(!c)return;if(r.length>=25)setTimeout(()=>{const det=$('detail');if(det)addFC(det,c,r,ch,typeof T==='function'?T(r[r.length-1][0]):null)},0);const lq=liveOf(c);const lv=levels(r,lq&&lq.p,false);drawLines(cs,lv);const det=$('detail');if(!det)return;det.querySelector('.lvcard')?.remove();
   const L=r.length-1;const ex=usExtras(c,lv.p);const html=lvHTML(c,lv,{us:false,live:lq&&lq.t,prev:lq?lq.y:r[L-1][4],pl:r[L][3],adr:ex.adr,rel:ex.rel});
   const anchor=det.querySelector('.chips')||det.querySelector('.dhead');if(anchor)anchor.insertAdjacentHTML('afterend',html);else det.insertAdjacentHTML('afterbegin',html)};
+
+/* ---------- 走勢預估（機率區間＋時間軸） ---------- */
+const HOL=new Set(['2027-01-01']);
+function fdays(base,n){const a=base.split('-').map(Number);const dt=new Date(a[0],a[1]-1,a[2]);const o=[];while(o.length<n){dt.setDate(dt.getDate()+1);const w=dt.getDay();const s=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');if(w&&w<6&&!HOL.has(s))o.push(s)}return o}
+const Phi=x=>{const t=1/(1+0.2316419*Math.abs(x)),d=0.3989423*Math.exp(-x*x/2),p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p};
+const ymdS=s=>s.replace(/-/g,'');const mdS=s=>+s.slice(5,7)+'/'+ +s.slice(8,10);const WD='日一二三四五六';const wd=s=>{const a=s.split('-').map(Number);return WD[new Date(a[0],a[1]-1,a[2]).getDay()]};
+function forecast(c,r){const d=D();const lq=liveOf(c);const cl=r.map(z=>z[4]);const L=cl.length-1;const p=lq?lq.p:cl[L];
+  const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const base=lq?today:(d.asof||today);
+  const rets=[];for(let i=Math.max(1,L-39);i<=L;i++){if(r[i][0]==='11/24'||r[i-1][0]==='11/24')continue;if(cl[i-1]>0)rets.push(Math.log(cl[i]/cl[i-1]))}
+  const mean=rets.reduce((a,b)=>a+b,0)/rets.length;let sd=Math.sqrt(rets.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(1,rets.length-1));sd=Math.max(sd,0.006);
+  const sma=n=>cl.length>=n?cl.slice(-n).reduce((a,b)=>a+b,0)/n:null;const m5=sma(5),m20=sma(20),m60=sma(60);
+  const m20p=cl.length>=25?cl.slice(-25,-5).reduce((a,b)=>a+b,0)/20:null;
+  let g=0,l=0;for(let i=Math.max(1,L-13);i<=L;i++){const x=cl[i]-cl[i-1];if(x>0)g+=x;else l-=x}const rsi=l?100-100/(1+g/l):100;
+  const F=[];const add=(v,w,txt)=>{v=Math.max(-1,Math.min(1,v));F.push({v,w,txt})};
+  if(m20){add((p>m20?.5:-.5)+(m20p?Math.sign(m20-m20p)*.5:0),1.2,p>m20?(m20p&&m20>m20p?'站上往上的 20 日線，趨勢偏多':'站上 20 日線，但 20 日線還沒翻揚'):(m20p&&m20<m20p?'在往下的 20 日線下面，趨勢偏空':'跌破 20 日線'))}
+  if(m5&&m20&&m60)add(m5>m20&&m20>m60?1:m5<m20&&m20<m60?-1:0,.8,m5>m20&&m20>m60?'均線多頭排列':m5<m20&&m20<m60?'均線空頭排列':'均線糾結，方向還不明');
+  if(L>=20){const r20=Math.log(cl[L]/cl[L-20]);add(Math.tanh(r20/(sd*Math.sqrt(20))),.8,`近 20 日 ${pm((Math.exp(r20)-1)*100,1)}%`)}
+  if(rsi>=75)add(-.8,.7,`RSI ${fmt(rsi,0)} 過熱，短線容易拉回`);else if(rsi<=25)add(.8,.7,`RSI ${fmt(rsi,0)} 超賣，短線容易反彈`);
+  if(m20){const z=Math.log(p/m20)/(sd*Math.sqrt(10));if(Math.abs(z)>1.3)add(-Math.sign(z)*.6,.6,z>0?'離 20 日線太遠，有回測需求':'離 20 日線太遠，有反彈需求')}
+  const ia=(d.instAll||{})[c];if(ia){const v=Math.tanh((ia[0]+ia[2])/Math.max(300,Math.abs(ia[1])+300));add(v,.9,`外資＋投信近 5 日 ${pm(ia[0]+ia[2])} 張${ia[6]?`，外資${ia[6]>0?'連買':'連賣'} ${Math.abs(ia[6])} 天`:''}`)}
+  const pr=((d.pro||{}).s||{})[c];if(pr&&pr[4]!=null)add((pr[4]-50)/40,.7,`RS ${pr[4]}（${pr[4]>=70?'比大盤強':pr[4]<=30?'比大盤弱':'跟大盤差不多'}）`);
+  const rv=(d.rev||{})[c];if(rv&&rv[3]!=null)add(Math.tanh(rv[3]/30),.6,`月營收年增 ${pm(rv[3],1)}%${rv[5]?'（創新高）':''}`);
+  const mg=((d.margin||{}).s||{})[c];if(mg&&mg[0]&&mg[0]-mg[1]>0){const q=mg[1]/(mg[0]-mg[1]);if(Math.abs(q)>=.03)add(-Math.tanh(q*10),.4,`融資一天${q>0?'增加':'減少'} ${fmt(Math.abs(q*100),1)}%${q>0?'（散戶追價）':''}`)}
+  const sb=((d.sbl||{}).s||{})[c];if(sb&&sb[1]&&sb[0]){const q=sb[1]/sb[0];if(Math.abs(q)>=.05)add(-Math.tanh(q*5),.5,`借券賣出${q>0?'增加':'減少'} ${fmt(Math.abs(sb[1]))} 張${q>0?'（空方加碼）':'（空方回補）'}`)}
+  const R=d.regime||{};const sw=(R.sw||{}).l;if(sw)add(sw==='先觀望'?-.6:sw==='可以分批'||sw==='適合'?.5:0,.6,`大盤環境：波段${sw}`);
+  const rk=d.risk||{};if((rk.punish||{})[c])add(-.5,.5,'處置中，成交受限');
+  const W=F.reduce((a,x)=>a+x.w,0)||1;const score=F.reduce((a,x)=>a+x.v*x.w,0)/W;
+  const mu=score*0.2*sd;const N=20;const days=fdays(base,N);
+  const path=days.map((s,i)=>{const t=i+1,k=sd*Math.sqrt(t);return{d:s,m:p*Math.exp(mu*t),u1:p*Math.exp(mu*t+k),l1:p*Math.exp(mu*t-k),u2:p*Math.exp(mu*t+2*k),l2:p*Math.exp(mu*t-2*k),pu:Phi(mu*t/k)}});
+  const lv=levels(r,p,false);const touch=(lvl,T)=>{if(!lvl)return null;const x=Math.abs(Math.log(lvl/p))/(sd*Math.sqrt(T));const dr=(lvl>p?1:-1)*mu*T/(sd*Math.sqrt(T));return Math.min(.99,2*(1-Phi(x-dr)))};
+  return{c,p,sd,mu,score,F,days,path,lv,base,live:!!lq,pR1:touch(lv.R1,20),pS1:touch(lv.S1,20),pT1:touch(lv.t1,20),pStop:touch(lv.stop,20)}}
+function fcEvents(c,f,E){const d=D();const ev={};const put=(s,txt,k)=>{if(!s)return;(ev[s]=ev[s]||[]).push([txt,k||''])};const inR=s=>s>f.base&&s<=f.days[f.days.length-1];
+  const nm=(d.names||{})[c]||c;
+  (d.exr||[]).filter(x=>x[1]===c).forEach(x=>{const s=x[0].slice(0,4)+'-'+x[0].slice(4,6)+'-'+x[0].slice(6);if(inR(s)||s===f.base)put(s,`除${x[3]}${x[4]?`：參考價會扣掉現金股利 ${fmt(x[4],2)} 元（約 ${fmt(x[4]/f.p*100,2)}%），這不是下跌；之後漲回去叫「填息」`:''}`,'k')});
+  const agm=((E&&E.agm)||{})[c];if(agm){const s=agm[0].slice(0,4)+'-'+agm[0].slice(4,6)+'-'+agm[0].slice(6);if(inR(s))put(s,`股東${agm[1]}：可能公布營運展望`,'')}
+  const rv=(d.rev||{})[c];f.days.forEach(s=>{if(+s.slice(8,10)<=10&&!f.days.some(t=>t<s&&t.slice(0,7)===s.slice(0,7)&&+t.slice(8,10)<=10)){const pm0=(+s.slice(5,7)+10)%12+1;put(s,`這幾天（10 號前）公布 ${pm0} 月營收${rv?`；上個月年增 ${pm(rv[3],1)}%，${rv[3]>20?'若繼續成長，股價容易被拉抬；若明顯變差容易下跌':'營收若轉強可能是轉折點'}`:''}`,'k')}});
+  ((d.regime||{}).events||[]).forEach(e=>{if(inR(e[0])||e[0]===f.base)put(e[0],`${e[1]}（大盤事件）${/CPI/.test(e[1])?'：數字比預期高→美股壓力大、台股隔天容易開低；比預期低→有利科技股':/結算/.test(e[1])?'：權值股和指數波動可能變大，結算後常換方向':/Fed|聯準會/.test(e[1])?'：利率決策會影響全球股市和匯率':''}`,'m')});
+  const pun=((d.risk||{}).punish||{})[c];if(pun){const m=(pun[1].split('～')[1]||'').match(/(\d+)\/(\d+)/);if(m){const y=+f.base.slice(0,4)+((+m[1])<+f.base.slice(5,7)?1:0);const s=y+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');if(inR(s))put(s,'處置期間結束，恢復正常撮合（常有資金回流或解禁賣壓）','k')}}
+  const ye=f.days.filter(s=>s.slice(5)>='12-24'&&s.slice(5)<='12-31');if(ye.length){const ia=(d.instAll||{})[c];put(ye[0],`年底投信作帳期（到 12/31）${ia&&ia[2]>0?`：投信近 5 日買超 ${fmt(ia[2])} 張，這類股常被拉抬`:''}`,'')}
+  const qe=f.days.find(s=>s.slice(5,7)==='01'&&+s.slice(8)<=8);if(qe)put(qe,'新年度開始，資金重新布局，常有換股行情','');
+  if(f.lv.R1)put(f.days[Math.min(4,f.days.length-1)],`5 天內碰到壓力 ${px(f.lv.R1)} 的機率約 ${fmt(touch5(f,f.lv.R1)*100,0)}%；碰到支撐 ${px(f.lv.S1)} 約 ${fmt(touch5(f,f.lv.S1)*100,0)}%`,'t');
+  return ev}
+function touch5(f,lvl){const T=5,x=Math.abs(Math.log(lvl/f.p))/(f.sd*Math.sqrt(T));const dr=(lvl>f.p?1:-1)*f.mu*T/(f.sd*Math.sqrt(T));return Math.min(.99,2*(1-Phi(x-dr)))}
+function fcHTML(f,E){const ev=fcEvents(f.c,f,E);const P=f.path;const pick=[0,4,9,19].map(i=>[i,P[i]]);
+  const lean=f.score>=.35?['up','偏多']:f.score>=.12?['up','略偏多']:f.score<=-.35?['dn','偏空']:f.score<=-.12?['dn','略偏空']:['','中性'];
+  const e20=P[19];const exp20=(e20.m/f.p-1)*100;
+  const pros=f.F.filter(x=>x.v>.15).sort((a,b)=>b.v*b.w-a.v*a.w).slice(0,4),cons=f.F.filter(x=>x.v<-.15).sort((a,b)=>a.v*a.w-b.v*b.w).slice(0,4);
+  const rows=pick.map(([i,x])=>`<tr><td>${i===0?'下一個交易日':i+1+' 個交易日後'}<div class="s">${mdS(x.d)}（${wd(x.d)}）</div></td><td class="n"><b>${px(x.m)}</b> <span class="${sg(x.m-f.p)}" style="font-size:12px">${pm((x.m/f.p-1)*100,1)}%</span></td><td class="n">${px(x.l1)} – ${px(x.u1)}</td><td class="n mute">${px(x.l2)} – ${px(x.u2)}</td><td class="n ${x.pu>=.55?'up':x.pu<=.45?'dn':''}">${fmt(x.pu*100,0)}%</td></tr>`).join('');
+  const tl=f.days.slice(0,20).map((s,i)=>{const x=P[i];const e=ev[s]||[];if(i>=5&&!e.length&&i!==9&&i!==19)return'';return `<li><span class="d">${mdS(s)}（${wd(s)}）</span><span>預估 ${px(x.l1)}–${px(x.u1)}（中間值 ${px(x.m)}）${e.map(z=>`<div class="s"${z[1]==='k'?' style="color:var(--ink)"':''}>• ${esc(z[0])}</div>`).join('')}</span></li>`}).join('');
+  return `<div class="fccard"><h4>走勢預估（未來 20 個交易日）<span class="xt ${lean[0]==='up'?'g':lean[0]==='dn'?'r':''}" style="margin-left:6px">${lean[1]}</span></h4>
+  <p style="margin:4px 0 8px">綜合判斷 20 天後中間值約 <b>${px(e20.m)}</b>（<span class="${sg(exp20)}">${pm(exp20,1)}%</span>），大概 2/3 機率落在 <b>${px(e20.l1)} – ${px(e20.u1)}</b>；上漲機率約 <b class="${e20.pu>=.5?'up':'dn'}">${fmt(e20.pu*100,0)}%</b>。圖上紫色虛線是預估中間路線，淡紫色是 2/3 機率區間。</p>
+  <div class="scroll"><table><thead><tr><th>時間</th><th class="n">預估中間值</th><th class="n">2/3 機率區間</th><th class="n">95% 區間</th><th class="n">比現在高的機率</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="fcgrid"><div><b class="up">偏多的理由</b><ul>${pros.map(x=>`<li>${esc(x.txt)}</li>`).join('')||'<li class="mute">沒有明顯的</li>'}</ul></div><div><b class="dn">偏空的理由</b><ul>${cons.map(x=>`<li>${esc(x.txt)}</li>`).join('')||'<li class="mute">沒有明顯的</li>'}</ul></div></div>
+  <p class="s" style="margin:6px 0">20 天內碰到 ${f.lv.t1?`目標 ${px(f.lv.t1)} 的機率約 ${fmt((f.pT1||0)*100,0)}%、`:''}${f.lv.stop?`跌破停損 ${px(f.lv.stop)} 約 ${fmt((f.pStop||0)*100,0)}%`:''}。</p>
+  <h4 style="margin-top:10px">每個時間點會發生什麼</h4><ul class="fctl">${tl}</ul>
+  <p class="s" style="margin:6px 0 0">怎麼算的：用這檔近 40 天的波動算出區間寬度，再依趨勢、均線、法人、RS、營收、融資、借券和大盤環境把中間值往上或往下調。沒有人能準確預測股價，這是「機率上比較可能」的範圍；突發消息（財報、美股大跌）會讓股價跑出區間。不是買賣建議。</p></div>`}
+function drawFC(ch,f){if(!ch||!ch.addLineSeries||!f)return;const last={time:f.days.length?null:null};const lt=f.base;const st=(col,w,s)=>ch.addLineSeries({color:col,lineWidth:w,lineStyle:s,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+  try{const t0=f.live?f.base:null;const start=t0?[{time:t0,value:f.p}]:[];const anchor=f.anchor;const pre=anchor?[{time:anchor,value:f.p}]:start;
+    st('#9b51e0',2,1).setData([...pre,...f.path.map(x=>({time:x.d,value:x.m}))]);st('rgba(155,81,224,.45)',1,2).setData([...pre,...f.path.map(x=>({time:x.d,value:x.u1}))]);st('rgba(155,81,224,.45)',1,2).setData([...pre,...f.path.map(x=>({time:x.d,value:x.l1}))])}catch(e){console.warn('fc draw',e)}}
+async function addFC(box,c,r,ch,anchorT){try{const f=forecast(c,r);f.anchor=anchorT;drawFC(ch,f);let E={};try{E=await loadEvents()}catch(e){}box.querySelector('.fccard')?.remove();const at=box.querySelector('.lvcard');const h=fcHTML(f,E);if(at)at.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('beforeend',h)}catch(e){console.warn('forecast',e)}}
+EX.forecast=forecast;EX._addFC=addFC;
 
 EX.levels=levels;EX.liveOf=liveOf;EX.loadEvents=loadEvents;EX.usQuote=usQuote;EX.priceOf=priceOf;EX.getPort=()=>PORT;EX.sellCost=sellCost;EX.buyCost=buyCost;EX.loadUS=loadUS;
 /* ---------- 啟動 ---------- */
@@ -330,6 +397,8 @@ EX.init=function(d){window.TWD=d;
   const ua=$('u_alerts');const uaSec=ua&&ua.closest('section');if(uaSec&&!$('u_heat')){uaSec.id=uaSec.id||'u_alertsSec';section('u_heat','',uaSec.id)}
   [renderRegime,renderPre,renderHeat,renderTrack,renderPort,renderExr,hookDetail,hookQuick,()=>renderIntra(window.TWLIVE)].forEach(f=>{try{f()}catch(e){console.warn('extra',f.name,e)}});
   const uv=$('usView');if(uv){const chk=()=>{if(!uv.hidden)renderUSHeat()};new MutationObserver(chk).observe(uv,{attributes:true,attributeFilter:['hidden']});chk()}
-  if(PORT.some(p=>p.m==='us'))loadUS();pullMis();setInterval(()=>{const t=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*60000);const m=t.getHours()*60+t.getMinutes();if(t.getDay()>0&&t.getDay()<6&&m>=540&&m<=820)pullMis()},60000);
+  if(PORT.some(p=>p.m==='us'))loadUS();pullMis();
+  setInterval(async()=>{try{if(document.hidden)return;const j=await fetch('data/data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if(j.updated&&window.TWD&&j.updated!==window.TWD.updated){const busy=document.querySelector('.qv-wrap.on,#modal.on,#chatBox:not([hidden]) input:focus');if(busy)return;sessionStorage.setItem('tw-y',String(scrollY));location.reload()}}catch(e){}},300000);
+  try{const y=sessionStorage.getItem('tw-y');if(y){sessionStorage.removeItem('tw-y');setTimeout(()=>scrollTo(0,+y),600)}}catch(e){}setInterval(()=>{const t=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*60000);const m=t.getHours()*60+t.getMinutes();if(t.getDay()>0&&t.getDay()<6&&m>=540&&m<=820)pullMis()},60000);
 };
 })();

@@ -151,7 +151,7 @@ function annotate(root){if(!root)return;const w=document.createTreeWalker(root,N
       for(let i=0;p&&i<8;i++,p=p.parentElement){if(SKIP.has(p.tagName)||p.classList.contains('tm')||p.classList.contains('gl-pop')||p.classList.contains('glgrid')||p.classList.contains('chatin')||p.id==='kChart'||p.classList.contains('qv-chart'))return NodeFilter.FILTER_REJECT}
       RE.lastIndex=0;return RE.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
   const nodes=[];while(w.nextNode())nodes.push(w.currentNode);const used=new Map();
-  for(const n of nodes){const sec=n.parentElement.closest('section,.qv-body,.cm,.lvcard,.evbox')||document.body;if(!used.has(sec))used.set(sec,new Set([...sec.querySelectorAll('abbr.gl')].map(a=>a.dataset.g)));const U=used.get(sec);
+  for(const n of nodes){const sec=n.parentElement.closest('section,.qv-body,.cm,.lvcard,.evbox,.fccard')||document.body;if(!used.has(sec))used.set(sec,new Set([...sec.querySelectorAll('abbr.gl')].map(a=>a.dataset.g)));const U=used.get(sec);
     const t=n.nodeValue;RE.lastIndex=0;let m,last=0,frag=null;
     while((m=RE.exec(t))){const term=m[0];if(U.has(term))continue;U.add(term);frag=frag||document.createDocumentFragment();frag.appendChild(document.createTextNode(t.slice(last,m.index)));
       const a=document.createElement('abbr');a.className='gl';a.dataset.g=term;a.tabIndex=0;a.textContent=term;a.setAttribute('role','button');a.setAttribute('aria-label',term+'：點一下看解釋');frag.appendChild(a);last=m.index+term.length}
