@@ -711,14 +711,14 @@ async function loadExtra(){const miss=watch.filter(c=>!D.stocks[c]);
   for(const c of miss){const s=await twseStock(c);if(s){D.stocks[c]=s;D.inst[c]=D.inst[c]||[]}}}
 let LIVE=null;
 function tradingNow(){const t=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*60000);const w=t.getDay(),m=t.getHours()*60+t.getMinutes();return w>0&&w<6&&m>=540&&m<=820}
-async function pullLive(){try{let j=null;try{j=await fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/live/live.json?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}if(!j||!j.q)j=await fetch('data/live.json?t='+Date.now()).then(r=>r.ok?r.json():null);if(!j||!j.q)return;LIVE=j;window.TWLIVE=j;try{window.EX&&EX.onLive&&EX.onLive(j)}catch(e){}
+async function pullLive(){try{let j=null;if(!window.__apiOff){try{const r=await fetch('https://api.github.com/repos/ryan122812288-netizen/tw-stock-dashboard/contents/live.json?ref=live',{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-cache'});if(r.ok)j=await r.json();else if(r.status===403||r.status===429){window.__apiOff=Date.now();setTimeout(()=>{window.__apiOff=0},900000)}}catch(e){}}
+  if(!j||!j.q){try{j=await fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/live/live.json?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}if(!j||!j.q)j=await fetch('data/live.json?t='+Date.now()).then(r=>r.ok?r.json():null);if(!j||!j.q)return;LIVE=j;window.TWLIVE=j;try{window.EX&&EX.onLive&&EX.onLive(j)}catch(e){}
   const ix=j.q['t00'];const box=$('liveBox');
   if(ix&&ix.p){box.hidden=false;const ch=ix.p-ix.y;const lab=tradingNow()?'盤中':'最新報價';box.innerHTML=`<b class="${sg(ch)}">${lab} ${fmt(ix.p,2)}　${pm(ch,2)}（${pm(ch/ix.y*100,2)}%）</b><span>報價時間 ${esc(ix.tm||'')}，${tradingNow()?'GitHub 約每 1.5 分鐘抓一次，網頁每分鐘自動刷新':'已收盤，開盤時間會每分鐘自動刷新'}</span>`}
   document.querySelectorAll('.wl li').forEach(li=>{const b=li.querySelector('.pick');if(!b)return;const q=j.q[b.dataset.c];if(!q||!q.p||!q.y)return;const pc=(q.p/q.y-1)*100;
     const px=b.querySelector('.px'),pcs=b.querySelector('.pc');if(px)px.textContent=fmt(q.p,q.p<100?2:q.p<1000?1:0);if(pcs){pcs.className='pc '+sg(pc);pcs.textContent=pm(pc,2)+'%'+(tradingNow()?' 盤中':'')}});
 }catch(e){}}
-function startLive(){pullLive();setInterval(()=>{if(tradingNow())pullLive()},60000);
-  setInterval(async()=>{try{const j=await fetch('data/data.json?t='+Date.now()).then(r=>r.json());if(j.updated!==D.updated){location.reload()}}catch(e){}},300000);}
+function startLive(){pullLive();setInterval(()=>{if(tradingNow())pullLive()},60000);}
 
 
 /* ---------- picks ---------- */
@@ -729,11 +729,12 @@ const PKC={
  lt:{t:'長期：價格合理、有配息、法人在買',c:'條件：本益比 20 倍以下、殖利率 3% 以上、外資加投信近 20 日合計買超、近 60 日跌幅沒超過 10%、成交值 1 億元以上。分數綜合本益比、殖利率、法人買超和中期趨勢。',w:'長期投資最重要的是公司本身：營收、獲利能不能持續成長。這份清單只看價格和籌碼，請再查月營收和財報（點股票名稱可到 Yahoo 股市）。也建議分批買進，不要一次重壓單一股票。',h:['#','股票','收盤','本益比','殖利率','股價淨值比','外資20日','投信20日','近60日'],r:(x,i)=>`<td class="n">${i}</td>${nm(x)}<td class="n">${px(x.p)}</td><td class="n">${fmt(x.pe,1)}</td><td class="n">${fmt(x.y,1)}%</td><td class="n">${fmt(x.pb,2)}</td><td class="n ${sg(x.f20)}">${pm(x.f20)}</td><td class="n ${sg(x.t20)}">${pm(x.t20)}</td><td class="n ${sg(x.r60)}">${x.r60==null?'—':pm(x.r60,1)+'%'}</td>${addB(x)}`}
 };
 const px=p=>fmt(p,p<100?2:p<1000?1:0);
-const STARS=x=>x.st?`<div class="s" style="white-space:nowrap"><span style="color:#d97706;letter-spacing:-1px">${'★'.repeat(x.st)}${'☆'.repeat(5-x.st)}</span> ${x.ok?'<span class="xt g">符合條件</span>':'<span class="xt">接近條件</span>'}${x.lu?' <span class="xt r">漲停</span>':''}</div>`:'';
+const STARS=x=>x.st?`<div class="s" style="white-space:nowrap"><span style="color:#d97706;letter-spacing:-1px">${'★'.repeat(x.st)}${'☆'.repeat(5-x.st)}</span> ${x.ok?'<span class="xt g">符合條件</span>':'<span class="xt">接近條件</span>'}${x.lu?' <span class="xt r">漲停</span>':''}${x.av?' <span class="xt r">⚠ 要避開</span>':''}</div>`:'';
 const nm=x=>`<td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${window.EX?EX.tag(x.c):''}${STARS(x)}</td><td>${SC.spark((D.spark||{})[x.c])}</td>`;
 const addB=x=>{const inW=watch.includes(x.c);return `<td><button class="addb" data-add="${esc(x.c)}" ${inW?'disabled':''} aria-label="把 ${esc(x.n)} 加入自選股">${inW?'✓':'＋'}</button></td>`};
-function renderPicks(){const P=D.picks;if(!P){$('picks').hidden=true;return}const C=PKC[pk],list=P[pk]||[],tot=P['n'+pk];
-  $('pkCrit').innerHTML=`<b>${C.t}</b>${C.c}<div class="note" style="margin:6px 0 0">${D.asof} 收盤後完全符合條件 ${tot} 檔${list.some(x=>x.st)?`；不夠的部分用分數補上「接近條件」的股票，一共排出前 ${list.length} 名。★ 越多代表條件越完整，☆ 多的只適合小量或觀察`:''}。</div>`;
+function renderPicks(){const P=D.picks;if(!P){$('picks').hidden=true;return}const C=PKC[pk],list=(window.EX&&EX.adjust?EX.adjust(P[pk]):P[pk])||[],tot=P['n'+pk];
+  const yNote=pk==='ov'?`<div class="note" style="margin:0 0 6px;padding:6px 8px;background:var(--panel);border-left:3px solid #d97706"><b>注意：這份是 ${D.asof} 收盤後算的，是給「${D.asof} 收盤買、下一個交易日開高賣」用的。</b>今天要買哪些，看上面「今天的作戰計畫」（盤中每 1.5 分鐘更新）。</div>`:pk==='dt'?`<div class="note" style="margin:0 0 6px">這份是 ${D.asof} 收盤後依「平常波動和成交量」排的；今天盤中要做哪檔，看上面「今天的作戰計畫」。</div>`:'';
+  $('pkCrit').innerHTML=yNote+`<b>${C.t}</b>${C.c}<div class="note" style="margin:6px 0 0">${D.asof} 收盤後完全符合條件 ${tot} 檔${list.some(x=>x.st)?`；不夠的部分用分數補上「接近條件」的股票，一共排出前 ${list.length} 名。★ 越多代表條件越完整，☆ 多的只適合小量或觀察`:''}。</div>`;
   const hh=C.h.slice();hh.splice(2,0,'近 30 日');$('pkHead').innerHTML='<tr>'+hh.map((h,i)=>`<th class="${i===1||i===2?'':'n'}">${h}</th>`).join('')+'<th></th></tr>';
   $('pkBody').innerHTML=list.length?list.map((x,i)=>'<tr>'+C.r(x,i+1)+'</tr>').join(''):'<tr><td colspan="11" class="mute" style="padding:16px 4px">今天沒有股票符合這組條件。</td></tr>';
   $('pkWarn').textContent=C.w;}
