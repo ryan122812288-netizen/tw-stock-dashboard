@@ -92,6 +92,50 @@ def fetch_margin(d):
     return {"date": d, "mkt": mk, "s": st, "lim": lim}
 
 
+# ---------------------------------------------------------------- 上櫃成交值排行
+def fetch_otc():
+    """櫃買中心每日收盤行情，取成交值最大的 160 檔：[代號, 名稱, 收盤, 漲跌%, 成交值(億)]。"""
+    U = _h()
+    r = U.get("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes")
+    rows = []
+    for x in r or []:
+        if not isinstance(x, dict):
+            continue
+        c = str(x.get("SecuritiesCompanyCode") or x.get("Code") or "").strip()
+        if not CODE4.fullmatch(c):
+            continue
+        cl, amt, chg = U.num(x.get("Close")), U.num(x.get("TransactionAmount")), U.num(x.get("Change"))
+        if not cl or not amt:
+            continue
+        prev = cl - (chg or 0)
+        rows.append([c, str(x.get("CompanyName") or x.get("Name") or c).strip(), cl,
+                     round((cl / prev - 1) * 100, 2) if prev else 0, round(amt / 1e8, 2)])
+    rows.sort(key=lambda r: -r[4])
+    print("  otc rows", len(rows))
+    return rows[:160] or None
+
+
+# ---------------------------------------------------------------- 借券賣出
+def fetch_sbl(d):
+    """借券賣出餘額（張）與當日增減：法人放空常用的工具，餘額大增代表空方加碼。"""
+    U = _h()
+    r = U.get(f"{TWSE}/rwd/zh/marginTrading/TWT93U?date={d}&response=json")
+    if not r or r.get("stat") != "OK":
+        return None
+    s, top = {}, []
+    for x in r.get("data", []) or []:
+        c = str(x[0]).strip()
+        if not CODE4.fullmatch(c):
+            continue
+        b0, sold, ret, b1 = (U.num(x[i]) or 0 for i in (8, 9, 10, 12))
+        bal, chg = round(b1 / 1000), round((b1 - b0) / 1000)
+        if bal:
+            s[c] = [bal, chg]
+            top.append([c, str(x[1]).strip(), chg, bal, round(sold / 1000)])
+    top.sort(key=lambda t: -t[2])
+    return {"date": d, "s": s, "up": top[:30], "down": sorted(top, key=lambda t: t[2])[:15]}
+
+
 # ---------------------------------------------------------------- 選擇權 P/C
 def fetch_pc():
     U = _h()

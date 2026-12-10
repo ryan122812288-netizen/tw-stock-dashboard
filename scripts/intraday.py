@@ -13,6 +13,19 @@ OUT = os.environ.get("LIVE_DIR", "/tmp/livebranch")
 REPO = os.environ.get("GITHUB_REPOSITORY", "")
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 INTERVAL = int(os.environ.get("LIVE_INTERVAL", "90"))
+EXCH = {}   # 代號 → "otc"（上櫃）；沒有就是上市
+HIST = []   # 最近幾次的 (時間, {代號: (價, 量)}, 指數) 用來抓急拉、急殺
+
+
+def tick(p):
+    """台股升降單位"""
+    return 0.01 if p < 10 else 0.05 if p < 50 else 0.1 if p < 100 else 0.5 if p < 500 else 1 if p < 1000 else 5
+
+
+def rt(p, up=False):
+    t = tick(p)
+    v = (math.ceil if up else math.floor)(p / t + 1e-9) * t
+    return round(v, 2)
 
 
 def universe(D):
@@ -25,14 +38,17 @@ def universe(D):
         codes += [x["c"] for x in (D.get("picks") or {}).get(k, [])]
     codes += [a[0] for a in (D.get("regime") or {}).get("avoid", [])]
     codes += [x["c"] for x in (D.get("screen") or {}).get("top", [])]
-    return list(dict.fromkeys(c for c in codes if c))[:300]
+    tse = list(dict.fromkeys(c for c in codes if c))[:280]
+    otc = [r[0] for r in (D.get("otc") or [])[:140] if r[0] not in tse]
+    EXCH.update({c: "otc" for c in otc})
+    return tse + otc
 
 
 def quotes(codes):
     out = {}
     for i in range(0, len(codes), 45):
         part = codes[i:i + 45]
-        ex = "|".join(f"tse_{c}.tw" for c in part)
+        ex = "|".join(f"{EXCH.get(c, 'tse')}_{c}.tw" for c in part)
         if i == 0:
             ex = "tse_t00.tw|" + ex
         r = U.get("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?" + urllib.parse.urlencode({"ex_ch": ex, "json": "1", "delay": "0"}), pause=0.4, tries=2)
@@ -43,7 +59,7 @@ def quotes(codes):
             sv = lambda k: sum(U.num(v) or 0 for v in (x.get(k) or "").split("_") if v)
             bv, av = sv("g"), sv("f")
             out[x.get("c")] = {"bv": bv, "av": av, "n": x.get("n"), "p": z, "y": U.num(x.get("y")), "o": U.num(x.get("o")), "h": U.num(x.get("h")),
-                               "l": U.num(x.get("l")), "v": U.num(x.get("v")), "u": U.num(x.get("u")), "w": U.num(x.get("w")), "tm": x.get("t")}
+                               "l": U.num(x.get("l")), "v": U.num(x.get("v")), "u": U.num(x.get("u")), "w": U.num(x.get("w")), "tm": x.get("t"), "x": "otc" if x.get("ex") == "otc" else "tse"}
     return out
 
 
@@ -57,11 +73,14 @@ def frac_now():
 
 def compute(D, Q):
     prev_amt = {r[0]: r[3] * 1e8 for r in D.get("heat") or []}
+    prev_amt.update({r[0]: r[4] * 1e8 for r in D.get("otc") or []})
+    old = HIST[0][1] if len(HIST) >= 3 else {}
+    mins = max(1.0, frac_now() * 270)
     risk = D.get("risk") or {}
     bad = set((risk.get("punish") or {}).keys()) | set(risk.get("near") or [])
     ia = D.get("instAll") or {}
     fr = frac_now()
-    ov, dt, lu, ld, hot = [], [], [], [], []
+    ov, dt, lu, ld, hot, rd, ro = [], [], [], [], [], [], []
     for c, q in Q.items():
         if c == "t00" or not q.get("p") or not q.get("y") or not q.get("h") or not q.get("l"):
             continue
@@ -76,7 +95,13 @@ def compute(D, Q):
         f = ia.get(c) or [0, 0, 0, 0, 0, 0, 0]
         imb = round(q["bv"] / q["av"], 2) if q.get("av") else None
         row = {"c": c, "n": q.get("n") or (D.get("names") or {}).get(c, c), "p": p, "ch": round(ch, 2), "amt": round(amt / 1e8, 1), "imb": imb, "l": l,
-               "vr": round(vr, 2) if vr else None, "amp": round(amp, 2), "nh": round(nh, 2), "pos": round(pos), "f5": f[0], "t5": f[2], "bad": c in bad}
+               "vr": round(vr, 2) if vr else None, "amp": round(amp, 2), "nh": round(nh, 2), "pos": round(pos), "f5": f[0], "t5": f[2], "bad": c in bad,
+               "x": q.get("x", "tse"), "o": q.get("o"), "h": h}
+        o0 = old.get(c)
+        if o0 and o0[0] and q.get("v"):
+            row["mo"] = round((p / o0[0] - 1) * 100, 2)             # 約 4~5 分鐘內漲跌
+            pace = q["v"] / mins                                     # 今天平均每分鐘成交張數
+            row["dv"] = round((q["v"] - o0[1]) / (pace * (len(HIST) * INTERVAL / 60)), 1) if pace else None  # 這段時間的量是平常的幾倍
         if q.get("u") and p >= q["u"]:
             lu.append(row)
         elif q.get("w") and p <= q["w"]:
@@ -88,17 +113,63 @@ def compute(D, Q):
             ov.append({**row, "s": round(ch * 4 + min(vr, 5) * 6 - nh * 5 + (5 if f[0] > 0 else 0) + (5 if f[2] > 0 else 0))})
         if amt >= 3e8 and amp >= 2.5 and p >= 20:
             dt.append({**row, "s": round(amp * 10 + math.log10(max(amt, 1e8) / 1e8) * 10)})
+        o = q.get("o") or y
+        if c.startswith("00"):  # ETF 不列入推薦
+            continue
+        floor_amt = 1.5e8 if row["x"] == "otc" else 3e8
+        im = imb if imb is not None else 1.0
+        # 當沖推薦：站在開盤價上、在今天高檔、量放大、買盤掛單不弱
+        if 1.5 <= ch <= 8.5 and p > o and pos >= 65 and amt >= floor_amt and (vr or 0) >= 1.5 and im >= 1.0 and p >= 10 and h > l:
+            e = rt(max(o, l + 0.6 * (h - l)))                       # 拉回買點：開盤價或今天區間 6 成位置
+            sl = rt(min(e - tick(e), max(l, e - max(0.012 * e, 0.35 * (h - l)))))
+            tg = rt(max(h, e + (e - sl)), up=True)
+            tg2 = rt(e + 2 * (e - sl), up=True)
+            if q.get("u"):
+                tg, tg2 = min(tg, q["u"]), min(tg2, q["u"])
+            sc = ch * 3 + min(vr, 6) * 5 + (pos - 65) / 5 + min(im, 3) * 5 + math.log10(max(amt, 1e8) / 1e8) * 8 + max(0, row.get("mo") or 0) * 4 + (4 if f[0] > 0 else 0) + (4 if f[2] > 0 else 0)
+            why = [f"站上開盤價 {o}", f"量比 {vr:.1f} 倍", f"在今天區間 {round(pos)}% 位置"]
+            if imb and imb >= 1.3:
+                why.append(f"委買是委賣 {imb:.1f} 倍")
+            if f[2] > 0:
+                why.append("投信近 5 日買超")
+            rd.append({**row, "s": round(sc), "e": e, "sl": sl, "tg": tg, "tg2": tg2, "why": "、".join(why)})
+        # 隔日沖推薦：收在高檔、量大、沒鎖漲停、買盤掛單比較多
+        if 3 <= ch < 9.5 and nh <= 1.2 and pos >= 80 and (vr or 0) >= 1.5 and amt >= floor_amt and im >= 1.0 and not (q.get("u") and p >= q["u"]):
+            sl = rt(max(l, p * 0.97))
+            tg = rt(p * 1.03, up=True)
+            if q.get("u"):
+                tg = min(tg, q["u"])
+            sc = ch * 4 + min(vr, 5) * 6 - nh * 5 + min(im, 3) * 6 + (5 if f[0] > 0 else 0) + (5 if f[2] > 0 else 0)
+            why = [f"收在今天高點附近（離最高 {nh:.1f}%）", f"量比 {vr:.1f} 倍"]
+            if imb and imb >= 1.3:
+                why.append(f"委買是委賣 {imb:.1f} 倍")
+            if f[0] > 0:
+                why.append("外資近 5 日買超")
+            ro.append({**row, "s": round(sc), "e": p, "sl": sl, "tg": tg, "why": "、".join(why)})
     ov.sort(key=lambda x: -x["s"]); dt.sort(key=lambda x: -x["s"]); hot.sort(key=lambda x: -x["amt"])
+    rd.sort(key=lambda x: -x["s"]); ro.sort(key=lambda x: -x["s"])
+    jump = sorted([r for r in hot if not r["c"].startswith("00") and (r.get("mo") or 0) >= 1.5 and (r.get("dv") or 0) >= 2.5 and not r["bad"]], key=lambda r: -r["mo"])
     lu.sort(key=lambda x: -x["amt"]); ld.sort(key=lambda x: -x["amt"])
     t = U.now_tw()
     m = t.hour * 60 + t.minute
     phase = "收盤" if m < 540 or m > 815 else "早盤" if m < 630 else "盤中" if m < 750 else "尾盤"
-    return {"ov": ov[:20], "dt": dt[:20], "lu": lu[:20], "ld": ld[:20], "hot": hot[:20], "nov": len(ov), "ndt": len(dt), "nlu": len(lu), "nld": len(ld),
+    ix = Q.get("t00") or {}
+    ixo = HIST[0][2] if len(HIST) >= 3 else None
+    ixmo = round((ix["p"] / ixo - 1) * 100, 2) if ixo and ix.get("p") else None
+    return {"rd": rd[:20], "ro": ro[:20], "jump": jump[:15], "nrd": len(rd), "nro": len(ro), "njump": len(jump), "ixmo": ixmo,
+            "notc": sum(1 for c in Q if EXCH.get(c) == "otc"),
+            "ov": ov[:20], "dt": dt[:20], "lu": lu[:20], "ld": ld[:20], "hot": hot[:20], "nov": len(ov), "ndt": len(dt), "nlu": len(lu), "nld": len(ld),
             "phase": phase, "n": len(Q), "frac": round(fr, 2)}
 
 
-PUSHED = {"ov": [], "am": []}
-MAXP = {"ov": 3, "am": 3}
+PUSHED = {"ov": [], "am": [], "jump": [], "ix": [], "sum": []}
+MAXP = {"ov": 3, "am": 3, "jump": 4, "ix": 2}
+
+
+def plan(x, kind):
+    if kind == "rd":
+        return f"參考：拉回 {x['e']} 附近、停損 {x['sl']}、目標 {x['tg']} / {x['tg2']}"
+    return f"參考：收盤前 {x['e']} 附近、停損 {x['sl']}（今天低點或 -3%）、隔天目標 {x['tg']}"
 
 
 def alerts(D, I):
@@ -128,12 +199,35 @@ def alerts(D, I):
             PUSHED["ov"].append(x["c"])
             X.push(topic, f"尾盤隔日沖機會：{x['n']} {x['c']}",
                    f"{x['p']}（{x['ch']:+.2f}%）量比 {x['vr']:.1f} 倍、離最高 {x['nh']:.1f}%、委買/委賣 {x['imb']:.1f} 倍{extra(x['c'])}\n"
-                   f"參考停損：今天最低 {x['l']}；隔天開高先走。\n條件篩選，不是買進指令，請自己判斷。", tags="moneybag", click=site)
+                   f"參考停損：今天最低 {x['l']}；隔天開高先走（目標約 {rt(x['p'] * 1.03, True)}）。\n條件篩選，不是買進指令，請自己判斷。", tags="moneybag", click=site)
+    # 盤中急拉：約 4~5 分鐘內漲 1.8% 以上、這段的量是平常的 3 倍以上、還沒漲停
+    if 545 <= m <= 795:
+        for x in I.get("jump") or []:
+            if len(PUSHED["jump"]) >= MAXP["jump"]:
+                break
+            if x["c"] in PUSHED["jump"] or x["c"] in PUSHED["am"] or x["mo"] < 1.8 or (x.get("dv") or 0) < 3 or x["ch"] >= 8 or x["pos"] < 90 or x["amt"] < 2:
+                continue
+            PUSHED["jump"].append(x["c"])
+            X.push(topic, f"盤中急拉：{x['n']} {x['c']}",
+                   f"{x['p']}（今天 {x['ch']:+.2f}%，近 5 分鐘 {x['mo']:+.2f}%）這幾分鐘的量是平常的 {x['dv']:.1f} 倍、委買/委賣 {x.get('imb') or 0:.1f} 倍{extra(x['c'])}\n"
+                   f"急拉後常回測，追價要小量；跌回 {rt(x['p'] / (1 + x['mo'] / 100))}（拉之前的價）就代表失敗。\n條件篩選，不是買進指令。", tags="zap", click=site)
+    # 大盤急殺：約 4~5 分鐘內加權指數跌 0.6% 以上
+    ixmo = I.get("ixmo")
+    if ixmo is not None and ixmo <= -0.6 and 545 <= m <= 805 and len(PUSHED["ix"]) < MAXP["ix"] and (not PUSHED["ix"] or m - PUSHED["ix"][-1] >= 45):
+        PUSHED["ix"].append(m)
+        X.push(topic, "大盤急殺，手上當沖部位注意",
+               f"加權指數近 5 分鐘 {ixmo:+.2f}%。當沖部位先檢查停損，不要在急殺時攤平。", tags="warning", click=site)
+    # 兩次清單整理：09:20 當沖觀察、12:50 隔日沖候選
+    for key, lo, hi, kind, title in (("am-list", 560, 575, "rd", "當沖觀察清單"), ("pm-list", 770, 785, "ro", "隔日沖候選清單")):
+        if lo <= m <= hi and key not in PUSHED["sum"] and I.get(kind):
+            PUSHED["sum"].append(key)
+            lines = [f"{i + 1}. {x['n']} {x['c']} {x['p']}（{x['ch']:+.2f}%）\n   {plan(x, kind)}" for i, x in enumerate(I[kind][:3])]
+            X.push(topic, f"{title}（{t.strftime('%H:%M')}）", "\n".join(lines) + f"\n共 {I['n' + kind]} 檔符合，網站上有完整清單。\n條件篩選，不是買進指令。", tags="clipboard", click=site)
     if 550 <= m <= 630:  # 09:10–10:30 早盤強勢
         for x in sorted(I["hot"], key=lambda r: -(r.get("vr") or 0)):
             if len(PUSHED["am"]) >= MAXP["am"]:
                 break
-            if x["c"] in PUSHED["am"] or x.get("bad") or not (3 <= x["ch"] <= 8) or (x["vr"] or 0) < 3 or x["pos"] < 85 or x["amt"] < 5 or (x.get("imb") or 0) < 1.5:
+            if x["c"] in PUSHED["am"] or x["c"] in PUSHED["jump"] or x["c"].startswith("00") or x.get("bad") or not (3 <= x["ch"] <= 8) or (x["vr"] or 0) < 3 or x["pos"] < 85 or x["amt"] < 5 or (x.get("imb") or 0) < 1.5:
                 continue
             PUSHED["am"].append(x["c"])
             X.push(topic, f"早盤強勢攻擊：{x['n']} {x['c']}",
@@ -184,13 +278,16 @@ def main():
             if Q:
                 ix = Q.get("t00") or {}
                 obj = {"t": U.now_tw().strftime("%Y-%m-%d %H:%M:%S"), "q": {c: v for c, v in Q.items()}, "ix": ix, "intra": compute(D, Q)}
+                HIST.append((time.time(), {c: (v.get("p"), v.get("v") or 0) for c, v in Q.items()}, ix.get("p")))
+                del HIST[:-3]
                 publish(obj, first)
                 try:
                     alerts(D, obj["intra"])
                 except Exception as e:  # noqa: BLE001
                     print("  ! alerts", e, file=sys.stderr)
                 first = False
-                print(obj["t"], "quotes", len(Q), "ov", obj["intra"]["nov"], "dt", obj["intra"]["ndt"])
+                I = obj["intra"]
+                print(obj["t"], "quotes", len(Q), "otc", I["notc"], "rd", I["nrd"], "ro", I["nro"], "jump", I["njump"], "ixmo", I["ixmo"])
         except Exception as e:  # noqa: BLE001
             print("  ! loop error", e, file=sys.stderr)
         t = U.now_tw()

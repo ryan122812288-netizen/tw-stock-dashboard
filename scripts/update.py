@@ -260,6 +260,11 @@ def build(full_prev):
         D["track"] = safe(X.track_record, os.path.join(DATA, "picks_hist.json"), last_ymd, tdays, LAST_DAYS, D.get("picks"))
     if D0:
         D["pro"] = safe(X.pro_metrics, LAST_DAYS, last_ymd, D["index"], DATA, D.get("margin")) or full_prev.get("pro")
+    D["otc"] = safe(X.fetch_otc) or full_prev.get("otc") or []
+    if D.get("names") is not None:
+        for r in D["otc"]:
+            D["names"].setdefault(r[0], r[1])
+    D["sbl"] = safe(X.fetch_sbl, last_ymd) or full_prev.get("sbl")
     if D.get("margin"):
         D["margin"].pop("lim", None)
     D["regime"] = safe(X.regime, D, os.path.join(DATA, "regime_hist.json"), CFG)
