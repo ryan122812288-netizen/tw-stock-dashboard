@@ -40,8 +40,8 @@ function render(){const view=$('usView');if(!view)return;let box=$('u_plan');
     <div class="pc mid"><h3>長期分批觀察（好公司跌下來）</h3><ol class="pl">${lt.map(ltRow).join('')||'<li class="mute">今天沒有跌深的長期好股票。</li>'}</ol></div></div>
     ${(I.jump||[]).length?`<p style="margin:10px 0 2px"><b>正在急拉：</b>${I.jump.slice(0,5).map(x=>`${esc(x.n)} <span class="up">${pm(x.mo)}%</span>`).join('、')}</p>`:''}
     ${(I.drop||[]).length?`<p style="margin:4px 0"><b>今天大跌：</b>${I.drop.slice(0,5).map(x=>`${esc(x.n)} <span class="dn">${pm(x.ch,1)}%</span>`).join('、')}</p>`:''}${impact(I)}`}
-  else if(I&&L.et&&(Date.now()-Date.parse(L.t.replace(' ','T')+'+08:00'))<20*3600e3){title='美股收盤結果和下一步';note=`依美東 ${esc(I.et)} 收盤資料（台灣 ${esc(L.t.slice(5,16))}）`;
-    inner=ixRow(I)+impact(I)+`<div class="pgrid" style="margin-top:10px"><div class="pc ok"><h3>收盤強勢（下一個交易日波段觀察）</h3><ol class="pl">${I.sw.filter(x=>x.st>=3).slice(0,3).map(swRow).join('')||'<li class="mute">沒有</li>'}</ol></div>
+  else if(I&&L.et&&(Date.now()-Date.parse(L.t.replace(' ','T')+'+08:00'))<20*3600e3){const pre=I.phase==='盤前';title=pre?'美股前一個交易日收盤（今晚開盤前）':'美股收盤結果和下一步';note=pre?`美股還沒開盤（美東 ${esc(I.et)}）；開盤後（台灣冬天 22:30、夏天 21:30）自動換成即時推薦`:`依美東 ${esc(I.et)} 收盤資料（台灣 ${esc(L.t.slice(5,16))}）`;
+    inner=ixRow(I)+(pre?'<p class="s" style="margin:8px 0 0">這是前一晚的美股收盤，已經反映在今天的台股了；要看「明天台股」受什麼影響，等今晚美股收盤（台灣清晨）。</p>':impact(I))+`<div class="pgrid" style="margin-top:10px"><div class="pc ok"><h3>收盤強勢（下一個交易日波段觀察）</h3><ol class="pl">${I.sw.filter(x=>x.st>=3).slice(0,3).map(swRow).join('')||'<li class="mute">沒有</li>'}</ol></div>
     <div class="pc mid"><h3>長期分批觀察</h3><ol class="pl">${I.lt.filter(x=>x.st>=3).slice(0,3).map(ltRow).join('')||'<li class="mute">沒有跌深的長期好股票</li>'}</ol></div></div>`}
   else{title='美股作戰計畫';note=ss==='pre'?'美股快開盤了（台灣晚上），開盤後會換成即時推薦':'美股開盤（台灣冬天 22:30、夏天 21:30）後會自動換成即時推薦';inner=staticPlan()}
   box.querySelector('.wrap').innerHTML=`<div class="plan"><div class="ih"><h3>${title}</h3><span class="note" style="margin:0">${note}</span></div>${inner}
