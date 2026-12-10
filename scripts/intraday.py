@@ -225,6 +225,13 @@ def alerts(D, I):
         PUSHED["ix"].append(m)
         X.push(topic, "大盤急殺，手上當沖部位注意",
                f"加權指數近 5 分鐘 {ixmo:+.2f}%。當沖部位先檢查停損，不要在急殺時攤平。", tags="warning", click=site)
+    # 收盤速報：13:31 以後用收盤資料告訴你今天的隔日沖明天怎麼賣
+    if 811 <= m <= 818 and "close" not in PUSHED["sum"]:
+        good = [x for x in I.get("ro") or [] if x.get("st", 0) >= 3 and not x.get("bad")][:3]
+        if good:
+            PUSHED["sum"].append("close")
+            lines = [f"{i + 1}. {x['n']} {x['c']} 收 {x['p']}（{x['ch']:+.2f}%）{'★' * x.get('st', 0)}{'（鎖漲停）' if x.get('lu') else ''}\n   明天開高 1–3% 先賣一半；沒開高、跌破 {x['l']}（今天低點）就出場" for i, x in enumerate(good)]
+            X.push(topic, "收盤速報：今天的隔日沖明天怎麼賣", "\n".join(lines) + "\n網站已換成明天的作戰計畫；傍晚法人資料出來後會再更新。\n條件篩選，不是買賣指令。", tags="bell", click=site)
     # 兩次清單整理：09:20 當沖觀察、12:50 隔日沖候選
     for key, lo, hi, kind, title in (("am-list", 560, 575, "rd", "當沖觀察清單"), ("pm-list", 770, 785, "ro", "隔日沖候選清單")):
         good = [x for x in I.get(kind) or [] if x.get("st", 0) >= 3]
