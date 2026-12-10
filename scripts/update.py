@@ -137,9 +137,10 @@ def fetch_day_all(d):
             isg, idf = F.index("漲跌(+/-)"), F.index("漲跌價差")
             io, ih, il = F.index("開盤價"), F.index("最高價"), F.index("最低價")
             for x in t["data"]:
-                sgn = -1 if "-" in str(x[isg]) else 1
+                sg = str(x[isg])
+                sgn = -1 if "-" in sg else 1
                 out[x[ic].strip()] = {"n": x[inm].strip(), "v": num(x[iv]), "a": num(x[iam]), "c": num(x[icl]), "d": sgn * (num(x[idf]) or 0),
-                                      "o": num(x[io]), "h": num(x[ih]), "l": num(x[il])}
+                                      "o": num(x[io]), "h": num(x[ih]), "l": num(x[il]), **({"x": True} if "X" in sg.upper() else {})}
     return out
 
 
@@ -288,10 +289,33 @@ def build(full_prev):
     return D
 
 
+def fix_exright(DAYS, ymd):
+    """除權息當天證交所把漲跌標成 X、數字常是 0：改用「前一天收盤 - 現金股利」當參考價重算。"""
+    try:
+        import extra_data as X
+        cash = {x[1]: (x[4] or 0) for x in (X.fetch_exright() or []) if x[0] == ymd}
+    except Exception:  # noqa: BLE001
+        cash = {}
+    n = 0
+    for c, o in DAYS[0].items():
+        if not o.get("x"):
+            continue
+        pc = (DAYS[1].get(c) or {}).get("c")
+        if not pc or not o.get("c"):
+            continue
+        ref = pc - cash.get(c, 0)
+        o["d"] = round(o["c"] - ref, 2)
+        o["ref"] = ref
+        n += 1
+    if n:
+        print("  除權息重算漲跌", n, "檔")
+
+
 def screener(days, t0, F, Tt, V, F1=None, T1=None, out_picks=None):
     L = len(days) - 1
     pick = lambda back: md_to_ymd(days[L - back], t0)
     DAYS = {b: fetch_day_all(pick(b)) for b in (0, 1, 2, 3, 4, 5, 20, min(60, L))}
+    fix_exright(DAYS, pick(0))
     global LAST_DAYS
     LAST_DAYS = DAYS
     D0, D5, D20, D60 = DAYS[0], DAYS[5], DAYS[20], DAYS[min(60, L)]
