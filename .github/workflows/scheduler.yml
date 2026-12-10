@@ -1,0 +1,30 @@
+name: 排班員（自動啟動更新）
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */4 * * *"   # 備援：萬一接班斷掉，GitHub cron 有跑時會重新接上
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: scheduler
+  cancel-in-progress: true
+
+jobs:
+  keeper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 排班
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -u scripts/scheduler.py
