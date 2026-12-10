@@ -375,7 +375,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="assets/common.js"></script>
 <script src="assets/extra.js"></script>
-<script src="assets/pro.js"></script>
+<script src="assets/pro.js"></script><script src="assets/us_live.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -858,8 +858,8 @@ function news(){const bd=t=>t==='利多'?'up':t==='利空'?'dn':'nt';$('u_newsLi
 document.addEventListener('click',e=>{const q=e.target.closest('[data-uq]');if(q){quick(q.dataset.uq,q.closest('#u_picks')?PKC[pk].plan:undefined);return}
   const t=e.target.closest('[data-uix]');if(t){ix=t.dataset.uix;ixChart();return}const p=e.target.closest('[data-upk]');if(p){pk=p.dataset.upk;document.querySelectorAll('[data-upk]').forEach(x=>x.setAttribute('aria-pressed',x===p));picks();return}
   const n=e.target.closest('[data-unf]');if(n){nf=n.dataset.unf;document.querySelectorAll('[data-unf]').forEach(x=>x.setAttribute('aria-pressed',x===n));news()}});
-async function boot(){try{D=await fetch('data/us.json?t='+Date.now()).then(r=>r.json())}catch(e){$('u_asof').textContent='美股資料還沒產生。第一次自動更新在台灣時間早上 6:15，之後重新整理就會出現。';return}
-  kpis();alerts();ixChart();market();sect();wcards();picks();rank();news()}
+async function boot(){try{D=await fetch('data/us.json?t='+Date.now()).then(r=>r.json());window.USD=D}catch(e){$('u_asof').textContent='美股資料還沒產生。第一次自動更新在台灣時間早上 6:15，之後重新整理就會出現。';return}
+  [kpis,alerts,ixChart,market,sect,wcards,picks,rank,news].forEach(f=>{try{f()}catch(e){console.warn('us',f.name,e)}});try{window.USLIVEINIT&&USLIVEINIT()}catch(e){console.warn(e)}}
 let booting=null;window.USBOOT=()=>booting||(booting=boot());window.USQ=c=>{window.USBOOT().then(()=>D&&quick(c))};
 new MutationObserver(()=>D&&ixChart()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 }
