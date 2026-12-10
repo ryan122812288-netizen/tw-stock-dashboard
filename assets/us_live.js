@@ -16,7 +16,7 @@ function session(){const e=etNow();const wk=e.wd>=1&&e.wd<=5;if(!wk)return'off';
 async function pull(){let j=null;
   if(Date.now()>apiOff){try{const r=await fetch(API,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-cache'});if(r.ok)j=await r.json();else if(r.status===403||r.status===429)apiOff=Date.now()+900000}catch(e){}}
   if(!j){try{j=await fetch(RAW+'?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}
-  if(j&&j.intra){L=j;window.USLIVE=j}render()}
+  if(j&&j.intra){L=j;window.USLIVE=j}render();strip();window.EX&&EX.sysStatus&&EX.sysStatus()}
 const stars=n=>`<span style="color:#d97706">${'★'.repeat(n||0)}${'☆'.repeat(5-(n||0))}</span>`;
 const nb=x=>`<b><button class="nm-btn" data-uq="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}</span>`;
 function ixRow(I){const ix=I.ix||{};const k=['^GSPC','^IXIC','^SOX','^VIX','TSM','NQ=F'].filter(s=>ix[s]);
@@ -58,6 +58,12 @@ function render(){const view=$('usView');if(!view)return;let box=$('u_plan');
   <p class="s" style="margin:8px 0 0">價格是美元，括號是用匯率 ${f2(FX(),2)} 換算的台幣。手續費照國泰網路單 0.08%（優惠到 2026/12/31），用台幣交割的話換匯一來一回還會多約 0.3%，當沖最好用美元交割。美股從 12 月起幾乎 23 小時都能交易，但盤前、盤後和夜盤成交量少、價差大，這裡的推薦只看正常交易時段。都只是條件和機率，不是保證。</p></div>`;
   const ix=I&&I.ix&&I.ix['^GSPC'];if(ss==='live'&&today&&ix&&$('u_spx')){$('u_spx').textContent=f2(ix.p);const cc=$('u_spxC');if(cc){cc.textContent=`${pm(ix.p-ix.y)}（${pm(ix.ch)}%）盤中`;cc.className='num '+sg(ix.ch)}}}
 const css=document.createElement('style');css.textContent='#u_plan .uix{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:10px 0}#u_plan .uix div{background:var(--bg);padding:8px 10px}#u_plan .uix span{display:block;font-size:12px;color:var(--mute)}#u_plan .uix b{font-size:18px;font-family:Archivo,sans-serif}#u_plan .uix i{font-style:normal;margin-left:6px;font-size:14px}';document.head.appendChild(css);
-window.USLIVESET=j=>{L=j;window.USLIVE=j;render()};
-window.USLIVEINIT=function(){pull();setInterval(()=>{if(document.hidden)return;const ss=session();if(ss==='live'||ss==='pre'||ss==='post'||!L)pull();else render()},120000)};
+function strip(){const top=document.querySelector('#twView .band.top .wrap');if(!top||!L||!L.intra)return;let el=$('usStrip');if(!el){el=document.createElement('a');el.id='usStrip';el.href='#us';el.style.cssText='display:block;margin:10px 0 0;padding:8px 12px;background:var(--panel);border-left:4px solid #1a56db;color:inherit;text-decoration:none;font-size:14px';top.appendChild(el)}
+  const I=L.intra,ix=I.ix||{},ss=session();const fresh=(Date.now()-Date.parse(L.t.replace(' ','T')+'+08:00'))<15*60e3;
+  const item=k=>ix[k]?`${esc(ix[k].n)} <b class="${sg(k==='^VIX'?-ix[k].ch:ix[k].ch)}">${pm(ix[k].ch)}%</b>`:'';
+  const ph={live:'盤中',pre:'盤前',post:'盤後',night:'夜盤（看期貨）',off:'休市'}[ss];
+  const sox=(ix['^SOX']||{}).ch;const tw=sox==null?'':sox>=1?'→ 台股容易開高':sox<=-1?'→ 台股容易開低':'→ 對台股影響不大';
+  el.innerHTML=`<b>🇺🇸 美股${ph}</b> <span class="mute">${esc(L.t.slice(11,16))} 更新${fresh&&ss!=='off'?'・每 2 分鐘自動更新':''}</span>　${['^GSPC','^IXIC','^SOX','TSM','NQ=F'].map(item).filter(Boolean).join('　')}　<b>${tw}</b>${(I.dt||[]).filter(x=>x.st>=3).length?`　｜ 當沖推薦 ${(I.dt||[]).filter(x=>x.st>=3).length} 檔`:''} <span class="mute">（點這裡看美股）</span>`}
+window.USLIVESET=j=>{L=j;window.USLIVE=j;render();strip()};
+window.USLIVEINIT=function(){if(window.__usli)return;window.__usli=1;pull();setInterval(()=>{if(document.hidden)return;const ss=session();if(ss==='live'||ss==='pre'||ss==='post'||!L)pull();else render()},120000)};
 })();

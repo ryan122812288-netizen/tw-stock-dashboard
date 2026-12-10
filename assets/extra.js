@@ -419,7 +419,7 @@ function renderBT(){const sec=$('track');const bt=D().bt;if(!sec||!bt||!bt.ov)re
   <p style="margin:6px 0 2px"><b class="up">最有效的條件</b></p><div class="scroll"><table><thead>${head}</thead><tbody>${best.map(tr).join('')}</tbody></table></div>
   <p style="margin:10px 0 2px"><b class="dn">最容易失敗的條件（看起來強，隔天卻常開低）</b></p><div class="scroll"><table><thead>${head}</thead><tbody>${worst.map(tr).join('')}</tbody></table></div>
   <p class="s" style="margin:6px 0 0">沒算手續費和證交稅（一買一賣約 0.4–0.6%）。樣本越多越可靠；市場氣氛改變時，過去有效的條件也可能失效。</p>`}
-EX.renderBT=renderBT;
+EX.renderBT=renderBT;EX.sysStatus=()=>{try{sysStatus()}catch(e){}};
 function avoidSet(){const d=D(),R=d.regime||{},rk=d.risk||{};return new Set([...(R.avoid||[]).map(a=>a[0]),...Object.keys(rk.punish||{}),...(rk.near||[])])}
 function adjust(list){const A=avoidSet();return (list||[]).map(x=>A.has(x.c)?{...x,st:1,ok:false,av:true}:x).sort((a,b)=>(a.av?1:0)-(b.av?1:0))}
 EX.adjust=adjust;EX.avoidSet=avoidSet;
@@ -492,13 +492,13 @@ function renderPlan(j){const P=$('picks');if(!P)return;let box=$('plan');if(!box
   <p class="s" style="margin:8px 0 0">這裡已經把「環境判斷、要避開的股票、星等、走勢預估、美股和重大事件」合在一起給一個答案；下面的清單是完整排名。都只是條件和機率，不是保證，停損一定要設。</p></div>`}
 function sysStatus(){const top=document.querySelector('#twView .band.top .wrap');if(!top)return;let el=$('sysStatus');if(!el){el=document.createElement('div');el.id='sysStatus';el.className='note';el.style.cssText='margin:8px 0 0;font-size:13px';const h=top.querySelector('h1');(h&&h.parentElement?h.parentElement:top).appendChild(el)}
   const n=twNow();const d=D();const L=window.TWLIVE,UL=window.USLIVE;const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);
-  const sched=[[530,'盤中即時清單'],[940,'盤後完整更新'],[1040,'法人補充更新'],[1290,'融資、處置股更新']];
+  const sched=[[375,'加入美股收盤結果'],[530,'盤中即時清單'],[810,'收盤速報、明天計畫'],[940,'盤後完整更新'],[1040,'法人補充更新'],[1290,'融資、處置股更新']];
   let next=null;if(tr)for(const [m,t] of sched)if(m>n.hm){next=[n.iso,m,t];break}
   if(!next){const nd=fdays(n.iso,1)[0];next=[nd,375,'加入美股結果']}
   const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
   const ok=(t,maxMin)=>t&&(Date.now()-Date.parse(t.replace(' ','T')+'+08:00'))<maxMin*60e3;
   const liveOn=tr&&n.hm>=540&&n.hm<=816;
-  el.innerHTML=`資料狀態：盤後 ${esc((d.updated||'').slice(5))} ✓・盤中 ${L&&L.t?esc(L.t.slice(5,16))+(liveOn?(ok(L.t,6)?' ✓ 更新中':' ⚠ 延遲'):''):'—'}・美股 ${UL&&UL.t?esc(UL.t.slice(5,16)):'—'}・下一次自動更新：${next[0]===n.iso?'今天':mdS(next[0])} ${hhmm(next[1])} ${next[2]}`}
+  el.innerHTML=`資料狀態：盤後 ${esc((d.updated||'').slice(5))} ✓・台股盤中 ${liveOn?(L&&L.t?(ok(L.t,6)?esc(L.t.slice(11,16))+' ✓ 更新中':esc(L.t.slice(11,16))+' ⚠ 延遲'):'⚠ 還沒收到'):'休市中'}・美股 ${UL&&UL.t?esc(UL.t.slice(11,16))+(ok(UL.t,8)?' ✓ 更新中':''):'—'}・下一次自動更新：${next[0]===n.iso?'今天':mdS(next[0])} ${hhmm(next[1])} ${next[2]}`}
 function collapseAI(){const a=document.querySelector('#regime .aibox');if(!a||a.closest('details')||!/盤前的看法/.test(a.querySelector('h3')?.textContent||''))return;const d=document.createElement('details');d.className='aiold';d.innerHTML=`<summary style="cursor:pointer;min-height:40px;display:flex;align-items:center;color:var(--mute)">${esc(a.querySelector('h3').childNodes[0].textContent.trim())} ${esc((D().regimeAI||{}).date||'')} 盤前的看法（已過期，上面的判斷已用最新資料，點開看原文）</summary>`;a.before(d);d.appendChild(a)}
 setInterval(()=>{try{renderPlan(window.TWLIVE);collapseAI();sysStatus()}catch(e){}},60000);
 
