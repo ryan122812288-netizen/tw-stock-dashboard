@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: us-intraday
@@ -13,7 +14,7 @@ concurrency:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,5 +25,4 @@ jobs:
       - name: 美股盤中每 2.5 分鐘更新
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LIVE_INTERVAL: "90"
         run: python -u scripts/us_intraday.py
