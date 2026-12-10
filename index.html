@@ -559,7 +559,7 @@ function drawK(k){
   ch.priceScale('v').applyOptions({scaleMargins:{top:.8,bottom:0},visible:false});
   v.setData(r.map(x=>({time:T(x[0]),value:x[5],color:x[4]>=x[1]?css('--up'):css('--dn')})));
   if(k.cone)drawCone(ch,T(r[r.length-1][0]),r[r.length-1][4],k.cone);
-  try{window.EX&&EX.onKChart&&EX.onKChart(cs,r)}catch(e){console.warn(e)}
+  try{window.EX&&EX.onKChart&&EX.onKChart(cs,r,ch)}catch(e){console.warn(e)}
   ch.timeScale().fitContent();
 }
 function drawPane(k){
@@ -729,10 +729,11 @@ const PKC={
  lt:{t:'長期：價格合理、有配息、法人在買',c:'條件：本益比 20 倍以下、殖利率 3% 以上、外資加投信近 20 日合計買超、近 60 日跌幅沒超過 10%、成交值 1 億元以上。分數綜合本益比、殖利率、法人買超和中期趨勢。',w:'長期投資最重要的是公司本身：營收、獲利能不能持續成長。這份清單只看價格和籌碼，請再查月營收和財報（點股票名稱可到 Yahoo 股市）。也建議分批買進，不要一次重壓單一股票。',h:['#','股票','收盤','本益比','殖利率','股價淨值比','外資20日','投信20日','近60日'],r:(x,i)=>`<td class="n">${i}</td>${nm(x)}<td class="n">${px(x.p)}</td><td class="n">${fmt(x.pe,1)}</td><td class="n">${fmt(x.y,1)}%</td><td class="n">${fmt(x.pb,2)}</td><td class="n ${sg(x.f20)}">${pm(x.f20)}</td><td class="n ${sg(x.t20)}">${pm(x.t20)}</td><td class="n ${sg(x.r60)}">${x.r60==null?'—':pm(x.r60,1)+'%'}</td>${addB(x)}`}
 };
 const px=p=>fmt(p,p<100?2:p<1000?1:0);
-const nm=x=>`<td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${window.EX?EX.tag(x.c):''}</td><td>${SC.spark((D.spark||{})[x.c])}</td>`;
+const STARS=x=>x.st?`<div class="s" style="white-space:nowrap"><span style="color:#d97706;letter-spacing:-1px">${'★'.repeat(x.st)}${'☆'.repeat(5-x.st)}</span> ${x.ok?'<span class="xt g">符合條件</span>':'<span class="xt">接近條件</span>'}${x.lu?' <span class="xt r">漲停</span>':''}</div>`:'';
+const nm=x=>`<td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${window.EX?EX.tag(x.c):''}${STARS(x)}</td><td>${SC.spark((D.spark||{})[x.c])}</td>`;
 const addB=x=>{const inW=watch.includes(x.c);return `<td><button class="addb" data-add="${esc(x.c)}" ${inW?'disabled':''} aria-label="把 ${esc(x.n)} 加入自選股">${inW?'✓':'＋'}</button></td>`};
 function renderPicks(){const P=D.picks;if(!P){$('picks').hidden=true;return}const C=PKC[pk],list=P[pk]||[],tot=P['n'+pk];
-  $('pkCrit').innerHTML=`<b>${C.t}</b>${C.c}<div class="note" style="margin:6px 0 0">${D.asof} 收盤後共 ${tot} 檔符合條件${list.length<tot?'，列出前 '+list.length+' 檔':''}。</div>`;
+  $('pkCrit').innerHTML=`<b>${C.t}</b>${C.c}<div class="note" style="margin:6px 0 0">${D.asof} 收盤後完全符合條件 ${tot} 檔${list.some(x=>x.st)?`；不夠的部分用分數補上「接近條件」的股票，一共排出前 ${list.length} 名。★ 越多代表條件越完整，☆ 多的只適合小量或觀察`:''}。</div>`;
   const hh=C.h.slice();hh.splice(2,0,'近 30 日');$('pkHead').innerHTML='<tr>'+hh.map((h,i)=>`<th class="${i===1||i===2?'':'n'}">${h}</th>`).join('')+'<th></th></tr>';
   $('pkBody').innerHTML=list.length?list.map((x,i)=>'<tr>'+C.r(x,i+1)+'</tr>').join(''):'<tr><td colspan="11" class="mute" style="padding:16px 4px">今天沒有股票符合這組條件。</td></tr>';
   $('pkWarn').textContent=C.w;}
