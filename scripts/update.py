@@ -258,6 +258,10 @@ def build(full_prev):
         D["heat"], D["close"] = X.heat_and_close(D0, ind or {})
         D["names"] = {c: o["n"] for c, o in D0.items() if re.fullmatch(r"\d{4,6}[A-Z]?", c)}
         D["track"] = safe(X.track_record, os.path.join(DATA, "picks_hist.json"), last_ymd, tdays, LAST_DAYS, D.get("picks"))
+    if D0:
+        D["pro"] = safe(X.pro_metrics, LAST_DAYS, last_ymd, D["index"], DATA, D.get("margin")) or full_prev.get("pro")
+    if D.get("margin"):
+        D["margin"].pop("lim", None)
     D["regime"] = safe(X.regime, D, os.path.join(DATA, "regime_hist.json"), CFG)
     print("events: material / agm / stock news…")
     print("  events", safe(X.build_events, D, DATA, True))
@@ -684,6 +688,7 @@ def main():
         tdays = [md_to_ymd(d, now_tw()) for d in [x[0] for x in prev["index"]]]
         mg = X.fetch_margin(last_ymd)
         if mg:
+            mg.pop("lim", None)
             prev["margin"] = mg
         rk = X.fetch_risk(tdays)
         if rk:

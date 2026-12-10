@@ -40,7 +40,9 @@ def quotes(codes):
             z = U.num(x.get("z"))
             if z is None:
                 z = U.num((x.get("b") or "").split("_")[0]) or U.num((x.get("a") or "").split("_")[0])
-            out[x.get("c")] = {"n": x.get("n"), "p": z, "y": U.num(x.get("y")), "o": U.num(x.get("o")), "h": U.num(x.get("h")),
+            sv = lambda k: sum(U.num(v) or 0 for v in (x.get(k) or "").split("_") if v)
+            bv, av = sv("g"), sv("f")
+            out[x.get("c")] = {"bv": bv, "av": av, "n": x.get("n"), "p": z, "y": U.num(x.get("y")), "o": U.num(x.get("o")), "h": U.num(x.get("h")),
                                "l": U.num(x.get("l")), "v": U.num(x.get("v")), "u": U.num(x.get("u")), "w": U.num(x.get("w")), "tm": x.get("t")}
     return out
 
@@ -72,7 +74,8 @@ def compute(D, Q):
         nh = (h - p) / p * 100
         pos = (p - l) / (h - l) * 100 if h > l else 50
         f = ia.get(c) or [0, 0, 0, 0, 0, 0, 0]
-        row = {"c": c, "n": q.get("n") or (D.get("names") or {}).get(c, c), "p": p, "ch": round(ch, 2), "amt": round(amt / 1e8, 1),
+        imb = round(q["bv"] / q["av"], 2) if q.get("av") else None
+        row = {"c": c, "n": q.get("n") or (D.get("names") or {}).get(c, c), "p": p, "ch": round(ch, 2), "amt": round(amt / 1e8, 1), "imb": imb, "l": l,
                "vr": round(vr, 2) if vr else None, "amp": round(amp, 2), "nh": round(nh, 2), "pos": round(pos), "f5": f[0], "t5": f[2], "bad": c in bad}
         if q.get("u") and p >= q["u"]:
             lu.append(row)
@@ -92,6 +95,50 @@ def compute(D, Q):
     phase = "收盤" if m < 540 or m > 815 else "早盤" if m < 630 else "盤中" if m < 750 else "尾盤"
     return {"ov": ov[:20], "dt": dt[:20], "lu": lu[:20], "ld": ld[:20], "hot": hot[:20], "nov": len(ov), "ndt": len(dt), "nlu": len(lu), "nld": len(ld),
             "phase": phase, "n": len(Q), "frac": round(fr, 2)}
+
+
+PUSHED = {"ov": [], "am": []}
+MAXP = {"ov": 3, "am": 3}
+
+
+def alerts(D, I):
+    """很甜的盤口才推：尾盤隔日沖、早盤強勢攻擊。每檔每天最多一次，每種最多 3 則。"""
+    import extra_data as X
+    topic = U.CFG.get("ntfy")
+    if not topic:
+        return
+    t = U.now_tw()
+    m = t.hour * 60 + t.minute
+    site = U.CFG.get("site") or None
+    pro = (D.get("pro") or {}).get("s") or {}
+    def extra(c):
+        p = pro.get(c) or []
+        bits = []
+        if len(p) > 4 and p[4]:
+            bits.append(f"RS {p[4]}")
+        if p and p[0] is not None:
+            bits.append(f"昨日當沖比 {p[0]:.0f}%")
+        return ("、" + "、".join(bits)) if bits else ""
+    if 760 <= m <= 805:  # 12:40–13:25 尾盤隔日沖
+        for x in I["ov"]:
+            if len(PUSHED["ov"]) >= MAXP["ov"]:
+                break
+            if x["c"] in PUSHED["ov"] or x["s"] < 55 or (x["vr"] or 0) < 2 or x["nh"] > 0.8 or (x.get("imb") or 0) < 1.3:
+                continue
+            PUSHED["ov"].append(x["c"])
+            X.push(topic, f"尾盤隔日沖機會：{x['n']} {x['c']}",
+                   f"{x['p']}（{x['ch']:+.2f}%）量比 {x['vr']:.1f} 倍、離最高 {x['nh']:.1f}%、委買/委賣 {x['imb']:.1f} 倍{extra(x['c'])}\n"
+                   f"參考停損：今天最低 {x['l']}；隔天開高先走。\n條件篩選，不是買進指令，請自己判斷。", tags="moneybag", click=site)
+    if 550 <= m <= 630:  # 09:10–10:30 早盤強勢
+        for x in sorted(I["hot"], key=lambda r: -(r.get("vr") or 0)):
+            if len(PUSHED["am"]) >= MAXP["am"]:
+                break
+            if x["c"] in PUSHED["am"] or x.get("bad") or not (3 <= x["ch"] <= 8) or (x["vr"] or 0) < 3 or x["pos"] < 85 or x["amt"] < 5 or (x.get("imb") or 0) < 1.5:
+                continue
+            PUSHED["am"].append(x["c"])
+            X.push(topic, f"早盤強勢攻擊：{x['n']} {x['c']}",
+                   f"{x['p']}（{x['ch']:+.2f}%）量比 {x['vr']:.1f} 倍、在今天高檔（位置 {x['pos']}%）、委買/委賣 {x['imb']:.1f} 倍{extra(x['c'])}\n"
+                   f"當沖參考停損：今天最低 {x['l']} 或跌破開盤價。\n條件篩選，不是買進指令，請自己判斷。", tags="rocket", click=site)
 
 
 def git(*a, cwd=OUT):
@@ -138,6 +185,10 @@ def main():
                 ix = Q.get("t00") or {}
                 obj = {"t": U.now_tw().strftime("%Y-%m-%d %H:%M:%S"), "q": {c: v for c, v in Q.items()}, "ix": ix, "intra": compute(D, Q)}
                 publish(obj, first)
+                try:
+                    alerts(D, obj["intra"])
+                except Exception as e:  # noqa: BLE001
+                    print("  ! alerts", e, file=sys.stderr)
                 first = False
                 print(obj["t"], "quotes", len(Q), "ov", obj["intra"]["nov"], "dt", obj["intra"]["ndt"])
         except Exception as e:  # noqa: BLE001

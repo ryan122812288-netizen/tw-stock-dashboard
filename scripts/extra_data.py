@@ -67,7 +67,7 @@ def fetch_margin(d):
     r = U.get(f"{TWSE}/rwd/zh/marginTrading/MI_MARGN?date={d}&selectType=ALL&response=json")
     if not r or r.get("stat") != "OK" or not r.get("tables"):
         return None
-    mk, st = {}, {}
+    mk, st, lim = {}, {}, {}
     for t in r["tables"]:
         title = t.get("title") or ""
         if "信用交易統計" in title:
@@ -83,11 +83,13 @@ def fetch_margin(d):
                 c = str(x[0]).strip()
                 if not CODE4.fullmatch(c):
                     continue
-                f0, f1, s0, s1 = (U.num(x[i]) or 0 for i in (5, 6, 11, 12))
+                f0, f1, s0, s1, lm = (U.num(x[i]) or 0 for i in (5, 6, 11, 12, 7))
                 st[c] = [int(f1), int(f1 - f0), int(s1), int(s1 - s0), str(x[15]).strip()]
+                if lm:
+                    lim[c] = int(lm)
     if not mk:
         return None
-    return {"date": d, "mkt": mk, "s": st}
+    return {"date": d, "mkt": mk, "s": st, "lim": lim}
 
 
 # ---------------------------------------------------------------- 選擇權 P/C
@@ -503,7 +505,7 @@ def regime(D, hist_path, cfg):
     R["facts"] = {"p": p, "m20": round(m20), "m60": round(m60) if m60 else None, "vol20": round(vol20, 1) if vol20 else None, "volPct": vol_pct,
                   "amt": amt[-1], "amtRatio": round(amt_ratio, 2), "f5": round(f5), "f20": round(f20), "fstreak": fstreak,
                   "breadth": round(breadth) if breadth is not None else None, "fin": fin, "finChg": fin_chg, "pcoi": pc_oi,
-                  "nPunish": n_pun, "sox1": round(sox1, 2) if sox1 is not None else None, "vix": vixv, "ch1": round(ch1, 2)}
+                  "nPunish": n_pun, "dtValue": ((D.get("pro") or {}).get("mkt") or {}).get("dtValue"), "sox1": round(sox1, 2) if sox1 is not None else None, "vix": vixv, "ch1": round(ch1, 2)}
     R["events"] = [[e["d"], e["t"]] for e in ev_tonight + ev_soon]
     R["asof"] = D["asof"]
     H.setdefault("log", {})[D["asof"]] = {k: R[k]["s"] for k in ("ov", "dt", "sw", "lt")}
@@ -653,3 +655,107 @@ def build_events(D, data_dir, with_news=True):
     E["updated"] = U.now_tw().strftime("%Y-%m-%d %H:%M")
     U.save(path, E)
     return {"mi": len(E.get("mi", {})), "agm": len(E.get("agm", {})), "news": len(E.get("news", {}))}
+
+
+# ---------------------------------------------------------------- 專業指標：當沖比率、外資持股、RS、三率、融資使用率
+def pro_metrics(DAYS, d0, index_rows, data_dir, margin=None):
+    U = _h()
+    D0 = DAYS.get(0) or {}
+    out, mkt = {}, {}
+    # 當沖比率
+    dtr = {}
+    r = U.get(f"{TWSE}/exchangeReport/TWTB4U?response=json&date={d0}&selectType=All")
+    for t in (r or {}).get("tables", []) or []:
+        title = t.get("title") or ""
+        if "統計資訊" in title and t.get("data"):
+            x = t["data"][0]
+            mkt["dtShare"] = U.num(x[1]); mkt["dtValue"] = U.num(x[3])
+        elif "標的" in title:
+            for x in t.get("data", []):
+                c = str(x[0]).strip()
+                o = D0.get(c)
+                if CODE4.fullmatch(c) and o and o.get("v"):
+                    dtr[c] = round((U.num(x[3]) or 0) / o["v"] * 100, 1)
+    # 外資持股比率（每天存，算 5 日、20 日變化）
+    q = U.get(f"{TWSE}/rwd/zh/fund/MI_QFIIS?date={d0}&selectType=ALLBUT0999&response=json")
+    qf = {}
+    for x in (q or {}).get("data", []) or []:
+        c = str(x[0]).strip()
+        if CODE4.fullmatch(c):
+            qf[c] = U.num(x[7])
+    qh_path = os.path.join(data_dir, "qfii_hist.json")
+    QH = U.load(qh_path, {})
+    if qf:
+        QH[d0] = qf
+        for k in sorted(QH)[:-25]:
+            del QH[k]
+        U.save(qh_path, QH)
+    qd = sorted(QH)
+    q5 = QH[qd[-6]] if len(qd) >= 6 else None
+    q20 = QH[qd[-21]] if len(qd) >= 21 else (QH[qd[0]] if len(qd) >= 2 else None)
+    # RS：跟大盤比 20 日、60 日表現，換算成 1–99 分
+    ix = [x[1] for x in index_rows]
+    def idx_back(b):
+        return ix[-1 - b] if len(ix) > b else None
+    rs_raw = {}
+    D20, D60 = DAYS.get(20) or {}, DAYS.get(max(k for k in DAYS)) or {}
+    b60 = max(k for k in DAYS)
+    i20, i60 = idx_back(20), idx_back(b60)
+    for c, o in D0.items():
+        if not CODE4.fullmatch(c) or not o.get("c") or (o.get("a") or 0) < 2e7:
+            continue
+        a, b = D20.get(c), D60.get(c)
+        if not a or not a.get("c") or not b or not b.get("c") or not i20 or not i60:
+            continue
+        r20 = (o["c"] / a["c"]) / (ix[-1] / i20)
+        r60 = (o["c"] / b["c"]) / (ix[-1] / i60)
+        rs_raw[c] = 0.4 * r20 + 0.6 * r60
+    vals = sorted(rs_raw.values())
+    import bisect
+    rs = {c: max(1, min(99, round(bisect.bisect_left(vals, v) / max(1, len(vals) - 1) * 98 + 1))) for c, v in rs_raw.items()}
+    # 三率（季）
+    m3 = U.get("https://openapi.twse.com.tw/v1/opendata/t187ap17_L")
+    m3_path = os.path.join(data_dir, "margin3_hist.json")
+    MH = U.load(m3_path, {})
+    cur3 = {}
+    if isinstance(m3, list):
+        for x in m3:
+            g = {}
+            for k, v in x.items():
+                kk = k.split("(")[0].strip()
+                g[kk] = v
+            c = str(g.get("公司代號", "")).strip()
+            if not CODE4.fullmatch(c):
+                continue
+            key = f"{g.get('年度')}Q{g.get('季別')}"
+            vals3 = [U.num(g.get("毛利率")), U.num(g.get("營業利益率")), U.num(g.get("稅後純益率"))]
+            cur3[c] = (key, vals3)
+            MH.setdefault(c, {})[key] = vals3
+        for c in MH:
+            MH[c] = {k: MH[c][k] for k in sorted(MH[c])[-6:]}
+        U.save(m3_path, MH)
+    # 融資使用率
+    mu = {}
+    if margin and margin.get("lim"):
+        for c, lim in margin["lim"].items():
+            s = (margin.get("s") or {}).get(c)
+            if s and lim:
+                mu[c] = round(s[0] / lim * 100, 1)
+    codes = set(dtr) | set(qf) | set(rs) | set(cur3)
+    for c in codes:
+        qv = qf.get(c)
+        e3 = cur3.get(c)
+        up3 = None
+        if e3:
+            ks = sorted(MH.get(c, {}))
+            if len(ks) >= 2:
+                prev = MH[c][ks[-2]]
+                now = MH[c][ks[-1]]
+                if all(v is not None for v in prev + now):
+                    up3 = all(now[i] > prev[i] for i in range(3))
+        out[c] = [dtr.get(c), qv,
+                  round(qv - q5[c], 2) if qv is not None and q5 and q5.get(c) is not None else None,
+                  round(qv - q20[c], 2) if qv is not None and q20 and q20.get(c) is not None else None,
+                  rs.get(c), *(e3[1] if e3 else [None, None, None]), up3, mu.get(c), e3[0] if e3 else None]
+    mkt["qfiiDays"] = len(qd)
+    return {"s": out, "mkt": mkt}
