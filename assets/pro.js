@@ -239,10 +239,10 @@ function pickList(kind,n=3){const d=D();const avoid=new Set(((d.regime||{}).avoi
   else if(tradingNow()&&live&&live.intra&&(kind==='dt'||(kind==='ov'&&mm>=720))){arr=live.intra[kind]||[];src='盤中即時清單（'+esc(live.t.slice(11,16))+'）'}
   else arr=((d.picks||{})[kind==='sw'?'lt':kind])||[];
   const A=window.EX&&EX.avoidSet?EX.avoidSet():avoid;arr=arr.filter(x=>!A.has(x.c)&&!x.lu).slice(0,n);return {src,arr}}
-function pickLine(kind,x){if(x.e!=null&&x.sl!=null)return `<li>${stockBtn(x.c,x.n)}${x.x==='otc'?'（上櫃）':''} ${px(x.p)}（${pm(x.ch,2)}%）：${kind==='dt'?'拉回':'收盤前'} <b>${px(x.e)}</b> 附近、停損 ${px(x.sl)}、目標 ${px(x.tg)}${x.tg2&&x.tg2>x.tg?' / '+px(x.tg2):''}<div class="s">${esc(x.why||'')}</div></li>`;
-  const why=kind==='ov'?`漲 ${pm(x.ch,2)}%、量比 ${fmt(x.vr,1)} 倍、離最高 ${fmt(x.nh,1)}%`:kind==='dt'?`振幅 ${fmt(x.amp,1)}%、成交值 ${fmt(x.amt,1)} 億`:`本益比 ${fmt(x.pe,1)}、殖利率 ${fmt(x.y,1)}%、20 日 ${pm(x.r20,1)}%`;
+function pickLine(kind,x){if(x.e!=null&&x.sl!=null)return `<li>${stockBtn(x.c,x.n)}${x.x==='otc'?'（上櫃）':''} ${px(x.p)}（${pm(x.ch,2)}%）：${kind==='dt'?'拉回':'收盤前'} <b>${px(x.e)}</b> 附近、停損 ${px(x.sl)}、目標 ${px(x.tg)}${x.tg2&&x.tg2>x.tg?' / '+px(x.tg2):''}<div class="s">${esc(x.why||'')}</div>${window.EX&&EX.btHTML&&kind==='ov'?EX.btHTML(x,'ov'):''}</li>`;
+  const btx=window.EX&&EX.btHTML&&x.bt?EX.btHTML(x,kind==='dt'?'dt':'ov'):'';const why=kind==='ov'?`漲 ${pm(x.ch,2)}%、量比 ${fmt(x.vr,1)} 倍、離最高 ${fmt(x.nh,1)}%`:kind==='dt'?`振幅 ${fmt(x.amp,1)}%、成交值 ${fmt(x.amt,1)} 億`:`本益比 ${fmt(x.pe,1)}、殖利率 ${fmt(x.y,1)}%、20 日 ${pm(x.r20,1)}%`;
   let lv='';const st=(D().stocks||{})[x.c];if(st&&st.r&&st.r.length>30&&window.EX){const L=EX.levels(st.r,null,false);lv=`；參考買 ${px(L.buyLo)}–${px(L.buyHi)}、停損 ${px(L.stop)}、目標 ${px(L.t1)}`}
-  return `<li>${stockBtn(x.c,x.n)} ${px(x.p)}：${why}${lv}</li>`}
+  return `<li>${stockBtn(x.c,x.n)} ${px(x.p)}：${why}${lv}${btx}</li>`}
 function recommend(style){const d=D();const R=d.regime||{};const AI=d.regimeAI;let h=regimeLine();
   if(AI&&AI.text&&AI.text[3])h+=`<p class="s" style="margin:0 0 6px">Claude 研判（${esc(AI.date)}）：${esc(AI.text[3])}</p>`;
   const kinds=style?[style]:['ov','dt','lt'];

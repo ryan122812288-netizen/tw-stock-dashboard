@@ -65,6 +65,7 @@ const st=document.createElement('style');st.textContent=`
 .plan .pc{padding:10px 12px;background:var(--bg);border-left:4px solid var(--line)}.plan .pc.ok{border-left-color:var(--up)}.plan .pc.no{border-left-color:var(--mute)}.plan .pc.mid{border-left-color:#d97706}
 .plan .pc h3{margin:0;font-size:17px}.plan .lb2{font-size:19px}.plan .pc.ok .lb2{color:var(--up)}.plan .pc.mid .lb2{color:#d97706}
 .plan .pl{margin:4px 0 0;padding-left:20px;font-size:14px}.plan .pl li{margin:6px 0}.plan>.pc{margin-top:12px}
+.bt{font-size:13px;margin-top:3px;padding:3px 8px;background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:3px}
 .fccard{margin:12px 0;padding:12px 14px;background:var(--panel);border-left:4px solid #9b51e0}
 .fccard h4{margin:0 0 4px;font-size:15px}.fccard table{font-size:14px}
 .fcgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.fcgrid ul{margin:4px 0 0;padding-left:18px;font-size:14px}
@@ -243,7 +244,7 @@ function renderIntra(j){const P=$('picks');if(!P)return;let box=$('intra');if(!b
     :IT==='jump'?'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">今天</th><th class="n">近 5 分鐘</th><th class="n">這幾分鐘量（倍）</th><th class="n">成交值(億)</th><th class="n">委買/委賣</th></tr>'
     :'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th class="n">成交值(億)</th><th class="n">量比(估)</th><th class="n">振幅</th><th class="n">離最高</th><th class="n">委買/委賣</th></tr>';
   const imbc=x=>`<td class="n ${x.imb>=1.3?'up':x.imb!=null&&x.imb<0.77?'dn':''}">${x.imb==null?'—':fmt(x.imb,2)}</td>`;
-  const rows=list.map((x,i)=>PL?`<tr><td class="n">${i+1}</td><td>${nmc(x)}</td><td class="n">${px(x.p)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,2)}%</td><td class="n"><b>${px(x.e)}</b></td><td class="n dn">${px(x.sl)}</td><td class="n up">${px(x.tg)}${x.tg2&&x.tg2>x.tg?' / '+px(x.tg2):''}</td><td class="n">${x.vr==null?'—':fmt(x.vr,1)}</td>${imbc(x)}<td class="s" style="min-width:180px">${esc(x.why||'')}</td></tr>`
+  const rows=list.map((x,i)=>PL?`<tr><td class="n">${i+1}</td><td>${nmc(x)}</td><td class="n">${px(x.p)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,2)}%</td><td class="n"><b>${px(x.e)}</b></td><td class="n dn">${px(x.sl)}</td><td class="n up">${px(x.tg)}${x.tg2&&x.tg2>x.tg?' / '+px(x.tg2):''}</td><td class="n">${x.vr==null?'—':fmt(x.vr,1)}</td>${imbc(x)}<td class="s" style="min-width:180px">${esc(x.why||'')}${IT==='ro'?btHTML(x,'ov'):''}</td></tr>`
     :IT==='jump'?`<tr><td class="n">${i+1}</td><td>${nmc(x)}</td><td class="n">${px(x.p)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,2)}%</td><td class="n up">${pm(x.mo,2)}%</td><td class="n">${fmt(x.dv,1)}</td><td class="n">${fmt(x.amt,1)}</td>${imbc(x)}</tr>`
     :`<tr><td class="n">${i+1}</td><td>${nmc(x)}</td><td class="n">${px(x.p)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,2)}%</td><td class="n">${fmt(x.amt,1)}</td><td class="n">${x.vr==null?'—':fmt(x.vr,2)}</td><td class="n">${fmt(x.amp,1)}%</td><td class="n">${fmt(x.nh,1)}%</td>${imbc(x)}</tr>`).join('');
   const tip={rd:'條件：漲 1.5% 到 8.5%、站在開盤價上、在今天區間 65% 以上的高檔、量比 1.5 倍以上、委買不少於委賣、成交值夠大（上市 3 億、上櫃 1.5 億）。買點是「拉回到開盤價或今天區間 6 成位置」，不是現在追價；跌破停損就出場。',ro:'條件：漲 3% 到 9.5%、離今天最高 1.2% 以內、量比 1.5 倍以上、委買不少於委賣、沒有鎖漲停。做法是收盤前買、隔天早盤開高就賣；停損用今天最低或 -3%。12:30 以後比較準。',jump:'最近約 5 分鐘漲 1.5% 以上，而且這幾分鐘的量是今天平均速度的 2.5 倍以上。急拉後常常回測，追價要小量，跌回拉之前的價格就代表失敗。',ov:'條件：現在漲 2.5% 到 9.5%、離今天最高 1.5% 以內、量比（跟昨天同時間估算）1.3 倍以上、成交值 3 億以上，已排除處置與快處置股。'+(I.phase==='尾盤'?'現在是尾盤，最接近收盤後的結果。':'13:00 以後比較準，太早進場容易被洗。'),
@@ -401,6 +402,22 @@ function aiLabel(t){if(!t)return null;const h=t.split(/[。，,]/)[0];return /�
 function verdict(k,fd){const d=D(),R=d.regime||{},AI=d.regimeAI;const r=(R[k]||{}).l||'中性';fd=fd||focusDay();const a=AI&&AI.styles&&AI.date===fd?aiLabel(AI.styles[k]):null;
   return a?{l:a,rule:r,src:'ai',txt:AI.styles[k],diff:a!==r}:{l:r,rule:r,src:'rule',txt:((R[k]||{}).why||[]).slice(0,2).join('；'),diff:false}}
 EX.verdict=verdict;
+function btHTML(x,kind){const b=x&&x.bt;if(!b)return'';const lv=['只比對漲幅','比對漲幅和收盤位置','比對漲幅、收盤位置和量','四個條件都相同'][x.btl??0]||'';
+  if(kind==='dt')return `<div class="bt">📊 過去 ${b[0]} 次類似情況：隔天平均振幅 <b>${fmt(b[1],1)}%</b>、振幅 3% 以上 <b>${Math.round(b[2]*100)}%</b>、開盤後最高平均 ${pm(b[3],1)}%</div>`;
+  const up=Math.round(b[1]*100);return `<div class="bt">📊 過去 ${b[0]} 次類似情況（${lv}）：隔天開高 <b class="${up>=55?'up':up<45?'dn':''}">${up}%</b>、平均開盤 <b class="${sg(b[2])}">${pm(b[2],1)}%</b>、平均收盤 ${pm(b[3],1)}%、盤中最高平均 ${pm(b[4],1)}%${x.st0&&x.st0!==x.st?`（規則給 ${x.st0} 星，依實際結果調成 ${x.st} 星）`:''}</div>`}
+EX.btHTML=btHTML;
+const BTL={ch:{lu:'漲停','7':'漲 7–9.4%','5':'漲 5–7%','3':'漲 3–5%','1':'漲 1–3%'},nh:{a:'收在最高點 0.5% 內',b:'離最高 0.5–1.5%',c:'離最高 1.5–3%',e:'離最高 3% 以上'},vr:{'1':'量沒放大','2':'量 1.2–2 倍','3':'量 2–3 倍','4':'量 3 倍以上',x:''},mk:{u:'大盤漲',d:'大盤跌',f:'大盤平'}};
+function btLabel(k){const a=k.split('|');return [BTL.ch[a[0]],a[1]&&BTL.nh[a[1]],a[2]&&BTL.vr[a[2]],a[3]&&BTL.mk[a[3]]].filter(Boolean).join('・')}
+function renderBT(){const sec=$('track');const bt=D().bt;if(!sec||!bt||!bt.ov)return;let box=$('btbox');if(!box){box=document.createElement('div');box.id='btbox';box.style.marginTop='18px';(sec.querySelector('.wrap')||sec).appendChild(box)}
+  const S=bt.sum||{};const rows=Object.entries(bt.ov).filter(([k,v])=>k.split('|').length===3&&v[0]>=30);
+  const best=rows.slice().sort((a,b)=>b[1][2]-a[1][2]).slice(0,8),worst=rows.slice().sort((a,b)=>a[1][2]-b[1][2]).slice(0,5);
+  const tr=([k,v])=>`<tr><td>${esc(btLabel(k))}</td><td class="n">${v[0]}</td><td class="n ${v[1]>=.55?'up':v[1]<.45?'dn':''}">${Math.round(v[1]*100)}%</td><td class="n ${sg(v[2])}">${pm(v[2],2)}%</td><td class="n ${sg(v[3])}">${pm(v[3],2)}%</td><td class="n">${pm(v[4],2)}%</td></tr>`;
+  const head='<tr><th>今天的條件</th><th class="n">次數</th><th class="n">隔天開高</th><th class="n">平均開盤</th><th class="n">平均收盤</th><th class="n">盤中最高平均</th></tr>';
+  box.innerHTML=`<h3 style="margin:0 0 4px">隔日沖歷史驗證：哪種條件真的有用</h3><p class="note" style="margin:0 0 8px">用 ${esc(String(S.from||'').slice(4,6))}/${esc(String(S.from||'').slice(6))} 到 ${esc(String(S.to||'').slice(4,6))}/${esc(String(S.to||'').slice(6))}（${S.days||0} 個交易日）全部上市股票實際算的：所有「當天上漲、成交值 1.5 億以上」的股票共 ${(S.nov||0).toLocaleString()} 次，隔天開高 ${Math.round((S.ovUp||0)*100)}%、平均開盤 ${pm(S.ovGap,2)}%。下面是比平均好很多和差很多的條件，推薦的星等就是照這個調的。每天收盤後自動加入新資料。</p>
+  <p style="margin:6px 0 2px"><b class="up">最有效的條件</b></p><div class="scroll"><table><thead>${head}</thead><tbody>${best.map(tr).join('')}</tbody></table></div>
+  <p style="margin:10px 0 2px"><b class="dn">最容易失敗的條件（看起來強，隔天卻常開低）</b></p><div class="scroll"><table><thead>${head}</thead><tbody>${worst.map(tr).join('')}</tbody></table></div>
+  <p class="s" style="margin:6px 0 0">沒算手續費和證交稅（一買一賣約 0.4–0.6%）。樣本越多越可靠；市場氣氛改變時，過去有效的條件也可能失效。</p>`}
+EX.renderBT=renderBT;
 function avoidSet(){const d=D(),R=d.regime||{},rk=d.risk||{};return new Set([...(R.avoid||[]).map(a=>a[0]),...Object.keys(rk.punish||{}),...(rk.near||[])])}
 function adjust(list){const A=avoidSet();return (list||[]).map(x=>A.has(x.c)?{...x,st:1,ok:false,av:true}:x).sort((a,b)=>(a.av?1:0)-(b.av?1:0))}
 EX.adjust=adjust;EX.avoidSet=avoidSet;
@@ -415,7 +432,7 @@ function planCol(k,live,hm){const pp=planPicks(k,live);const v=pp.v,minSt=pp.min
   const I=live&&live.intra;const key=k==='ov'?'ro':'rd';const early=k==='ov'&&hm<750;const lu=pp.lu,cand=pp.cand,best=pp.best;
   const fcT=c=>{const st=(d.stocks||{})[c];if(!st||!st.r||st.r.length<25)return'';try{const f=forecast(c,st.r);const pu=f.path[4].pu;return ` · 5 日上漲機率 ${fmt(pu*100,0)}%`}catch(e){return''}};
   const row=x=>`<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}${x.x==='otc'?' 上櫃':''}</span> <span style="color:#d97706">${'★'.repeat(x.st||0)}</span> ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>
-    <div>${k==='ov'?'收盤前在':'拉回到'} <b>${px(x.e)}</b> 附近、停損 <b class="dn">${px(x.sl)}</b>、目標 <b class="up">${px(x.tg)}</b>${x.tg2&&x.tg2>x.tg?' / '+px(x.tg2):''}</div><div class="s">${esc(x.why||'')}${fcT(x.c)}</div></li>`;
+    <div>${k==='ov'?'收盤前在':'拉回到'} <b>${px(x.e)}</b> 附近、停損 <b class="dn">${px(x.sl)}</b>、目標 <b class="up">${px(x.tg)}</b>${x.tg2&&x.tg2>x.tg?' / '+px(x.tg2):''}</div><div class="s">${esc(x.why||'')}${fcT(x.c)}</div>${k==='ov'?btHTML(x,'ov'):''}</li>`;
   let body='';
   if(!I||!I[key])body='<p class="note">盤中清單 09:00 開盤後才會出現。</p>';
   else{if(cand.length)body=`<p style="margin:6px 0 2px"><b>${early?'目前最有機會（12:30 後再確認，太早會變）':'今天可以考慮的'}</b></p><ol class="pl">${cand.map(row).join('')}</ol>`;
@@ -448,11 +465,11 @@ function nextPlan(L){const d=D();const fd=focusDay();const n0=twNow();const live
   const ovSrc=liveSrc?(L.intra.ro||[]).map(fromLive):((d.picks||{}).ov||[]);
   const ovP=adjust(ovSrc).filter(x=>!x.av&&(x.st||0)>=3).sort((a,b)=>(b.st||0)-(a.st||0)).slice(0,5);
   const ovRows=ovP.map(x=>{const lo=lowOf(x);return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}</span> <span style="color:#d97706">${'★'.repeat(x.st)}</span> 收 ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>${x.lu?' <span class="xt r">漲停</span>':''}
-    <div>明天開高 1–3% 先賣一半，開高走低剩下的也出；沒開高${lo?`、跌破 <b class="dn">${px(lo)}</b>（今天低點）`:''}就出場</div></li>`}).join('');
+    <div>明天開高 1–3% 先賣一半，開高走低剩下的也出；沒開高${lo?`、跌破 <b class="dn">${px(lo)}</b>（今天低點）`:''}就出場</div>${btHTML(x,'ov')}</li>`}).join('');
   const dtSrc=liveSrc?[...(L.intra.rd||[]),...(L.intra.dt||[]).filter(x=>!(L.intra.rd||[]).some(y=>y.c===x.c))].map(fromLive):((d.picks||{}).dt||[]);
   const dtP=adjust([...dtSrc]).filter(x=>!x.av).slice(0,6).map(x=>{const s=st(x.c);let sc=x.st||3;let f=null;if(s&&s.r&&s.r.length>=25){try{f=forecast(x.c,s.r);if(f.score<=-.2)sc--;if(f.score>=.2)sc++}catch(e){}}return{...x,sc,f}}).sort((a,b)=>b.sc-a.sc).slice(0,4);
   const dtRows=dtP.map(x=>{const hi=hiOf(x),lo=lowOf(x);const k=Math.max(1,Math.min(5,x.sc));return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}</span> <span style="color:#d97706">${'★'.repeat(k)}</span> 收 ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>・${liveSrc?'今天振幅':'平常一天波動'} ${fmt(x.amp,1)}%
-    <div>站上 <b class="up">${px(hi)}</b>（今天高點）帶量才做多${lo?`；跌破 <b class="dn">${px(lo)}</b>（今天低點）不碰`:''}</div>${x.f?`<div class="s">走勢預估${x.f.score>=.12?'偏多':x.f.score<=-.12?'偏空':'中性'}・5 日上漲機率 ${fmt(x.f.path[4].pu*100,0)}%</div>`:''}</li>`}).join('');
+    <div>站上 <b class="up">${px(hi)}</b>（今天高點）帶量才做多${lo?`；跌破 <b class="dn">${px(lo)}</b>（今天低點）不碰`:''}</div>${x.f?`<div class="s">走勢預估${x.f.score>=.12?'偏多':x.f.score<=-.12?'偏空':'中性'}・5 日上漲機率 ${fmt(x.f.path[4].pu*100,0)}%</div>`:''}${btHTML(x,'dt')}</li>`}).join('');
   const lbl=v=>`<span class="lb2">${esc(v.l)}</span>`;const cls=v=>v.l==='先觀望'?'no':v.l==='中性'?'mid':'ok';
   return `<div class="pgrid"><div class="pc ${cls(vo)}"><h3>隔日沖（${mdS(fd)}）：${lbl(vo)}</h3>
     <p style="margin:6px 0 2px"><b>${esc(srcDay)} 收盤${liveSrc?'（用收盤即時資料，傍晚法人資料出來後會再更新）':''}選出的，${mdS(fd)} 怎麼賣</b>（收盤有買的話）</p>${ovRows?`<ol class="pl">${ovRows}</ol>`:'<p class="s">今天收盤沒有夠好的隔日沖標的。</p>'}
@@ -491,7 +508,7 @@ EX.init=function(d){window.TWD=d;if(window.SC)SC.onQuickChart=EX.onQuickChart;
   const al=$('alerts');const alSec=al&&al.closest('section');if(alSec&&!$('regime')){alSec.id=alSec.id||'alertsSec';section('regime','',alSec.id);section('pre','','regime')}
   if(!$('heat'))section('heat','','market');if(!$('track'))section('track','','picks');if(!$('port'))section('port','',null,'watch');
   const ua=$('u_alerts');const uaSec=ua&&ua.closest('section');if(uaSec&&!$('u_heat')){uaSec.id=uaSec.id||'u_alertsSec';section('u_heat','',uaSec.id)}
-  [renderRegime,renderPre,renderHeat,renderTrack,renderPort,renderExr,hookDetail,hookQuick,()=>renderIntra(window.TWLIVE),()=>renderPlan(window.TWLIVE),collapseAI,sysStatus].forEach(f=>{try{f()}catch(e){console.warn('extra',f.name,e)}});
+  [renderRegime,renderPre,renderHeat,renderTrack,renderPort,renderExr,hookDetail,hookQuick,()=>renderIntra(window.TWLIVE),()=>renderPlan(window.TWLIVE),collapseAI,sysStatus,renderBT].forEach(f=>{try{f()}catch(e){console.warn('extra',f.name,e)}});
   const uv=$('usView');if(uv){const chk=()=>{if(!uv.hidden)renderUSHeat()};new MutationObserver(chk).observe(uv,{attributes:true,attributeFilter:['hidden']});chk()}
   if(PORT.some(p=>p.m==='us'))loadUS();pullMis();
   setInterval(async()=>{try{if(document.hidden)return;const j=await fetch('data/data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if(j.updated&&window.TWD&&j.updated!==window.TWD.updated){const busy=document.querySelector('.qv-wrap.on,#modal.on,#chatBox:not([hidden]) input:focus');if(busy)return;sessionStorage.setItem('tw-y',String(scrollY));location.reload()}}catch(e){}},300000);
