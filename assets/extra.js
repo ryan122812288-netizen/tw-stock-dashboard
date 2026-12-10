@@ -60,6 +60,11 @@ const st=document.createElement('style');st.textContent=`
 .intra .ih{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:baseline}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--up);margin-right:6px;animation:blink 1.6s infinite}@keyframes blink{50%{opacity:.25}}
 .evbox{margin:12px 0;padding:12px 14px;background:var(--panel);border-left:4px solid var(--acc)}
+.plan{margin:0 0 16px;padding:14px;border:2px solid var(--acc);background:var(--panel)}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}@media(max-width:720px){.pgrid{grid-template-columns:1fr}}
+.plan .pc{padding:10px 12px;background:var(--bg);border-left:4px solid var(--line)}.plan .pc.ok{border-left-color:var(--up)}.plan .pc.no{border-left-color:var(--mute)}.plan .pc.mid{border-left-color:#d97706}
+.plan .pc h3{margin:0;font-size:17px}.plan .lb2{font-size:19px}.plan .pc.ok .lb2{color:var(--up)}.plan .pc.mid .lb2{color:#d97706}
+.plan .pl{margin:4px 0 0;padding-left:20px;font-size:14px}.plan .pl li{margin:6px 0}.plan>.pc{margin-top:12px}
 .fccard{margin:12px 0;padding:12px 14px;background:var(--panel);border-left:4px solid #9b51e0}
 .fccard h4{margin:0 0 4px;font-size:15px}.fccard table{font-size:14px}
 .fcgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.fcgrid ul{margin:4px 0 0;padding-left:18px;font-size:14px}
@@ -97,7 +102,7 @@ const NM={ov:'隔日沖',dt:'當沖',sw:'波段',lt:'長期'};
 function renderRegime(){const d=D(),R=d.regime;const el=$('regime');if(!el)return;
   if(!R){el.querySelector('.wrap').innerHTML='<h2>玩法雷達</h2><p class="note">下一次盤後更新後就會出現。</p>';return}
   const cls=l=>l==='適合'||l==='可以分批'?'ok':l==='先觀望'?'no':'mid';
-  const cards=Object.keys(NM).map(k=>{const x=R[k];return `<div class="rc ${cls(x.l)}"><h3>${NM[k]}<span class="num mute" style="font-size:14px">${x.s} 分</span></h3><div class="lb">${esc(x.l)}</div><div class="meter"><i style="width:${x.s}%"></i></div><ul>${x.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`}).join('');
+  const cards=Object.keys(NM).map(k=>{const x={...R[k]};const V=verdict(k);const ruleL=x.l;x.l=V.l;return `<div class="rc ${cls(x.l)}"><h3>${NM[k]}<span class="num mute" style="font-size:14px">${x.s} 分</span></h3><div class="lb">${esc(x.l)}</div>${V.diff?`<div class="s" style="font-size:12px;color:var(--mute)">系統規則：${esc(ruleL)}；Claude 加入最新消息後調整</div>`:""}<div class="meter"><i style="width:${x.s}%"></i></div><ul>${x.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`}).join('');
   const AI=d.regimeAI;let ai='';
   if(AI){const stale=AI.date&&AI.date<R.asof;ai=`<div class="aibox"><h3>Claude 今日研判 <span class="note" style="font-weight:400">${esc(AI.date||'')}${stale?'（比資料舊，僅供參考）':''}</span></h3>${(AI.text||[]).map(p=>`<p>${esc(p)}</p>`).join('')}
     ${AI.styles?`<table style="margin-top:8px"><tbody>${Object.keys(NM).filter(k=>AI.styles[k]).map(k=>`<tr><th style="width:5em">${NM[k]}</th><td>${esc(AI.styles[k])}</td></tr>`).join('')}</tbody></table>`:''}
@@ -224,16 +229,16 @@ function renderExr(){const d=D();const cal=$('calList');if(!cal||!d.exr||$('exrL
 /* ---------- 盤中即時清單 ---------- */
 let IT=null;
 const ITN={rd:'當沖推薦',ro:'隔日沖推薦',jump:'盤中急拉',ov:'隔日沖候選',dt:'當沖熱門',lu:'漲停',ld:'跌停',hot:'成交值排行'};
-EX.onLive=function(j){try{renderIntra(j);renderPort()}catch(e){console.warn(e)}};
+EX.onLive=function(j){try{renderIntra(j);renderPlan(j);renderPort()}catch(e){console.warn(e)}};
 function renderIntra(j){const P=$('picks');if(!P)return;let box=$('intra');if(!box){const w=P.querySelector('.wrap');const tabs=w&&w.querySelector('.pk-tabs');if(!tabs)return;box=document.createElement('div');box.id='intra';box.className='intra';tabs.before(box);
     box.addEventListener('click',e=>{const b=e.target.closest('[data-it]');if(b){IT=b.dataset.it;renderIntra(window.TWLIVE)}})}
   const d=D();const I=j&&j.intra;const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);
   if(!I){box.innerHTML='<div class="ih"><h3>盤中即時清單</h3><span class="note" style="margin:0">交易日 09:00 到 13:30 會出現，約每 1.5 分鐘更新</span></div><p class="note">現在不是交易時間，下面是昨天收盤後的條件選股。</p>';return}
   const hm=j.t?+j.t.slice(11,13)*60+ +j.t.slice(14,16):0;const live=j.t&&j.t.slice(0,10)===today&&hm>=540&&hm<=820;
   if(!IT||!(IT in ITN))IT=(I.rd?(hm>=750?'ro':'rd'):'ov');
-  const list=I[IT]||[];
+  const list=(IT==='rd'||IT==='ro')?adjust(I[IT]):(I[IT]||[]);
   const PL=IT==='rd'||IT==='ro';const xt=x=>x.x==='otc'?' <span class="xt">上櫃</span>':'';
-  const nmc=x=>`<button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${xt(x)}${EX.tag(x.c)}${x.st?`<div class="s" style="white-space:nowrap"><span style="color:#d97706">${'★'.repeat(x.st)}${'☆'.repeat(5-x.st)}</span> ${x.ok?'<span class="xt g">符合條件</span>':'<span class="xt">接近條件</span>'}${x.lu?' <span class="xt r">鎖漲停</span>':''}</div>`:''}`;
+  const nmc=x=>`<button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${xt(x)}${EX.tag(x.c)}${x.st?`<div class="s" style="white-space:nowrap"><span style="color:#d97706">${'★'.repeat(x.st)}${'☆'.repeat(5-x.st)}</span> ${x.ok?'<span class="xt g">符合條件</span>':'<span class="xt">接近條件</span>'}${x.lu?' <span class="xt r">鎖漲停</span>':''}${x.av?' <span class="xt r">⚠ 要避開</span>':''}</div>`:''}`;
   const head=PL?'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th class="n">'+(IT==='rd'?'拉回買點':'收盤前參考')+'</th><th class="n">停損</th><th class="n">目標</th><th class="n">量比</th><th class="n">委買/委賣</th><th>為什麼</th></tr>'
     :IT==='jump'?'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">今天</th><th class="n">近 5 分鐘</th><th class="n">這幾分鐘量（倍）</th><th class="n">成交值(億)</th><th class="n">委買/委賣</th></tr>'
     :'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th class="n">成交值(億)</th><th class="n">量比(估)</th><th class="n">振幅</th><th class="n">離最高</th><th class="n">委買/委賣</th></tr>';
@@ -389,6 +394,44 @@ function drawFC(ch,f){if(!ch||!ch.addLineSeries||!f)return;const last={time:f.da
 async function addFC(box,c,r,ch,anchorT){try{const f=forecast(c,r);f.anchor=anchorT;drawFC(ch,f);let E={};try{E=await loadEvents()}catch(e){}box.querySelector('.fccard')?.remove();const at=box.querySelector('.lvcard');const h=fcHTML(f,E);if(at)at.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('beforeend',h)}catch(e){console.warn('forecast',e)}}
 EX.forecast=forecast;EX._addFC=addFC;
 
+/* ---------- 統一結論：規則判斷＋Claude 研判，只給一個答案 ---------- */
+function aiLabel(t){if(!t)return null;const h=t.split(/[。，,]/)[0];return /先觀望|觀望|不建議|避開/.test(h)?'先觀望':/可以分批/.test(h)?'可以分批':/適合/.test(h)?'適合':/中性/.test(h)?'中性':null}
+function verdict(k){const d=D(),R=d.regime||{},AI=d.regimeAI;const r=(R[k]||{}).l||'中性';const a=AI&&AI.styles&&AI.date&&(!R.asof||AI.date>=R.asof)?aiLabel(AI.styles[k]):null;
+  return a?{l:a,rule:r,src:'ai',txt:AI.styles[k],diff:a!==r}:{l:r,rule:r,src:'rule',txt:((R[k]||{}).why||[]).slice(0,2).join('；'),diff:false}}
+EX.verdict=verdict;
+function avoidSet(){const d=D(),R=d.regime||{},rk=d.risk||{};return new Set([...(R.avoid||[]).map(a=>a[0]),...Object.keys(rk.punish||{}),...(rk.near||[])])}
+function adjust(list){const A=avoidSet();return (list||[]).map(x=>A.has(x.c)?{...x,st:1,ok:false,av:true}:x).sort((a,b)=>(a.av?1:0)-(b.av?1:0))}
+EX.adjust=adjust;EX.avoidSet=avoidSet;
+const RULE={ov:{'先觀望':[4,1,'今天不建議新買隔日沖。真的要做，只挑 ★★★★ 以上 1 檔、用平常 1/3 的資金。'],'中性':[4,2,'可以小量做：只挑 ★★★★ 以上，最多 2 檔，每檔用平常一半的資金。'],'適合':[3,3,'環境順，可以做：★★★ 以上，最多 3 檔。'],'可以分批':[3,3,'環境順，可以做：★★★ 以上，最多 3 檔。']},
+  dt:{'先觀望':[4,1,'今天不建議當沖，盤勢容易來回洗。真的要做只挑 ★★★★ 以上 1 檔、小量。'],'中性':[4,2,'可以挑 ★★★★ 以上的做，最多 2 檔，一定要設停損、不留倉。'],'適合':[3,3,'波動和量都夠，可以做 ★★★ 以上，最多 3 檔，照停損走。'],'可以分批':[3,3,'可以做 ★★★ 以上，最多 3 檔。']}};
+function planPicks(k,live){const v=verdict(k),rule=RULE[k][v.l]||RULE[k]['中性'];const [minSt,maxN,adv]=rule;const I=live&&live.intra;const key=k==='ov'?'ro':'rd';const d=D();
+  const raw=(I&&I[key]?adjust(I[key]):[]).map(x=>{if(x.av)return x;const st=(d.stocks||{})[x.c];if(!st||!st.r||st.r.length<25)return x;try{const f=forecast(x.c,st.r);if(f.score<=-.12)return{...x,st:Math.max(1,(x.st||1)-(k==='ov'?1:0)),fcNeg:true,why:(x.why||'')+(k==='ov'?'；走勢預估偏空，星等降一級':'；走勢預估偏空，只適合當天短打')};if(f.score>=.12)return{...x,why:(x.why||'')+'；走勢預估偏多'};}catch(e){}return x}).sort((a,b)=>(b.st||0)-(a.st||0)||(b.s||0)-(a.s||0));
+  return {v,minSt,maxN,adv,cand:raw.filter(x=>!x.av&&!x.lu&&(x.st||0)>=minSt).slice(0,maxN),best:raw.find(x=>!x.av&&!x.lu),lu:raw.filter(x=>x.lu&&!x.av).slice(0,3),has:!!(I&&I[key])}}
+EX.planPicks=k=>planPicks(k,window.TWLIVE);
+function planCol(k,live,hm){const pp=planPicks(k,live);const v=pp.v,minSt=pp.minSt,adv=pp.adv;const d=D();
+  const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const night=((d.regime||{}).events||[]).find(e=>e[0]===today);
+  const I=live&&live.intra;const key=k==='ov'?'ro':'rd';const early=k==='ov'&&hm<750;const lu=pp.lu,cand=pp.cand,best=pp.best;
+  const fcT=c=>{const st=(d.stocks||{})[c];if(!st||!st.r||st.r.length<25)return'';try{const f=forecast(c,st.r);const pu=f.path[4].pu;return ` · 5 日上漲機率 ${fmt(pu*100,0)}%`}catch(e){return''}};
+  const row=x=>`<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}${x.x==='otc'?' 上櫃':''}</span> <span style="color:#d97706">${'★'.repeat(x.st||0)}</span> ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>
+    <div>${k==='ov'?'收盤前在':'拉回到'} <b>${px(x.e)}</b> 附近、停損 <b class="dn">${px(x.sl)}</b>、目標 <b class="up">${px(x.tg)}</b>${x.tg2&&x.tg2>x.tg?' / '+px(x.tg2):''}</div><div class="s">${esc(x.why||'')}${fcT(x.c)}</div></li>`;
+  let body='';
+  if(!I||!I[key])body='<p class="note">盤中清單 09:00 開盤後才會出現。</p>';
+  else{if(cand.length)body=`<p style="margin:6px 0 2px"><b>${early?'目前最有機會（12:30 後再確認，太早會變）':'今天可以考慮的'}</b></p><ol class="pl">${cand.map(row).join('')}</ol>`;
+    else body=`<p style="margin:6px 0"><b>目前沒有夠好的${NM[k]}標的（要 ${'★'.repeat(minSt)} 以上）。空手也是一種選擇。</b></p>${best?`<p class="s" style="margin:0 0 2px">最接近的是：</p><ol class="pl">${row(best)}</ol>`:''}`;
+    if(k==='ov'&&lu.length)body+=`<p class="s">鎖漲停的（排隊不一定買得到，隔天常開高）：${lu.map(x=>esc(x.n)).join('、')}</p>`}
+  const warn=night&&k==='ov'?`<p class="s" style="color:var(--dn)">今晚有 ${esc(night[1])}，留倉過夜風險比較高，資金再減半。</p>`:'';
+  return `<div class="pc ${v.l==='先觀望'?'no':v.l==='中性'?'mid':'ok'}"><h3>${NM[k]}：<span class="lb2">${esc(v.l)}</span></h3><p style="margin:4px 0">${adv}</p>${warn}${body}
+    <p class="s" style="margin:6px 0 0">${v.src==='ai'?`依 Claude ${esc(d.regimeAI.date)} 綜合研判${v.diff?`（系統規則算出來是「${esc(v.rule)}」，因為已經把昨晚美股、期貨夜盤等新消息算進去，以這個為準）`:''}`:'依系統規則判斷'}</p></div>`}
+function yesterdayOv(live){const d=D();const P=adjust((d.picks||{}).ov||[]).filter(x=>x.ok||x.st>=4).slice(0,5);if(!P.length)return'';const q=(live&&live.q)||{};
+  return `<div class="pc"><h3>昨天（${esc(d.asof)}）收盤選的隔日沖，今天怎麼賣</h3><ul class="pl">${P.map(x=>{const z=q[x.c];const st=(d.stocks||{})[x.c];if(!z||!z.p)return `<li>${esc(x.n)} ${esc(x.c)}：還沒有今天的報價</li>`;
+    const op=z.o||z.p,yc=z.y||x.p;const gap=(op/yc-1)*100;const now=(z.p/yc-1)*100;const yl=x.p*(1-(x.amp||3)/200);
+    return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b>：今天開盤 ${pm(gap,2)}%、現在 <span class="${sg(now)}">${pm(now,2)}%</span>　→ ${gap>0.5?(now>=gap?'開高又往上，可以先賣一半、剩下用今天最低當停損':'開高後走低，隔日沖的獲利點已經過了，剩下的盡快出'):'沒有開高，照紀律跌破昨天低點就出場，不要硬抱'}</li>`}).join('')}</ul></div>`}
+function renderPlan(j){const P=$('picks');if(!P)return;let box=$('plan');if(!box){const w=P.querySelector('.wrap');const anchor=$('intra')||w.querySelector('.pk-tabs');if(!anchor)return;box=document.createElement('div');box.id='plan';anchor.before(box)}
+  const hm=j&&j.t?+j.t.slice(11,13)*60+ +j.t.slice(14,16):0;const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const isToday=j&&j.t&&j.t.slice(0,10)===today;
+  box.innerHTML=`<div class="plan"><div class="ih"><h3>今天的作戰計畫（只看這裡就好）</h3><span class="note" style="margin:0">${isToday?'依 '+esc(j.t.slice(11,16))+' 盤中資料・自動更新':'交易日盤中會依即時資料更新'}</span></div>
+  <div class="pgrid">${planCol('ov',isToday?j:null,hm)}${planCol('dt',isToday?j:null,hm)}</div>${isToday?yesterdayOv(j):''}
+  <p class="s" style="margin:6px 0 0">這裡已經把「環境判斷、要避開的股票、星等、走勢預估、今晚的事件」合在一起，給一個答案；下面的清單是完整排名，想自己挑再看。都只是條件和機率，不是保證，停損一定要設。</p></div>`}
+
 EX.levels=levels;EX.liveOf=liveOf;EX.loadEvents=loadEvents;EX.usQuote=usQuote;EX.priceOf=priceOf;EX.getPort=()=>PORT;EX.sellCost=sellCost;EX.buyCost=buyCost;EX.loadUS=loadUS;
 /* ---------- 啟動 ---------- */
 EX.init=function(d){window.TWD=d;if(window.SC)SC.onQuickChart=EX.onQuickChart;
@@ -396,7 +439,7 @@ EX.init=function(d){window.TWD=d;if(window.SC)SC.onQuickChart=EX.onQuickChart;
   const al=$('alerts');const alSec=al&&al.closest('section');if(alSec&&!$('regime')){alSec.id=alSec.id||'alertsSec';section('regime','',alSec.id);section('pre','','regime')}
   if(!$('heat'))section('heat','','market');if(!$('track'))section('track','','picks');if(!$('port'))section('port','',null,'watch');
   const ua=$('u_alerts');const uaSec=ua&&ua.closest('section');if(uaSec&&!$('u_heat')){uaSec.id=uaSec.id||'u_alertsSec';section('u_heat','',uaSec.id)}
-  [renderRegime,renderPre,renderHeat,renderTrack,renderPort,renderExr,hookDetail,hookQuick,()=>renderIntra(window.TWLIVE)].forEach(f=>{try{f()}catch(e){console.warn('extra',f.name,e)}});
+  [renderRegime,renderPre,renderHeat,renderTrack,renderPort,renderExr,hookDetail,hookQuick,()=>renderIntra(window.TWLIVE),()=>renderPlan(window.TWLIVE)].forEach(f=>{try{f()}catch(e){console.warn('extra',f.name,e)}});
   const uv=$('usView');if(uv){const chk=()=>{if(!uv.hidden)renderUSHeat()};new MutationObserver(chk).observe(uv,{attributes:true,attributeFilter:['hidden']});chk()}
   if(PORT.some(p=>p.m==='us'))loadUS();pullMis();
   setInterval(async()=>{try{if(document.hidden)return;const j=await fetch('data/data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if(j.updated&&window.TWD&&j.updated!==window.TWD.updated){const busy=document.querySelector('.qv-wrap.on,#modal.on,#chatBox:not([hidden]) input:focus');if(busy)return;sessionStorage.setItem('tw-y',String(scrollY));location.reload()}}catch(e){}},300000);

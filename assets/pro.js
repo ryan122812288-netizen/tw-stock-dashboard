@@ -231,14 +231,14 @@ function findUS(q){const m=q.toUpperCase().match(/\b[A-Z]{2,5}\b/g);if(!m)return
   for(const k of Object.keys(alias))if(q.includes(k))return alias[k];return m.find(s=>S[s]||U[s])||null}
 function glossaryHit(q){const want=/(什麼是|是什麼|什麼意思|意思|解釋|定義|甚麼)/.test(q);for(const t of TERMS){if(q.includes(t)&&(want||q.trim()===t))return t}return null}
 function glAns(t){const g=GL[t];return `<b>${esc(t)}</b>（${esc(g[0])}）<p style="margin:4px 0">${esc(g[1])}</p>${g[2]?`<p class="s">${esc(g[2])}</p>`:''}`}
-function regimeLine(){const R=D().regime;if(!R)return'';return `<p style="margin:0 0 6px">現在環境：${Object.keys(STY).map(k=>`${STY[k]} <b>${esc(R[k].l)}</b>`).join('、')}（${esc(R.asof)} 收盤資料）</p>`}
+function regimeLine(){const R=D().regime;if(!R)return'';const V=k=>window.EX&&EX.verdict?EX.verdict(k).l:R[k].l;return `<p style="margin:0 0 6px">現在環境：${Object.keys(STY).map(k=>`${STY[k]} <b>${esc(V(k))}</b>`).join('、')}</p>`}
 function pickList(kind,n=3){const d=D();const avoid=new Set(((d.regime||{}).avoid||[]).map(a=>a[0]));const live=window.TWLIVE;const t=NOW();const mm=t.getUTCHours()*60+t.getUTCMinutes();
   let src='盤後條件選股',arr=[];
   const lk=kind==='dt'?'rd':kind==='ov'?'ro':null;
-  if(tradingNow()&&live&&live.intra&&lk&&live.intra[lk]&&(kind==='dt'||mm>=690)){arr=live.intra[lk];src='盤中即時推薦（'+esc(live.t.slice(11,16))+'）'}
+  if(tradingNow()&&live&&live.intra&&lk&&live.intra[lk]&&window.EX&&EX.planPicks){const pp=EX.planPicks(kind);src='今天的作戰計畫（'+esc(live.t.slice(11,16))+'）';const a=pp.cand.length?pp.cand:(pp.best?[pp.best]:[]);return {src,arr:a.slice(0,n),adv:pp.adv,none:!pp.cand.length}}
   else if(tradingNow()&&live&&live.intra&&(kind==='dt'||(kind==='ov'&&mm>=720))){arr=live.intra[kind]||[];src='盤中即時清單（'+esc(live.t.slice(11,16))+'）'}
   else arr=((d.picks||{})[kind==='sw'?'lt':kind])||[];
-  arr=arr.filter(x=>!avoid.has(x.c)).slice(0,n);return {src,arr}}
+  const A=window.EX&&EX.avoidSet?EX.avoidSet():avoid;arr=arr.filter(x=>!A.has(x.c)&&!x.lu).slice(0,n);return {src,arr}}
 function pickLine(kind,x){if(x.e!=null&&x.sl!=null)return `<li>${stockBtn(x.c,x.n)}${x.x==='otc'?'（上櫃）':''} ${px(x.p)}（${pm(x.ch,2)}%）：${kind==='dt'?'拉回':'收盤前'} <b>${px(x.e)}</b> 附近、停損 ${px(x.sl)}、目標 ${px(x.tg)}${x.tg2&&x.tg2>x.tg?' / '+px(x.tg2):''}<div class="s">${esc(x.why||'')}</div></li>`;
   const why=kind==='ov'?`漲 ${pm(x.ch,2)}%、量比 ${fmt(x.vr,1)} 倍、離最高 ${fmt(x.nh,1)}%`:kind==='dt'?`振幅 ${fmt(x.amp,1)}%、成交值 ${fmt(x.amt,1)} 億`:`本益比 ${fmt(x.pe,1)}、殖利率 ${fmt(x.y,1)}%、20 日 ${pm(x.r20,1)}%`;
   let lv='';const st=(D().stocks||{})[x.c];if(st&&st.r&&st.r.length>30&&window.EX){const L=EX.levels(st.r,null,false);lv=`；參考買 ${px(L.buyLo)}–${px(L.buyHi)}、停損 ${px(L.stop)}、目標 ${px(L.t1)}`}
@@ -246,9 +246,10 @@ function pickLine(kind,x){if(x.e!=null&&x.sl!=null)return `<li>${stockBtn(x.c,x.
 function recommend(style){const d=D();const R=d.regime||{};const AI=d.regimeAI;let h=regimeLine();
   if(AI&&AI.text&&AI.text[3])h+=`<p class="s" style="margin:0 0 6px">Claude 研判（${esc(AI.date)}）：${esc(AI.text[3])}</p>`;
   const kinds=style?[style]:['ov','dt','lt'];
-  for(const k of kinds){const {src,arr}=pickList(k);const lab=(R[k]||{}).l;h+=`<p style="margin:8px 0 2px"><b>${STY[k]}</b>（${src}）${lab==='先觀望'?' <span class="xt r">環境先觀望</span>':''}</p>`;
+  for(const k of kinds){const {src,arr,adv,none}=pickList(k);const lab=window.EX&&EX.verdict?EX.verdict(k).l:(R[k]||{}).l;h+=`<p style="margin:8px 0 2px"><b>${STY[k]}</b>（${src}）${lab==='先觀望'?' <span class="xt r">環境先觀望</span>':''}</p>`;
+    if(adv)h+=`<p class="s" style="margin:0 0 2px">${esc(adv)}</p>`;if(none&&arr.length)h+='<p class="s" style="margin:0">目前沒有夠好的標的，最接近的是：</p>';
     h+=arr.length?`<ul>${arr.map(x=>pickLine(k,x)).join('')}</ul>`:'<p class="s">目前沒有符合條件的股票。</p>';
-    if(style&&(R[k]||{}).why)h+=`<p class="s">環境理由：${esc(R[k].why.slice(0,2).join('；'))}</p>`}
+    if(style){const vt=window.EX&&EX.verdict?EX.verdict(k).txt:((R[k]||{}).why||[]).slice(0,2).join('；');if(vt)h+=`<p class="s">環境理由：${esc(vt)}</p>`}}
   if(!style)h+='<p class="s">想要更精準可以問：「隔日沖推薦」、「當沖有哪些」、「長期可以買什麼」，或直接打股票名稱。</p>';
   const av=(R.avoid||[]).slice(0,4);if(av.length)h+=`<p class="s">先不要碰：${av.map(a=>esc(a[1])).join('、')}</p>`;return h+DISC}
 async function stockAns(c){const d=D();const n=NAME(c);const lq=window.EX&&EX.liveOf(c);const st=(d.stocks||{})[c];const r=st&&st.r;
