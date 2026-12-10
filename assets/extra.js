@@ -355,7 +355,7 @@ function forecast(c,r){const d=D();const lq=liveOf(c);const cl=r.map(z=>z[4]);co
   const W=F.reduce((a,x)=>a+x.w,0)||1;const score=F.reduce((a,x)=>a+x.v*x.w,0)/W;
   const mu=score*0.2*sd;const N=20;const days=fdays(base,N);
   const path=days.map((s,i)=>{const t=i+1,k=sd*Math.sqrt(t);return{d:s,m:p*Math.exp(mu*t),u1:p*Math.exp(mu*t+k),l1:p*Math.exp(mu*t-k),u2:p*Math.exp(mu*t+2*k),l2:p*Math.exp(mu*t-2*k),pu:Phi(mu*t/k)}});
-  const lv=levels(r,p,false);const touch=(lvl,T)=>{if(!lvl)return null;const x=Math.abs(Math.log(lvl/p))/(sd*Math.sqrt(T));const dr=(lvl>p?1:-1)*mu*T/(sd*Math.sqrt(T));return Math.min(.99,2*(1-Phi(x-dr)))};
+  const lv=levels(r,p,false);const touch=(lvl,T)=>hitP(p,lvl,mu,sd,T);
   return{c,p,sd,mu,score,F,days,path,lv,base,live:!!lq,pR1:touch(lv.R1,20),pS1:touch(lv.S1,20),pT1:touch(lv.t1,20),pStop:touch(lv.stop,20)}}
 function fcEvents(c,f,E){const d=D();const ev={};const put=(s,txt,k)=>{if(!s)return;(ev[s]=ev[s]||[]).push([txt,k||''])};const inR=s=>s>f.base&&s<=f.days[f.days.length-1];
   const nm=(d.names||{})[c]||c;
@@ -368,7 +368,8 @@ function fcEvents(c,f,E){const d=D();const ev={};const put=(s,txt,k)=>{if(!s)ret
   const qe=f.days.find(s=>s.slice(5,7)==='01'&&+s.slice(8)<=8);if(qe)put(qe,'新年度開始，資金重新布局，常有換股行情','');
   if(f.lv.R1)put(f.days[Math.min(4,f.days.length-1)],`5 天內碰到壓力 ${px(f.lv.R1)} 的機率約 ${fmt(touch5(f,f.lv.R1)*100,0)}%；碰到支撐 ${px(f.lv.S1)} 約 ${fmt(touch5(f,f.lv.S1)*100,0)}%`,'t');
   return ev}
-function touch5(f,lvl){const T=5,x=Math.abs(Math.log(lvl/f.p))/(f.sd*Math.sqrt(T));const dr=(lvl>f.p?1:-1)*f.mu*T/(f.sd*Math.sqrt(T));return Math.min(.99,2*(1-Phi(x-dr)))}
+function hitP(p,lvl,mu,sd,T){if(!lvl||!p)return null;const a=Math.abs(Math.log(lvl/p));if(a<1e-6)return 1;const m=(lvl>p?1:-1)*mu,s=sd*Math.sqrt(T);const v=Phi((m*T-a)/s)+Math.exp(Math.min(50,2*m*a/(sd*sd)))*Phi((-a-m*T)/s);return Math.max(0,Math.min(.99,v))}
+function touch5(f,lvl){return hitP(f.p,lvl,f.mu,f.sd,5)||0}
 function fcHTML(f,E){const ev=fcEvents(f.c,f,E);const P=f.path;const pick=[0,4,9,19].map(i=>[i,P[i]]);
   const lean=f.score>=.35?['up','偏多']:f.score>=.12?['up','略偏多']:f.score<=-.35?['dn','偏空']:f.score<=-.12?['dn','略偏空']:['','中性'];
   const e20=P[19];const exp20=(e20.m/f.p-1)*100;
@@ -390,7 +391,7 @@ EX.forecast=forecast;EX._addFC=addFC;
 
 EX.levels=levels;EX.liveOf=liveOf;EX.loadEvents=loadEvents;EX.usQuote=usQuote;EX.priceOf=priceOf;EX.getPort=()=>PORT;EX.sellCost=sellCost;EX.buyCost=buyCost;EX.loadUS=loadUS;
 /* ---------- 啟動 ---------- */
-EX.init=function(d){window.TWD=d;
+EX.init=function(d){window.TWD=d;if(window.SC)SC.onQuickChart=EX.onQuickChart;
   const hero=document.querySelector('#twView header .wrap');if(hero&&!document.querySelector('.jump'))hero.insertAdjacentHTML('beforeend','<nav class="jump" aria-label="跳到">'+[['regime','玩法雷達'],['pre','盤前國際'],['market','大盤'],['heat','熱力圖'],['picks','條件選股'],['track','成績單'],['rank','系統評分'],['port','我的持股'],['watch','自選股'],['news','消息面']].map(x=>`<a href="#${x[0]}">${x[1]}</a>`).join('')+'</nav>');
   const al=$('alerts');const alSec=al&&al.closest('section');if(alSec&&!$('regime')){alSec.id=alSec.id||'alertsSec';section('regime','',alSec.id);section('pre','','regime')}
   if(!$('heat'))section('heat','','market');if(!$('track'))section('track','','picks');if(!$('port'))section('port','',null,'watch');
