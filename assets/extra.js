@@ -409,7 +409,7 @@ function planPicks(k,live){const v=verdict(k),rule=RULE[k][v.l]||RULE[k]['中性
   return {v,minSt,maxN,adv,cand:raw.filter(x=>!x.av&&!x.lu&&(x.st||0)>=minSt).slice(0,maxN),best:raw.find(x=>!x.av&&!x.lu),lu:raw.filter(x=>x.lu&&!x.av).slice(0,3),has:!!(I&&I[key])}}
 EX.planPicks=k=>planPicks(k,window.TWLIVE);
 function planCol(k,live,hm){const pp=planPicks(k,live);const v=pp.v,minSt=pp.minSt,adv=pp.adv;const d=D();
-  const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const night=((d.regime||{}).events||[]).find(e=>e[0]===today);
+  const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const md=(+today.slice(5,7))+'/'+(+today.slice(8,10));const night=((d.regime||{}).events||[]).find(e=>e[0]===today||new RegExp(md+'\\s*(晚上|晚間|深夜)').test(e[1])||(e[0]>today&&e[0]<=fdays(today,1)[0]&&/21:30|22:00|晚上/.test(e[1])&&!/\d+\/\d+/.test(e[1].replace(/（.*?）/,''))));
   const I=live&&live.intra;const key=k==='ov'?'ro':'rd';const early=k==='ov'&&hm<750;const lu=pp.lu,cand=pp.cand,best=pp.best;
   const fcT=c=>{const st=(d.stocks||{})[c];if(!st||!st.r||st.r.length<25)return'';try{const f=forecast(c,st.r);const pu=f.path[4].pu;return ` · 5 日上漲機率 ${fmt(pu*100,0)}%`}catch(e){return''}};
   const row=x=>`<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}${x.x==='otc'?' 上櫃':''}</span> <span style="color:#d97706">${'★'.repeat(x.st||0)}</span> ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>
@@ -424,8 +424,10 @@ function planCol(k,live,hm){const pp=planPicks(k,live);const v=pp.v,minSt=pp.min
     <p class="s" style="margin:6px 0 0">${v.src==='ai'?`依 Claude ${esc(d.regimeAI.date)} 綜合研判${v.diff?`（系統規則算出來是「${esc(v.rule)}」，因為已經把昨晚美股、期貨夜盤等新消息算進去，以這個為準）`:''}`:'依系統規則判斷'}</p></div>`}
 function yesterdayOv(live){const d=D();const P=adjust((d.picks||{}).ov||[]).filter(x=>x.ok||x.st>=4).slice(0,5);if(!P.length)return'';const q=(live&&live.q)||{};
   return `<div class="pc"><h3>昨天（${esc(d.asof)}）收盤選的隔日沖，今天怎麼賣</h3><ul class="pl">${P.map(x=>{const z=q[x.c];const st=(d.stocks||{})[x.c];if(!z||!z.p)return `<li>${esc(x.n)} ${esc(x.c)}：還沒有今天的報價</li>`;
-    const op=z.o||z.p,yc=z.y||x.p;const gap=(op/yc-1)*100;const now=(z.p/yc-1)*100;const yl=x.p*(1-(x.amp||3)/200);
-    return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b>：今天開盤 ${pm(gap,2)}%、現在 <span class="${sg(now)}">${pm(now,2)}%</span>　→ ${gap>0.5?(now>=gap?'開高又往上，可以先賣一半、剩下用今天最低當停損':'開高後走低，隔日沖的獲利點已經過了，剩下的盡快出'):'沒有開高，照紀律跌破昨天低點就出場，不要硬抱'}</li>`}).join('')}</ul></div>`}
+    const op=z.o||z.p,yc=z.y||x.p;const gap=(op/yc-1)*100;const now=(z.p/yc-1)*100;
+    const yl0=st&&st.r&&st.r.length?st.r[st.r.length-1][3]:null;const yl=yl0?` ${px(yl0)}`:'';
+    const adv=now<=-2?`走弱了，跌破昨天低點${yl}就出場，不要攤平`:gap>0.5?(now>=gap?'開高又往上，可以先賣一半，剩下用今天最低當停損':now>0?'開高後拉回，隔日沖最好的賣點已經過了，剩下的趁還在紅盤先出':'開高走低翻黑，盡快出場'):now>=1.5?`開盤沒開高，但盤中轉強（現在 ${pm(now,1)}%），可以趁強先賣一半，剩下跌破今天最低就走`:`沒有開高，照紀律：跌破昨天低點${yl}就出場，不要硬抱`;
+    return `<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b>：今天開盤 ${pm(gap,2)}%、現在 <span class="${sg(now)}">${pm(now,2)}%</span>　→ ${adv}</li>`}).join('')}</ul></div>`}
 function renderPlan(j){const P=$('picks');if(!P)return;let box=$('plan');if(!box){const w=P.querySelector('.wrap');const anchor=$('intra')||w.querySelector('.pk-tabs');if(!anchor)return;box=document.createElement('div');box.id='plan';anchor.before(box)}
   const hm=j&&j.t?+j.t.slice(11,13)*60+ +j.t.slice(14,16):0;const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const isToday=j&&j.t&&j.t.slice(0,10)===today;
   box.innerHTML=`<div class="plan"><div class="ih"><h3>今天的作戰計畫（只看這裡就好）</h3><span class="note" style="margin:0">${isToday?'依 '+esc(j.t.slice(11,16))+' 盤中資料・自動更新':'交易日盤中會依即時資料更新'}</span></div>
