@@ -421,7 +421,7 @@ function planCol(k,live,hm){const pp=planPicks(k,live);const v=pp.v,minSt=pp.min
   else{if(cand.length)body=`<p style="margin:6px 0 2px"><b>${early?'目前最有機會（12:30 後再確認，太早會變）':'今天可以考慮的'}</b></p><ol class="pl">${cand.map(row).join('')}</ol>`;
     else body=`<p style="margin:6px 0"><b>目前沒有夠好的${NM[k]}標的（要 ${'★'.repeat(minSt)} 以上）。空手也是一種選擇。</b></p>${best?`<p class="s" style="margin:0 0 2px">最接近的是：</p><ol class="pl">${row(best)}</ol>`:''}`;
     if(k==='ov'&&lu.length)body+=`<p class="s">鎖漲停的（排隊不一定買得到，隔天常開高）：${lu.map(x=>esc(x.n)).join('、')}</p>`}
-  const warn=night&&k==='ov'?`<p class="s" style="color:var(--dn)">今晚有 ${esc(night[1])}，留倉過夜風險比較高，資金再減半。</p>`:'';
+  const warn=night&&k==='ov'?`<p class="s" style="color:#c2410c;font-weight:700">⚠ 今晚有 ${esc(night[1])}，留倉過夜風險比較高，資金再減半。</p>`:'';
   return `<div class="pc ${v.l==='先觀望'?'no':v.l==='中性'?'mid':'ok'}"><h3>${NM[k]}：<span class="lb2">${esc(v.l)}</span></h3><p style="margin:4px 0">${adv}</p>${warn}${body}
     <p class="s" style="margin:6px 0 0">${v.src==='ai'?`依 Claude ${esc(d.regimeAI.date)} 綜合研判${v.diff?`（系統規則算出來是「${esc(v.rule)}」，因為已經把昨晚美股、期貨夜盤等新消息算進去，以這個為準）`:''}`:'依系統規則判斷'}</p></div>`}
 function yesterdayOv(live){const d=D();const P=adjust((d.picks||{}).ov||[]).filter(x=>x.ok||x.st>=4).slice(0,5);if(!P.length)return'';const q=(live&&live.q)||{};
@@ -442,7 +442,7 @@ function nextPlan(L){const d=D();const fd=focusDay();const n0=twNow();const live
   else if(U&&U.sox!=null){usAdj=U.sox<=-2?-1:U.sox>=2?1:0;usTxt=`美股（${esc(U.asof)}）：費半 <b class="${sg(U.sox)}">${pm(U.sox,2)}%</b>${U.tsm!=null?`、台積電 ADR <b class="${sg(U.tsm)}">${pm(U.tsm,2)}%</b>`:''}${U.nq!=null?`、那斯達克期貨 <b class="${sg(U.nq)}">${pm(U.nq,2)}%</b>`:''}。${usAdj<0?'美股大跌，明天開盤容易開低：隔日沖持股開盤先處理、當沖前 30 分鐘先別動。':usAdj>0?'美股大漲，明天容易開高：隔日沖持股可以賣在開高，當沖不要追開盤第一根。':'美股變化不大，照計畫走。'}`}
   const pend=liveSrc?'<p class="s" style="color:#d97706">現在是用收盤即時資料算的；三大法人（約 16:30）和完整收盤資料出來後會自動換成更準的版本。</p>':(d.pending||[]).length?`<p class="s" style="color:#d97706">${esc(d.pending.join('、'))}還沒公布，先用前一次的資料，17:20 會自動補上。</p>`:'';
   const md0=(+srcDay.slice(5,7))+'/'+(+srcDay.slice(8,10));const ev=((d.regime||{}).events||[]).find(e=>new RegExp(md0+'\\s*(晚上|晚間|深夜)').test(e[1])||(e[0]===fd&&/21:30|晚上|開盤前/.test(e[1])));
-  const evTxt=ev?`<p class="s" style="color:var(--dn);margin:6px 0 0">今晚到明早有 ${esc(ev[1])}：明天開盤可能大幅跳空，隔日沖持股開盤就先處理，當沖等 09:30 方向出來再動。</p>`:'';
+  const evTxt=ev?`<p class="s" style="color:#c2410c;font-weight:700;margin:6px 0 0">⚠ 今晚到明早有 ${esc(ev[1])}：明天開盤可能大幅跳空，隔日沖持股開盤就先處理，當沖等 09:30 方向出來再動。</p>`:'';
   const vo=verdict('ov',fd),vd=verdict('dt',fd);
   const fromLive=x=>({...x,lo:x.l,hi:x.h,lu:x.lu});
   const ovSrc=liveSrc?(L.intra.ro||[]).map(fromLive):((d.picks||{}).ov||[]);
@@ -457,7 +457,7 @@ function nextPlan(L){const d=D();const fd=focusDay();const n0=twNow();const live
   return `<div class="pgrid"><div class="pc ${cls(vo)}"><h3>隔日沖（${mdS(fd)}）：${lbl(vo)}</h3>
     <p style="margin:6px 0 2px"><b>${esc(srcDay)} 收盤${liveSrc?'（用收盤即時資料，傍晚法人資料出來後會再更新）':''}選出的，${mdS(fd)} 怎麼賣</b>（收盤有買的話）</p>${ovRows?`<ol class="pl">${ovRows}</ol>`:'<p class="s">今天收盤沒有夠好的隔日沖標的。</p>'}
     <p class="s" style="margin:6px 0 0">${mdS(fd)} 要再買新的：12:30 以後這裡會換成盤中即時推薦。</p></div>
-    <div class="pc ${cls(vd)}"><h3>當沖觀察名單（${mdS(fd)}）：${lbl(vd)}</h3><p class="s" style="margin:4px 0">${esc((RULE.dt[vd.l]||RULE.dt['中性'])[2])}</p>${dtRows?`<ol class="pl">${dtRows}</ol>`:'<p class="s">沒有合適的觀察名單。</p>'}
+    <div class="pc ${cls(vd)}"><h3>當沖觀察名單（${mdS(fd)}）：${lbl(vd)}</h3><p class="s" style="margin:4px 0">${esc((RULE.dt[vd.l]||RULE.dt['中性'])[2])}下面是 ${dtP.length} 檔觀察名單，開盤後照關鍵價挑出真的轉強的${(RULE.dt[vd.l]||RULE.dt['中性'])[1]} 檔就好。</p>${dtRows?`<ol class="pl">${dtRows}</ol>`:'<p class="s">沒有合適的觀察名單。</p>'}
     <p class="s" style="margin:6px 0 0">開盤後 09:10 起這裡會換成盤中即時推薦。</p></div></div>
     ${usTxt?`<p style="margin:10px 0 0">${usTxt}</p>`:''}${evTxt}${pend}`}
 function renderPlan(j){const P=$('picks');if(!P)return;let box=$('plan');if(!box){const w=P.querySelector('.wrap');const anchor=$('intra')||w.querySelector('.pk-tabs');if(!anchor)return;box=document.createElement('div');box.id='plan';anchor.before(box)}
@@ -471,7 +471,17 @@ function renderPlan(j){const P=$('picks');if(!P)return;let box=$('plan');if(!box
   else inner=nextPlan(j);
   box.innerHTML=`<div class="plan"><div class="ih"><h3>${title}</h3><span class="note" style="margin:0">${note}</span></div>${inner}
   <p class="s" style="margin:8px 0 0">這裡已經把「環境判斷、要避開的股票、星等、走勢預估、美股和重大事件」合在一起給一個答案；下面的清單是完整排名。都只是條件和機率，不是保證，停損一定要設。</p></div>`}
-setInterval(()=>{try{renderPlan(window.TWLIVE)}catch(e){}},60000);
+function sysStatus(){const top=document.querySelector('#twView .band.top .wrap');if(!top)return;let el=$('sysStatus');if(!el){el=document.createElement('div');el.id='sysStatus';el.className='note';el.style.cssText='margin:8px 0 0;font-size:13px';const h=top.querySelector('h1');(h&&h.parentElement?h.parentElement:top).appendChild(el)}
+  const n=twNow();const d=D();const L=window.TWLIVE,UL=window.USLIVE;const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);
+  const sched=[[530,'盤中即時清單'],[940,'盤後完整更新'],[1040,'法人補充更新'],[1290,'融資、處置股更新']];
+  let next=null;if(tr)for(const [m,t] of sched)if(m>n.hm){next=[n.iso,m,t];break}
+  if(!next){const nd=fdays(n.iso,1)[0];next=[nd,375,'加入美股結果']}
+  const hhmm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  const ok=(t,maxMin)=>t&&(Date.now()-Date.parse(t.replace(' ','T')+'+08:00'))<maxMin*60e3;
+  const liveOn=tr&&n.hm>=540&&n.hm<=816;
+  el.innerHTML=`資料狀態：盤後 ${esc((d.updated||'').slice(5))} ✓・盤中 ${L&&L.t?esc(L.t.slice(5,16))+(liveOn?(ok(L.t,6)?' ✓ 更新中':' ⚠ 延遲'):''):'—'}・美股 ${UL&&UL.t?esc(UL.t.slice(5,16)):'—'}・下一次自動更新：${next[0]===n.iso?'今天':mdS(next[0])} ${hhmm(next[1])} ${next[2]}`}
+function collapseAI(){const a=document.querySelector('#regime .aibox');if(!a||a.closest('details')||!/盤前的看法/.test(a.querySelector('h3')?.textContent||''))return;const d=document.createElement('details');d.className='aiold';d.innerHTML=`<summary style="cursor:pointer;min-height:40px;display:flex;align-items:center;color:var(--mute)">${esc(a.querySelector('h3').childNodes[0].textContent.trim())} ${esc((D().regimeAI||{}).date||'')} 盤前的看法（已過期，上面的判斷已用最新資料，點開看原文）</summary>`;a.before(d);d.appendChild(a)}
+setInterval(()=>{try{renderPlan(window.TWLIVE);collapseAI();sysStatus()}catch(e){}},60000);
 
 
 EX.levels=levels;EX.liveOf=liveOf;EX.loadEvents=loadEvents;EX.usQuote=usQuote;EX.priceOf=priceOf;EX.getPort=()=>PORT;EX.sellCost=sellCost;EX.buyCost=buyCost;EX.loadUS=loadUS;
@@ -481,7 +491,7 @@ EX.init=function(d){window.TWD=d;if(window.SC)SC.onQuickChart=EX.onQuickChart;
   const al=$('alerts');const alSec=al&&al.closest('section');if(alSec&&!$('regime')){alSec.id=alSec.id||'alertsSec';section('regime','',alSec.id);section('pre','','regime')}
   if(!$('heat'))section('heat','','market');if(!$('track'))section('track','','picks');if(!$('port'))section('port','',null,'watch');
   const ua=$('u_alerts');const uaSec=ua&&ua.closest('section');if(uaSec&&!$('u_heat')){uaSec.id=uaSec.id||'u_alertsSec';section('u_heat','',uaSec.id)}
-  [renderRegime,renderPre,renderHeat,renderTrack,renderPort,renderExr,hookDetail,hookQuick,()=>renderIntra(window.TWLIVE),()=>renderPlan(window.TWLIVE)].forEach(f=>{try{f()}catch(e){console.warn('extra',f.name,e)}});
+  [renderRegime,renderPre,renderHeat,renderTrack,renderPort,renderExr,hookDetail,hookQuick,()=>renderIntra(window.TWLIVE),()=>renderPlan(window.TWLIVE),collapseAI,sysStatus].forEach(f=>{try{f()}catch(e){console.warn('extra',f.name,e)}});
   const uv=$('usView');if(uv){const chk=()=>{if(!uv.hidden)renderUSHeat()};new MutationObserver(chk).observe(uv,{attributes:true,attributeFilter:['hidden']});chk()}
   if(PORT.some(p=>p.m==='us'))loadUS();pullMis();
   setInterval(async()=>{try{if(document.hidden)return;const j=await fetch('data/data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if(j.updated&&window.TWD&&j.updated!==window.TWD.updated){const busy=document.querySelector('.qv-wrap.on,#modal.on,#chatBox:not([hidden]) input:focus');if(busy)return;sessionStorage.setItem('tw-y',String(scrollY));location.reload()}}catch(e){}},300000);
