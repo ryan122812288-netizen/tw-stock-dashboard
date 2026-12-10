@@ -205,8 +205,11 @@ def build(full_prev):
     D["pending"] = []
     if not D.get("top"):
         D["top"] = full_prev.get("top")
-    if not V:  # 本益比要傍晚才公布：先用前一次的資料
+    if not V:  # 本益比要傍晚才公布：先用前一次的資料，沒有就抓前一個交易日
         V = full_prev.get("valAll") or {}
+        if not V and len(days) >= 2:
+            bw2 = get(f"{TWSE}/rwd/zh/afterTrading/BWIBBU_d?date={md_to_ymd(days[-2], t0)}&selectType=ALL&response=json")
+            V = {x[0]: [num(x[3]), num(x[5]), num(x[6])] for x in (bw2 or {}).get("data", []) or []}
         D["pending"].append("本益比、殖利率")
     if not F1:  # 今天的三大法人還沒公布：用近 5 日的方向代替
         F1 = {c: v[0] for c, v in F.items()}
@@ -380,6 +383,7 @@ def make_picks(DAYS, F, Tt, V, F1, T1, d0):
             v = x[k]
             x["st"] = 5 if x["ok"] and v >= top else 4 if x["ok"] else 3 if v >= top * .7 else 2 if v >= top * .45 else 1
     stars(ov, "s", 60); stars(dl, "s2", 50); stars(lt, "s3", 55)
+    ov.sort(key=lambda x: (-x["st"], -x["s"])); dl.sort(key=lambda x: (-x["st"], -x["s2"])); lt.sort(key=lambda x: (-x["st"], -x["s3"]))
     n = lambda a: sum(1 for x in a if x["ok"])
     return {"nov": n(ov), "ndt": n(dl), "nlt": n(lt), "ov": ov[:15], "dt": dl[:15], "lt": lt[:15]}
 
