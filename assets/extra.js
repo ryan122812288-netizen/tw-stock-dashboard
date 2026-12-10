@@ -386,7 +386,8 @@ function fcHTML(f,E){const ev=fcEvents(f.c,f,E);const P=f.path;const pick=[0,4,9
   const rows=pick.map(([i,x])=>`<tr><td>${i===0?'下一個交易日':i+1+' 個交易日後'}<div class="s">${mdS(x.d)}（${wd(x.d)}）</div></td><td class="n"><b>${px(x.m)}</b> <span class="${sg(x.m-f.p)}" style="font-size:12px">${pm((x.m/f.p-1)*100,1)}%</span></td><td class="n">${px(x.l1)} – ${px(x.u1)}</td><td class="n mute">${px(x.l2)} – ${px(x.u2)}</td><td class="n ${x.pu>=.55?'up':x.pu<=.45?'dn':''}">${fmt(x.pu*100,0)}%</td></tr>`).join('');
   const tl=f.days.slice(0,20).map((s,i)=>{const x=P[i];const e=ev[s]||[];if(i>=5&&!e.length&&i!==9&&i!==19)return'';return `<li><span class="d">${mdS(s)}（${wd(s)}）</span><span>預估 ${px(x.l1)}–${px(x.u1)}（中間值 ${px(x.m)}）${e.map(z=>`<div class="s"${z[1]==='k'?' style="color:var(--ink)"':''}>• ${esc(z[0])}</div>`).join('')}</span></li>`}).join('');
   const patH=f.PT?patHTML(f.PT):'';
-  return `<div class="fccard">${patH}<h4${patH?' style="margin-top:12px"':''}>走勢預估（未來 20 個交易日）<span class="xt ${lean[0]==='up'?'g':lean[0]==='dn'?'r':''}" style="margin-left:6px">${lean[1]}</span></h4>
+  const nH=f.us?'':nightHTML(f.c);
+  return `<div class="fccard">${nH}${patH}<h4${patH?' style="margin-top:12px"':''}>走勢預估（未來 20 個交易日）<span class="xt ${lean[0]==='up'?'g':lean[0]==='dn'?'r':''}" style="margin-left:6px">${lean[1]}</span></h4>
   <p style="margin:4px 0 8px">${f.PT?'依上面的型態機率（假設大盤持平）推算，':'綜合判斷'} 20 天後中間值約 <b>${px(e20.m)}</b>（<span class="${sg(exp20)}">${pm(exp20,1)}%</span>），大概 2/3 機率落在 <b>${px(e20.l1)} – ${px(e20.u1)}</b>；上漲機率約 <b class="${e20.pu>=.5?'up':'dn'}">${fmt(e20.pu*100,0)}%</b>。圖上紫色虛線是預估中間路線，淡紫色是 2/3 機率區間。</p>
   <div class="scroll"><table><thead><tr><th>時間</th><th class="n">預估中間值</th><th class="n">2/3 機率區間</th><th class="n">95% 區間</th><th class="n">比現在高的機率</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${f.PT?'<p class="s" style="margin:8px 0 0">其他參考（技術面、籌碼面）：</p>':''}<div class="fcgrid"><div><b class="up">偏多的理由</b><ul>${pros.map(x=>`<li>${esc(x.txt)}</li>`).join('')||'<li class="mute">沒有明顯的</li>'}</ul></div><div><b class="dn">偏空的理由</b><ul>${cons.map(x=>`<li>${esc(x.txt)}</li>`).join('')||'<li class="mute">沒有明顯的</li>'}</ul></div></div>
@@ -489,7 +490,7 @@ function renderPlan(j){const P=$('picks');if(!P)return;let box=$('plan');if(!box
   else if(phase==='closed')inner=`<div class="pgrid">${planCol('ov',j,810)}${planCol('dt',j,810)}</div><p class="s">上面是 13:30 收盤時的最後排名（收盤前有買的參考）。</p>`;
   else inner=nextPlan(j);
   box.innerHTML=`<div class="plan"><div class="ih"><h3>${title}</h3><span class="note" style="margin:0">${note}</span></div>${inner}
-  <p class="s" style="margin:8px 0 0">這裡已經把「環境判斷、要避開的股票、星等、走勢預估、美股和重大事件」合在一起給一個答案；下面的清單是完整排名。都只是條件和機率，不是保證，停損一定要設。</p></div>`}
+  <p class="s" style="margin:8px 0 0">這裡已經把「環境判斷、要避開的股票、星等、走勢預估、美股和重大事件」合在一起給一個答案；下面的清單是完整排名。都只是條件和機率，不是保證，停損一定要設。</p></div>`;try{nightBoard()}catch(e){console.warn('nb',e)}}
 function sysStatus(){const top=document.querySelector('#twView .band.top .wrap');if(!top)return;let el=$('sysStatus');if(!el){el=document.createElement('div');el.id='sysStatus';el.className='note';el.style.cssText='margin:8px 0 0;font-size:13px';const h=top.querySelector('h1');(h&&h.parentElement?h.parentElement:top).appendChild(el)}
   const n=twNow();const d=D();const L=window.TWLIVE,UL=window.USLIVE;const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);
   const sched=[[375,'加入美股收盤結果'],[530,'盤中即時清單'],[810,'收盤速報、明天計畫'],[940,'盤後完整更新'],[1040,'法人補充更新'],[1290,'融資、處置股更新']];
@@ -539,4 +540,56 @@ EX.init=function(d){window.TWD=d;if(window.SC)SC.onQuickChart=EX.onQuickChart;
   setInterval(async()=>{try{if(document.hidden)return;const j=await fetch('data/data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if(j.updated&&window.TWD&&j.updated!==window.TWD.updated){const busy=document.querySelector('.qv-wrap.on,#modal.on,#chatBox:not([hidden]) input:focus');if(busy)return;sessionStorage.setItem('tw-y',String(scrollY));location.reload()}}catch(e){}},300000);
   try{const y=sessionStorage.getItem('tw-y');if(y){sessionStorage.removeItem('tw-y');setTimeout(()=>scrollTo(0,+y),600)}}catch(e){}setInterval(()=>{const t=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*60000);const m=t.getHours()*60+t.getMinutes();if(t.getDay()>0&&t.getDay()<6&&m>=540&&m<=820)pullMis()},60000);
 };
+/* ---------- 明天每檔情境（跟美股即時連動） ---------- */
+const PhiInv=p=>{p=Math.min(.999,Math.max(.001,p));let lo=-6,hi=6;for(let i=0;i<50;i++){const m=(lo+hi)/2;Phi(m)<p?lo=m:hi=m}return(lo+hi)/2};
+function twLastClose(){const n=twNow();const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);return tr&&n.hm>=810?n.iso:(D().asof||n.iso)}
+function usX(){const L=window.USLIVE;const ref=twLastClose();const z={x:{'^SOX':0,'^GSPC':0},src:'還沒有美股資料，先當美股持平',k:'none'};
+  if(!L||!L.q||!L.day||!L.et)return z;const q=L.q;const hm=+L.et.slice(11,13)*60+ +L.et.slice(14,16);
+  const age=(Date.now()-Date.parse(L.t.replace(' ','T')+'+08:00'))/60e3;
+  if(L.day>=ref&&hm>=570&&q['^SOX']&&q['^GSPC']){const fin=hm>=960;
+    return{x:{'^SOX':q['^SOX'][1],'^GSPC':q['^GSPC'][1]},src:`${fin?'美股收盤':'美股盤中'}（美東 ${L.et.slice(11,16)}）：費半 ${pm(q['^SOX'][1],2)}%、標普 ${pm(q['^GSPC'][1],2)}%`,k:fin?'close':'live',t:L.t}}
+  if(age<45&&q['NQ=F']&&q['ES=F']){const nq=q['NQ=F'][1],es=q['ES=F'][1];
+    return{x:{'^SOX':nq*1.3,'^GSPC':es},src:`美股還沒開盤，先用期貨推估（${L.t.slice(11,16)}）：那斯達克期貨 ${pm(nq,2)}%、標普期貨 ${pm(es,2)}%`,k:'fut',t:L.t}}
+  return z}
+function nightOf(c,X){const B=D().usb;if(!B||!B.s||!B.s[c])return null;X=X||usX();const u=B.s[c];const fac=u[0],x=X.x[fac]||0,r=u[7];const w=Math.abs(r)<.12?0:1;
+  const Eg=u[2]+w*u[1]*x,Pg=Phi(Eg/Math.max(.2,u[3]));const P=patOf(c);const h1=P&&P.h[1]&&P.h[1][0]>=30?P.h[1]:null;
+  const shift=w*u[4]*x/Math.max(.4,u[6]);const Po=h1?Phi(PhiInv(h1[1])+shift):Phi((u[5]+w*u[4]*x)/Math.max(.4,u[6]));const Eo=(h1?h1[2]:u[5])+w*u[4]*x;
+  const cp=v=>Math.min(.95,Math.max(.05,v));return{c,fac,x,b:w?u[4]:0,bg:w?u[1]:0,r,n:u[8],Eg,Pg:cp(Pg),Eo,Po:cp(Po),sd:u[6],h1}}
+const facN={'^SOX':'費半','^GSPC':'標普 500'};
+function nightHTML(c){const N=nightOf(c);if(!N)return'';const X=usX();
+  const lv=N.Po>=.6?['up','明天偏向收紅']:N.Po<=.4?['dn','明天偏向收黑']:['','明天方向不明顯'];
+  return `<h4>明天開盤、收盤情境<span class="xt ${lv[0]==='up'?'g':lv[0]==='dn'?'r':''}" style="margin-left:6px">${lv[1]}</span></h4>
+  <div class="nbx"><div><span>開盤</span><b class="${sg(N.Eg)}">${pm(N.Eg,1)}%</b><i>開高機率 ${fmt(N.Pg*100,0)}%</i></div><div><span>收盤</span><b class="${sg(N.Eo)}">${pm(N.Eo,1)}%</b><i>收紅機率 ${fmt(N.Po*100,0)}%</i></div><div><span>跟美股連動</span><b>${N.b?(N.b>=0?'+':'')+fmt(N.b,2):'很弱'}</b><i>${N.b?`${facN[N.fac]}每漲 1%，這檔隔天平均 ${pm(N.b,2)}%`:'美股漲跌對它影響不明顯'}</i></div></div>
+  <p class="s" style="margin:6px 0 12px">${esc(X.src)}。用過去 ${N.n} 天「前一晚美股 → 隔天這檔」的實際資料算的${N.h1?'，再加上這檔目前型態的歷史隔天表現':''}。美股每 2 分鐘更新一次，這裡會跟著變。</p>`}
+let nbQ='';
+function nightBoard(){const d=D();const B=d.usb;const box0=$('plan');if(!B||!B.s||!box0)return;const n=twNow();const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);
+  const show=!(tr&&n.hm>=540&&n.hm<810);let el=$('nightb');
+  if(!show){if(el)el.hidden=true;return}
+  if(!el){el=document.createElement('div');el.id='nightb';el.className='plan';el.innerHTML=`<div class="ih"><h3>🌙 明天每一檔的情境（跟美股即時連動）</h3><span class="note" id="nbSrc" style="margin:0"></span></div>
+    <div id="nbMkt"></div><label class="nbs">查任何一檔：<input id="nbIn" inputmode="search" placeholder="代號或名稱，例如 2330、聯電" autocomplete="off"></label><div id="nbOne"></div><div id="nbList"></div>
+    <p class="s" style="margin:8px 0 0">怎麼算：每檔用過去約 4 個月「台股收盤後那一晚美股（費半或標普，挑跟它關係比較強的那個）漲跌 → 隔天這檔開盤、收盤」的實際資料，加上這檔現在型態的歷史隔天表現。美股開盤前先用期貨推估，開盤後每 2 分鐘換成真正的指數，收盤後就是最終版。這是機率，不是保證。</p>`;box0.after(el);
+    $('nbIn').addEventListener('input',e=>{nbQ=e.target.value.trim();nbOne()})}
+  el.hidden=false;const X=usX();$('nbSrc').textContent=X.src;
+  const M=B.m&&B.m['^SOX'];if(M){const g=M[1]+M[0]*X.x['^SOX'],o=M[4]+M[3]*X.x['^SOX'];$('nbMkt').innerHTML=`<p style="margin:6px 0">依目前美股，明天台股平均一檔 <b>開盤 <span class="${sg(g)}">${pm(g,2)}%</span></b>、<b>收盤 <span class="${sg(o)}">${pm(o,2)}%</span></b>。</p>`}
+  const nm=c=>(d.names||{})[c]||c;const cl=d.close||{};
+  const all=Object.keys(B.s).filter(c=>!/^00/.test(c)&&cl[c]).map(c=>nightOf(c,X)).filter(Boolean);
+  const liq=all.filter(z=>z.n>=60&&(d.fc&&d.fc.s&&d.fc.s[z.c]));
+  const row=z=>`<tr><td><button class="lnk" data-q="${esc(z.c)}">${esc(nm(z.c))}</button> <span class="mute">${esc(z.c)}</span></td><td class="n">${px(cl[z.c])}</td><td class="n ${sg(z.Eg)}">${pm(z.Eg,1)}%<div class="s">${fmt(z.Pg*100,0)}%</div></td><td class="n ${sg(z.Eo)}">${pm(z.Eo,1)}%<div class="s ${z.Po>=.6?'up':z.Po<=.4?'dn':''}">${fmt(z.Po*100,0)}%</div></td><td class="n">${z.b?pm(z.b,2):'—'}</td></tr>`;
+  const head=`<thead><tr><th>股票</th><th class="n">今天收盤</th><th class="n">明天開盤<div class="s">開高機率</div></th><th class="n">明天收盤<div class="s">收紅機率</div></th><th class="n">美股 1% 影響</th></tr></thead>`;
+  const up=[...liq].sort((a,b)=>b.Po-a.Po).slice(0,12),dn=[...liq].sort((a,b)=>a.Po-b.Po).slice(0,12);
+  const sens=[...liq].filter(z=>z.b).sort((a,b)=>Math.abs(b.b*b.x)-Math.abs(a.b*a.x)).slice(0,10);
+  $('nbList').innerHTML=`<div class="pgrid"><div><h4 class="up">明天最可能收紅</h4><div class="scroll"><table>${head}<tbody>${up.map(row).join('')}</tbody></table></div></div><div><h4 class="dn">明天最可能收黑</h4><div class="scroll"><table>${head}<tbody>${dn.map(row).join('')}</tbody></table></div></div></div>
+   ${Math.abs(X.x['^SOX'])>=.3?`<h4 style="margin-top:10px">今晚美股影響最大的</h4><div class="scroll"><table>${head}<tbody>${sens.map(row).join('')}</tbody></table></div>`:''}
+   <p class="s">共 ${all.length} 檔有算（成交量太小或上市不到 40 天的沒有）。點股票名稱看完整預估。</p>`;
+  el.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{try{window.TWQ&&TWQ(b.dataset.q)}catch(e){}});
+  nbOne();
+  function nbOne(){const o=$('nbOne');if(!o)return;if(!nbQ){o.innerHTML='';return}const q=nbQ.toLowerCase();
+    const hits=all.filter(z=>z.c.toLowerCase().startsWith(q)||nm(z.c).toLowerCase().includes(q)).slice(0,8);
+    o.innerHTML=hits.length?`<div class="scroll"><table>${head}<tbody>${hits.map(row).join('')}</tbody></table></div>`:'<p class="mute">找不到（可能成交量太小、剛上市，或還沒有足夠的歷史資料）。</p>';
+    o.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{try{window.TWQ&&TWQ(b.dataset.q)}catch(e){}})}
+}
+EX.nightBoard=nightBoard;EX.nightOf=nightOf;EX.usX=usX;
+setInterval(()=>{try{nightBoard()}catch(e){console.warn('nightBoard',e)}},60000);
+(function(){const css=document.createElement('style');css.textContent=`.nbx{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}.nbx>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}.nbx span{font-size:12px;color:var(--mute)}.nbx b{font-size:20px}.nbx i{font-style:normal;font-size:12px;color:var(--mute)}@media(max-width:560px){.nbx{grid-template-columns:1fr 1fr}}.nbs{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}.nbs input{flex:1;min-width:200px;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}#nightb{margin-top:14px}button.lnk{background:none;border:0;padding:0;color:var(--acc);font:inherit;cursor:pointer;text-decoration:underline}`;document.head.appendChild(css)})();
+
 })();
