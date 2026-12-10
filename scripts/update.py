@@ -352,14 +352,26 @@ def make_picks(DAYS, F, Tt, V, F1, T1, d0):
         base = {"c": c, "n": o["n"], "p": o["c"], "ch": round(ch, 2), "amt": round(o["a"] / 1e8, 1), "vr": round(vr, 2), "amp": round(amp, 2),
                 "r5": r(o["c"], p5), "r20": r(o["c"], p20), "r60": r(o["c"], p60), "f1": round(f1 / 1000), "t1": round(t1 / 1000),
                 "f20": round(f[1] / 1000), "t20": round(t[1] / 1000), "pe": pe, "y": y, "pb": pb, "nh": round(nh, 2), "dt": c in DT}
-        if 2.5 <= ch < 9.5 and nh <= 2 and vr >= 1.3 and o["a"] >= 3e8 and (f1 > 0 or t1 > 0):
-            ov.append({**base, "s": round(ch * 4 + min(vr, 5) * 6 + (8 if f1 > 0 else 0) + (8 if t1 > 0 else 0) - nh * 5)})
-        if c in DT and aavg >= 10e8 and amp >= 3 and o["c"] >= 20:
-            dl.append({**base, "s2": round(amp * 10 + math.log10(aavg / 1e8) * 10)})
-        if pe and 0 < pe <= 20 and y and y >= 3 and (f[1] + t[1]) > 0 and base["r60"] is not None and base["r60"] > -10 and o["a"] >= 1e8:
-            lt.append({**base, "s3": round((20 - pe) * 2 + y * 5 + min((f[1] + t[1]) / (o["v"] * 20) * 100, 20) + max(min(base["r60"], 30), -10) * .5)})
+        # 隔日沖：一定排出前 15 名；完全符合條件的標 ok，其他標「接近條件」
+        if 1 <= ch and nh <= 4 and vr >= 0.9 and o["a"] >= 1.5e8 and o["c"] >= 10:
+            ok = 2.5 <= ch < 9.5 and nh <= 2 and vr >= 1.3 and o["a"] >= 3e8 and (f1 > 0 or t1 > 0)
+            lu = ch >= 9.5
+            sc = round(min(ch, 9.5) * 4 + min(vr, 5) * 6 + (8 if f1 > 0 else 0) + (8 if t1 > 0 else 0) - nh * 5 + (12 if ok else 0) - (6 if lu else 0))
+            ov.append({**base, "s": sc, "ok": ok, "lu": lu})
+        if aavg >= 5e8 and amp >= 2 and o["c"] >= 15:
+            ok = c in DT and aavg >= 10e8 and amp >= 3 and o["c"] >= 20
+            dl.append({**base, "s2": round(amp * 10 + math.log10(aavg / 1e8) * 10 + (10 if ok else 0)), "ok": ok})
+        if pe and 0 < pe <= 25 and y and y >= 2 and base["r60"] is not None and base["r60"] > -15 and o["a"] >= 0.8e8:
+            ok = pe <= 20 and y >= 3 and (f[1] + t[1]) > 0 and base["r60"] > -10 and o["a"] >= 1e8
+            lt.append({**base, "s3": round((25 - pe) * 2 + y * 5 + max(min((f[1] + t[1]) / (o["v"] * 20) * 100, 20), -10) + max(min(base["r60"], 30), -15) * .5 + (10 if ok else 0)), "ok": ok})
     ov.sort(key=lambda x: -x["s"]); dl.sort(key=lambda x: -x["s2"]); lt.sort(key=lambda x: -x["s3"])
-    return {"nov": len(ov), "ndt": len(dl), "nlt": len(lt), "ov": ov[:15], "dt": dl[:15], "lt": lt[:15]}
+    def stars(a, k, top):
+        for x in a:
+            v = x[k]
+            x["st"] = 5 if x["ok"] and v >= top else 4 if x["ok"] else 3 if v >= top * .7 else 2 if v >= top * .45 else 1
+    stars(ov, "s", 60); stars(dl, "s2", 50); stars(lt, "s3", 55)
+    n = lambda a: sum(1 for x in a if x["ok"])
+    return {"nov": n(ov), "ndt": n(dl), "nlt": n(lt), "ov": ov[:15], "dt": dl[:15], "lt": lt[:15]}
 
 
 def fetch_sparks(D, months):

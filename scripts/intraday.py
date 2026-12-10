@@ -118,36 +118,44 @@ def compute(D, Q):
             continue
         floor_amt = 1.5e8 if row["x"] == "otc" else 3e8
         im = imb if imb is not None else 1.0
-        # 當沖推薦：站在開盤價上、在今天高檔、量放大、買盤掛單不弱
-        if 1.5 <= ch <= 8.5 and p > o and pos >= 65 and amt >= floor_amt and (vr or 0) >= 1.5 and im >= 1.0 and p >= 10 and h > l:
-            e = rt(max(o, l + 0.6 * (h - l)))                       # 拉回買點：開盤價或今天區間 6 成位置
+        # 當沖推薦：一定排出名次；完全符合的 ok=True，其餘是「接近條件」
+        locked = bool(q.get("u") and p >= q["u"])
+        if 0.5 <= ch <= 9 and not locked and amt >= floor_amt * 0.5 and p >= 10 and h > l and pos >= 45:
+            ok = 1.5 <= ch <= 8.5 and p > o and pos >= 65 and amt >= floor_amt and (vr or 0) >= 1.5 and im >= 1.0
+            e = rt(max(min(o, p), l + 0.6 * (h - l)))
+            e = min(e, p)
             sl = rt(min(e - tick(e), max(l, e - max(0.012 * e, 0.35 * (h - l)))))
             tg = rt(max(h, e + (e - sl)), up=True)
             tg2 = rt(e + 2 * (e - sl), up=True)
             if q.get("u"):
                 tg, tg2 = min(tg, q["u"]), min(tg2, q["u"])
-            sc = ch * 3 + min(vr, 6) * 5 + (pos - 65) / 5 + min(im, 3) * 5 + math.log10(max(amt, 1e8) / 1e8) * 8 + max(0, row.get("mo") or 0) * 4 + (4 if f[0] > 0 else 0) + (4 if f[2] > 0 else 0)
-            why = [f"站上開盤價 {o}", f"量比 {vr:.1f} 倍", f"在今天區間 {round(pos)}% 位置"]
+            sc = ch * 3 + min(vr or 0, 6) * 5 + (pos - 65) / 5 + min(im, 3) * 5 + math.log10(max(amt, 1e8) / 1e8) * 8 + max(0, row.get("mo") or 0) * 4 + (4 if f[0] > 0 else 0) + (4 if f[2] > 0 else 0) + (5 if p > o else -5) + (12 if ok else 0)
+            why = [("站上" if p > o else "還在") + f"開盤價 {o}" + ("" if p > o else "下面"), f"量比 {vr:.1f} 倍" if vr else "量比未知", f"在今天區間 {round(pos)}% 位置"]
             if imb and imb >= 1.3:
                 why.append(f"委買是委賣 {imb:.1f} 倍")
             if f[2] > 0:
                 why.append("投信近 5 日買超")
-            rd.append({**row, "s": round(sc), "e": e, "sl": sl, "tg": tg, "tg2": tg2, "why": "、".join(why)})
-        # 隔日沖推薦：收在高檔、量大、沒鎖漲停、買盤掛單比較多
-        if 3 <= ch < 9.5 and nh <= 1.2 and pos >= 80 and (vr or 0) >= 1.5 and amt >= floor_amt and im >= 1.0 and not (q.get("u") and p >= q["u"]):
+            rd.append({**row, "s": round(sc), "ok": ok, "e": e, "sl": sl, "tg": tg, "tg2": tg2, "why": "、".join(why)})
+        # 隔日沖推薦：一定排出名次；鎖漲停的也列（隔天常開高，但買不到）
+        if 1.5 <= ch and nh <= 3 and pos >= 60 and amt >= floor_amt * 0.5:
+            ok = 3 <= ch < 9.5 and nh <= 1.2 and pos >= 80 and (vr or 0) >= 1.5 and amt >= floor_amt and im >= 1.0 and not locked
             sl = rt(max(l, p * 0.97))
             tg = rt(p * 1.03, up=True)
-            if q.get("u"):
+            if q.get("u") and not locked:
                 tg = min(tg, q["u"])
-            sc = ch * 4 + min(vr, 5) * 6 - nh * 5 + min(im, 3) * 6 + (5 if f[0] > 0 else 0) + (5 if f[2] > 0 else 0)
-            why = [f"收在今天高點附近（離最高 {nh:.1f}%）", f"量比 {vr:.1f} 倍"]
+            sc = min(ch, 9.5) * 4 + min(vr or 0, 5) * 6 - nh * 5 + min(im, 3) * 6 + (5 if f[0] > 0 else 0) + (5 if f[2] > 0 else 0) + (12 if ok else 0) - (8 if locked else 0)
+            why = ["鎖漲停（排隊買不一定買得到）"] if locked else [f"離今天最高 {nh:.1f}%"]
+            why.append(f"量比 {vr:.1f} 倍" if vr else "量比未知")
             if imb and imb >= 1.3:
                 why.append(f"委買是委賣 {imb:.1f} 倍")
             if f[0] > 0:
                 why.append("外資近 5 日買超")
-            ro.append({**row, "s": round(sc), "e": p, "sl": sl, "tg": tg, "why": "、".join(why)})
+            ro.append({**row, "s": round(sc), "ok": ok, "lu": locked, "e": p, "sl": sl, "tg": tg, "why": "、".join(why)})
     ov.sort(key=lambda x: -x["s"]); dt.sort(key=lambda x: -x["s"]); hot.sort(key=lambda x: -x["amt"])
     rd.sort(key=lambda x: -x["s"]); ro.sort(key=lambda x: -x["s"])
+    for L, top in ((rd, 70), (ro, 65)):
+        for x in L:
+            x["st"] = 5 if x["ok"] and x["s"] >= top else 4 if x["ok"] else 3 if x["s"] >= top * .7 else 2 if x["s"] >= top * .45 else 1
     jump = sorted([r for r in hot if not r["c"].startswith("00") and (r.get("mo") or 0) >= 1.5 and (r.get("dv") or 0) >= 2.5 and not r["bad"]], key=lambda r: -r["mo"])
     lu.sort(key=lambda x: -x["amt"]); ld.sort(key=lambda x: -x["amt"])
     t = U.now_tw()
@@ -156,7 +164,7 @@ def compute(D, Q):
     ix = Q.get("t00") or {}
     ixo = HIST[0][2] if len(HIST) >= 3 else None
     ixmo = round((ix["p"] / ixo - 1) * 100, 2) if ixo and ix.get("p") else None
-    return {"rd": rd[:20], "ro": ro[:20], "jump": jump[:15], "nrd": len(rd), "nro": len(ro), "njump": len(jump), "ixmo": ixmo,
+    return {"rd": rd[:20], "ro": ro[:20], "jump": jump[:15], "nrd": sum(1 for x in rd if x["ok"]), "nro": sum(1 for x in ro if x["ok"]), "njump": len(jump), "ixmo": ixmo,
             "notc": sum(1 for c in Q if EXCH.get(c) == "otc"),
             "ov": ov[:20], "dt": dt[:20], "lu": lu[:20], "ld": ld[:20], "hot": hot[:20], "nov": len(ov), "ndt": len(dt), "nlu": len(lu), "nld": len(ld),
             "phase": phase, "n": len(Q), "frac": round(fr, 2)}
@@ -219,10 +227,11 @@ def alerts(D, I):
                f"加權指數近 5 分鐘 {ixmo:+.2f}%。當沖部位先檢查停損，不要在急殺時攤平。", tags="warning", click=site)
     # 兩次清單整理：09:20 當沖觀察、12:50 隔日沖候選
     for key, lo, hi, kind, title in (("am-list", 560, 575, "rd", "當沖觀察清單"), ("pm-list", 770, 785, "ro", "隔日沖候選清單")):
-        if lo <= m <= hi and key not in PUSHED["sum"] and I.get(kind):
+        good = [x for x in I.get(kind) or [] if x.get("st", 0) >= 3]
+        if lo <= m <= hi and key not in PUSHED["sum"] and good:
             PUSHED["sum"].append(key)
-            lines = [f"{i + 1}. {x['n']} {x['c']} {x['p']}（{x['ch']:+.2f}%）\n   {plan(x, kind)}" for i, x in enumerate(I[kind][:3])]
-            X.push(topic, f"{title}（{t.strftime('%H:%M')}）", "\n".join(lines) + f"\n共 {I['n' + kind]} 檔符合，網站上有完整清單。\n條件篩選，不是買進指令。", tags="clipboard", click=site)
+            lines = [f"{i + 1}. {x['n']} {x['c']} {x['p']}（{x['ch']:+.2f}%）{'★' * x.get('st', 0)}{'' if x.get('ok') else '（接近條件）'}\n   {plan(x, kind)}" for i, x in enumerate(good[:3])]
+            X.push(topic, f"{title}（{t.strftime('%H:%M')}）", "\n".join(lines) + f"\n完全符合 {I['n' + kind]} 檔，網站上有完整排名。\n條件篩選，不是買進指令。", tags="clipboard", click=site)
     if 550 <= m <= 630:  # 09:10–10:30 早盤強勢
         for x in sorted(I["hot"], key=lambda r: -(r.get("vr") or 0)):
             if len(PUSHED["am"]) >= MAXP["am"]:
