@@ -216,23 +216,32 @@ function renderExr(){const d=D();const cal=$('calList');if(!cal||!d.exr||$('exrL
   cal.insertAdjacentHTML('afterend',`<h3 style="margin:20px 0 10px">除權息預告</h3><ul class="cal" id="exrList">${list.map(x=>`<li><span class="dt">${x[0].slice(4,6)}/${x[0].slice(6)}</span>　<button class="nm-btn" data-q="${esc(x[1])}">${esc(x[2])}</button> <span class="mute">${esc(x[1])}</span> 除${esc(x[3])}${x[4]?`・現金 ${fmt(x[4],2)} 元`:''}${w.has(x[1])?' <span class="xt r">你的股票</span>':''}</li>`).join('')}</ul><p class="note">資料來自證交所除權除息預告表；單筆股利超過 2 萬元會被扣 2.11% 二代健保補充保費。</p>`)}
 
 /* ---------- 盤中即時清單 ---------- */
-let IT='ov';
-const ITN={ov:'隔日沖候選',dt:'當沖熱門',lu:'漲停',ld:'跌停',hot:'成交值排行'};
+let IT=null;
+const ITN={rd:'當沖推薦',ro:'隔日沖推薦',jump:'盤中急拉',ov:'隔日沖候選',dt:'當沖熱門',lu:'漲停',ld:'跌停',hot:'成交值排行'};
 EX.onLive=function(j){try{renderIntra(j);renderPort()}catch(e){console.warn(e)}};
 function renderIntra(j){const P=$('picks');if(!P)return;let box=$('intra');if(!box){const w=P.querySelector('.wrap');const tabs=w&&w.querySelector('.pk-tabs');if(!tabs)return;box=document.createElement('div');box.id='intra';box.className='intra';tabs.before(box);
     box.addEventListener('click',e=>{const b=e.target.closest('[data-it]');if(b){IT=b.dataset.it;renderIntra(window.TWLIVE)}})}
   const d=D();const I=j&&j.intra;const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);
   if(!I){box.innerHTML='<div class="ih"><h3>盤中即時清單</h3><span class="note" style="margin:0">交易日 09:00 到 13:30 會出現，約每 1.5 分鐘更新</span></div><p class="note">現在不是交易時間，下面是昨天收盤後的條件選股。</p>';return}
-  const hm=j.t?+j.t.slice(11,13)*60+ +j.t.slice(14,16):0;const live=j.t&&j.t.slice(0,10)===today&&hm>=540&&hm<=820;const list=I[IT]||[];
-  const head='<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th class="n">成交值(億)</th><th class="n">量比(估)</th><th class="n">振幅</th><th class="n">離最高</th><th class="n">委買/委賣</th></tr>';
-  const rows=list.map((x,i)=>`<tr><td class="n">${i+1}</td><td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${EX.tag(x.c)}</td><td class="n">${px(x.p)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,2)}%</td><td class="n">${fmt(x.amt,1)}</td><td class="n">${x.vr==null?'—':fmt(x.vr,2)}</td><td class="n">${fmt(x.amp,1)}%</td><td class="n">${fmt(x.nh,1)}%</td><td class="n ${x.imb>=1.3?'up':x.imb!=null&&x.imb<0.77?'dn':''}">${x.imb==null?'—':fmt(x.imb,2)}</td></tr>`).join('');
-  const tip={ov:'條件：現在漲 2.5% 到 9.5%、離今天最高 1.5% 以內、量比（跟昨天同時間估算）1.3 倍以上、成交值 3 億以上，已排除處置與快處置股。'+(I.phase==='尾盤'?'現在是尾盤，最接近收盤後的結果。':'13:00 以後比較準，太早進場容易被洗。'),
+  const hm=j.t?+j.t.slice(11,13)*60+ +j.t.slice(14,16):0;const live=j.t&&j.t.slice(0,10)===today&&hm>=540&&hm<=820;
+  if(!IT||!(IT in ITN))IT=(I.rd?(hm>=750?'ro':'rd'):'ov');
+  const list=I[IT]||[];
+  const PL=IT==='rd'||IT==='ro';const xt=x=>x.x==='otc'?' <span class="xt">上櫃</span>':'';
+  const nmc=x=>`<button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${xt(x)}${EX.tag(x.c)}`;
+  const head=PL?'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th class="n">'+(IT==='rd'?'拉回買點':'收盤前參考')+'</th><th class="n">停損</th><th class="n">目標</th><th class="n">量比</th><th class="n">委買/委賣</th><th>為什麼</th></tr>'
+    :IT==='jump'?'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">今天</th><th class="n">近 5 分鐘</th><th class="n">這幾分鐘量（倍）</th><th class="n">成交值(億)</th><th class="n">委買/委賣</th></tr>'
+    :'<tr><th>#</th><th>股票</th><th class="n">現價</th><th class="n">漲跌</th><th class="n">成交值(億)</th><th class="n">量比(估)</th><th class="n">振幅</th><th class="n">離最高</th><th class="n">委買/委賣</th></tr>';
+  const imbc=x=>`<td class="n ${x.imb>=1.3?'up':x.imb!=null&&x.imb<0.77?'dn':''}">${x.imb==null?'—':fmt(x.imb,2)}</td>`;
+  const rows=list.map((x,i)=>PL?`<tr><td class="n">${i+1}</td><td>${nmc(x)}</td><td class="n">${px(x.p)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,2)}%</td><td class="n"><b>${px(x.e)}</b></td><td class="n dn">${px(x.sl)}</td><td class="n up">${px(x.tg)}${x.tg2&&x.tg2>x.tg?' / '+px(x.tg2):''}</td><td class="n">${x.vr==null?'—':fmt(x.vr,1)}</td>${imbc(x)}<td class="s" style="min-width:180px">${esc(x.why||'')}</td></tr>`
+    :IT==='jump'?`<tr><td class="n">${i+1}</td><td>${nmc(x)}</td><td class="n">${px(x.p)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,2)}%</td><td class="n up">${pm(x.mo,2)}%</td><td class="n">${fmt(x.dv,1)}</td><td class="n">${fmt(x.amt,1)}</td>${imbc(x)}</tr>`
+    :`<tr><td class="n">${i+1}</td><td>${nmc(x)}</td><td class="n">${px(x.p)}</td><td class="n ${sg(x.ch)}">${pm(x.ch,2)}%</td><td class="n">${fmt(x.amt,1)}</td><td class="n">${x.vr==null?'—':fmt(x.vr,2)}</td><td class="n">${fmt(x.amp,1)}%</td><td class="n">${fmt(x.nh,1)}%</td>${imbc(x)}</tr>`).join('');
+  const tip={rd:'條件：漲 1.5% 到 8.5%、站在開盤價上、在今天區間 65% 以上的高檔、量比 1.5 倍以上、委買不少於委賣、成交值夠大（上市 3 億、上櫃 1.5 億）。買點是「拉回到開盤價或今天區間 6 成位置」，不是現在追價；跌破停損就出場。',ro:'條件：漲 3% 到 9.5%、離今天最高 1.2% 以內、量比 1.5 倍以上、委買不少於委賣、沒有鎖漲停。做法是收盤前買、隔天早盤開高就賣；停損用今天最低或 -3%。12:30 以後比較準。',jump:'最近約 5 分鐘漲 1.5% 以上，而且這幾分鐘的量是今天平均速度的 2.5 倍以上。急拉後常常回測，追價要小量，跌回拉之前的價格就代表失敗。',ov:'條件：現在漲 2.5% 到 9.5%、離今天最高 1.5% 以內、量比（跟昨天同時間估算）1.3 倍以上、成交值 3 億以上，已排除處置與快處置股。'+(I.phase==='尾盤'?'現在是尾盤，最接近收盤後的結果。':'13:00 以後比較準，太早進場容易被洗。'),
     dt:'條件：成交值 3 億以上、今天振幅 2.5% 以上、股價 20 元以上，依振幅和成交值排序。只代表「現在波動大、好進出」，不代表方向；是否可當沖請以券商為準。',lu:'目前鎖在漲停價的股票。',ld:'目前在跌停價的股票。',hot:'今天到目前成交值最大的股票。'}[IT];
   box.innerHTML=`<div class="ih"><h3>${live?'<span class="dot"></span>':''}盤中即時清單（${esc(I.phase)}）</h3><span class="note" style="margin:0">${live?'更新於 '+esc(j.t.slice(11,16))+'・約每 1.5 分鐘更新、網頁每分鐘自動刷新':'上次盤中資料 '+esc((j.t||'').slice(5,16))}</span></div>
   <div class="pk-tabs" style="margin:10px 0">${Object.keys(ITN).map(k=>`<button class="tab" data-it="${k}" aria-pressed="${k===IT}">${ITN[k]}（${I['n'+k]!=null?I['n'+k]:(I[k]||[]).length}）</button>`).join('')}</div>
   <p class="note" style="margin:0 0 8px">${tip}</p>
-  <div class="scroll"><table><thead>${head}</thead><tbody>${rows||'<tr><td colspan="9" class="mute" style="padding:12px 4px">目前沒有股票符合。</td></tr>'}</tbody></table></div>
-  <p class="note">涵蓋成交值較大的約 ${I.n} 檔上市股票；量比是用「到目前的成交值 ÷（昨天成交值 × 已經過的交易時間比例）」估算的；委買/委賣是最佳五檔掛買張數 ÷ 掛賣張數，大於 1.3 代表買方掛單比較多（但掛單可能是假單，要配合成交看）。</p>`}
+  <div class="scroll"><table><thead>${head}</thead><tbody>${rows||'<tr><td colspan="10" class="mute" style="padding:12px 4px">目前沒有股票符合。</td></tr>'}</tbody></table></div>
+  <p class="note">涵蓋成交值較大的約 ${I.n} 檔股票（其中上櫃 ${I.notc||0} 檔）；量比是用「到目前的成交值 ÷（昨天成交值 × 已經過的交易時間比例）」估算的；委買/委賣是最佳五檔掛買張數 ÷ 掛賣張數，大於 1.3 代表買方掛單比較多（但掛單可能是假單，要配合成交看）。</p>`}
 
 /* ---------- 個股：最近發生 / 接下來會發生 ---------- */
 let EVP=null;

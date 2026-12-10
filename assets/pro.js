@@ -11,6 +11,10 @@ const PRO={};window.PRO=PRO;
 
 /* ================= 名詞小辭典 ================= */
 const GL={
+'借券賣出':['籌碼','向持股的人（多半是壽險、基金）借股票來賣，是法人放空最常用的方法，比融券限制少。','餘額一天大增＝空方加碼，股價容易被壓；之後大減（還券回補）常是止跌或軋空的前兆。'],
+'急拉':['盤中','幾分鐘內股價突然往上衝，而且那幾分鐘的成交量遠大於平常速度，通常是有大單或消息。','急拉後常常會回測一下；跌回拉之前的價格，通常代表這次拉抬失敗。'],
+'上櫃':['市場','在櫃買中心（TPEx）交易的股票，多半是股本比較小的公司；上市則是在證交所（TWSE）。','上櫃股股本小、波動大，常是隔日沖、當沖的熱門標的，但流動性和風險都要注意。'],
+'回補':['籌碼','放空的人把股票買回來還掉（融券回補、借券還券）。','大量回補會推升股價，就是常聽到的「軋空」。'],
 '外資':['籌碼','外國的投資機構（基金、銀行、券商）。資金大，買賣常常影響大型股和大盤方向。','連續幾天買超通常是好訊號；大盤急跌時常是外資在賣。'],
 '投信':['籌碼','國內的基金公司（例如元大、國泰投信）。偏好中小型成長股，季底、年底常有「作帳」行情。','投信連續買超的中小型股，常常會走一段。'],
 '自營商':['籌碼','證券公司用自己的錢在買賣，包含避險部位，進出很快，參考價值比外資、投信低。',''],
@@ -179,10 +183,27 @@ PRO.block=function(c){const p=P(c);if(!p)return'';const cell=(v,l)=>`<div><b>${v
   if(p[1]!=null)g.push(cell(`${fmt(p[1],1)}%`,`外資持股${p[2]!=null?`（5 日 ${pm(p[2],2)}）`:''}`));
   if(p[5]!=null)g.push(cell(`${fmt(p[5],0)}／${fmt(p[6],0)}／${fmt(p[7],0)}`,`毛利／營益／淨利率 ${esc(p[10]||'')}${p[8]===true?' 三率三升':''}`));
   if(p[9]!=null)g.push(cell(`<span class="${p[9]>=60?'up':''}">${fmt(p[9],1)}%</span>`,p[9]>=60?'融資使用率：偏高':'融資使用率'));
+  const sb=((D().sbl||{}).s||{})[c];if(sb&&sb[0])g.push(cell(`<span class="${sb[1]>0?'dn':sb[1]<0?'up':''}">${fmt(sb[0])}</span>`,`借券賣出餘額（張）${sb[1]?`，昨天 ${pm(sb[1])}`:''}`));
+  const vv=(D().valAll||{})[c];if(vv&&vv[1])g.push(cell(`${fmt(vv[1],1)} 倍`,`本益比・殖利率 ${fmt(vv[0],2)}%`));
   return g.length?`<h4>專業指標</h4><div class="pro4">${g.join('')}</div>`:''};
 let PT='rs';
-const PTN={rs:'RS 強勢股',qf:'外資持股增加',m3:'高毛利（三率）',dt:'當沖比率最高'};
-function renderPro(){const el=$('pro');if(!el)return;const d=D();const S=(d.pro||{}).s;if(!S){el.querySelector('.wrap').innerHTML='<h2>專業指標排行</h2><p class="note">下一次盤後更新後就會出現。</p>';return}
+const PTN={rs:'RS 強勢股',qf:'外資持股增加',m3:'高毛利（三率）',dt:'當沖比率最高',val:'便宜又高殖利率',sbl:'借券賣出大增（空方）',otc:'上櫃熱門'};
+function renderPro2(el,d){const hc={};(d.heat||[]).forEach(r=>hc[r[0]]=r[2]);let head='',rows='',tip='';const nb=(c,n)=>`<button class="nm-btn" data-q="${esc(c)}">${esc(n||NAME(c))}</button> <span class="mute">${esc(c)}</span>${window.EX?EX.tag(c):''}`;
+  if(PT==='val'){const V=d.valAll||{};const liquid=new Set((d.heat||[]).map(r=>r[0]));const L=Object.entries(V).filter(([c,v])=>liquid.has(c)&&v[0]>=4&&v[1]>0&&v[1]<=15&&v[2]>0).sort((a,b)=>b[1][0]-a[1][0]).slice(0,25);
+    tip='成交值前 180 大裡：殖利率 4% 以上、本益比 15 倍以下（有賺錢）的股票，依殖利率排序。便宜可能有原因（景氣循環高點、獲利要衰退），要配合營收趨勢看。';
+    head='<th class="n">收盤</th><th class="n">漲跌</th><th class="n">殖利率</th><th class="n">本益比</th><th class="n">股價淨值比</th>';
+    rows=L.map(([c,v],i)=>`<tr><td class="n">${i+1}</td><td>${nb(c)}</td><td class="n">${px((d.close||{})[c])}</td><td class="n ${sg(hc[c])}">${hc[c]==null?'—':pm(hc[c],2)+'%'}</td><td class="n up">${fmt(v[0],2)}%</td><td class="n">${fmt(v[1],1)}</td><td class="n">${fmt(v[2],2)}</td></tr>`).join('')}
+  else if(PT==='sbl'){const S=d.sbl;if(S){tip=`借券賣出是法人放空最常用的方式（${esc(S.date.slice(4,6)+'/'+S.date.slice(6))}）。一天大增代表空方加碼，股價容易被壓；之後餘額大減（回補）反而常是軋空、止跌的訊號。`;
+    head='<th class="n">收盤</th><th class="n">漲跌</th><th class="n">借券賣出增加（張）</th><th class="n">借券賣出餘額（張）</th><th class="n">當日賣出（張）</th>';
+    rows=S.up.slice(0,25).map((x,i)=>`<tr><td class="n">${i+1}</td><td>${nb(x[0],x[1])}</td><td class="n">${px((d.close||{})[x[0]])}</td><td class="n ${sg(hc[x[0]])}">${hc[x[0]]==null?'—':pm(hc[x[0]],2)+'%'}</td><td class="n dn">${pm(x[2])}</td><td class="n">${fmt(x[3])}</td><td class="n">${fmt(x[4])}</td></tr>`).join('')}else tip='下一次盤後更新後就會出現。'}
+  else{const O=d.otc||[];tip='櫃買中心（上櫃）昨天成交值最大的股票。上櫃股股本小、波動大，是隔日沖、當沖最常出現的地方；盤中即時清單也會追這些股票。';
+    head='<th class="n">收盤</th><th class="n">漲跌</th><th class="n">成交值(億)</th>';
+    rows=O.slice(0,30).map((x,i)=>`<tr><td class="n">${i+1}</td><td>${nb(x[0],x[1])}</td><td class="n">${px(x[2])}</td><td class="n ${sg(x[3])}">${pm(x[3],2)}%</td><td class="n">${fmt(x[4],1)}</td></tr>`).join('');if(!O.length)tip='下一次盤後更新後就會出現。'}
+  el.querySelector('.wrap').innerHTML=`<div class="secthead"><h2>專業指標排行</h2><span class="note" style="margin:0">每天盤後更新</span></div>
+  <div class="pk-tabs" style="margin:10px 0">${Object.keys(PTN).map(k=>`<button class="tab" data-pt="${k}" aria-pressed="${k===PT}">${PTN[k]}</button>`).join('')}</div><p class="note" style="margin:0 0 8px">${tip}</p>
+  <div class="scroll"><table><thead><tr><th>#</th><th>股票</th>${head}</tr></thead><tbody>${rows||'<tr><td colspan="8" class="mute">還沒有資料。</td></tr>'}</tbody></table></div>`;
+  el.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{PT=b.dataset.pt;renderPro()})}
+function renderPro(){const el=$('pro');if(!el)return;const d=D();if(['val','sbl','otc'].includes(PT))return renderPro2(el,d);const S=(d.pro||{}).s;if(!S){el.querySelector('.wrap').innerHTML='<h2>專業指標排行</h2><p class="note">下一次盤後更新後就會出現。</p>';return}
   const liquid=new Set((d.heat||[]).map(r=>r[0]));const hc={};(d.heat||[]).forEach(r=>hc[r[0]]=r[2]);const all=Object.entries(S).filter(([c])=>/^\d{4}$/.test(c));
   let list=[],cols='',tip='';
   if(PT==='rs'){list=all.filter(([c,p])=>p[4]!=null&&liquid.has(c)).sort((a,b)=>b[1][4]-a[1][4]).slice(0,25);tip='RS 是跟大盤比近 20、60 日表現的排名分數（1–99）。強勢股的特徵是大盤跌它少跌、大盤漲它多漲；只挑成交值前 180 大的股票。'}
@@ -213,10 +234,13 @@ function glAns(t){const g=GL[t];return `<b>${esc(t)}</b>（${esc(g[0])}）<p sty
 function regimeLine(){const R=D().regime;if(!R)return'';return `<p style="margin:0 0 6px">現在環境：${Object.keys(STY).map(k=>`${STY[k]} <b>${esc(R[k].l)}</b>`).join('、')}（${esc(R.asof)} 收盤資料）</p>`}
 function pickList(kind,n=3){const d=D();const avoid=new Set(((d.regime||{}).avoid||[]).map(a=>a[0]));const live=window.TWLIVE;const t=NOW();const mm=t.getUTCHours()*60+t.getUTCMinutes();
   let src='盤後條件選股',arr=[];
-  if(tradingNow()&&live&&live.intra&&(kind==='dt'||(kind==='ov'&&mm>=720))){arr=live.intra[kind]||[];src='盤中即時清單（'+esc(live.t.slice(11,16))+'）'}
+  const lk=kind==='dt'?'rd':kind==='ov'?'ro':null;
+  if(tradingNow()&&live&&live.intra&&lk&&live.intra[lk]&&(kind==='dt'||mm>=690)){arr=live.intra[lk];src='盤中即時推薦（'+esc(live.t.slice(11,16))+'）'}
+  else if(tradingNow()&&live&&live.intra&&(kind==='dt'||(kind==='ov'&&mm>=720))){arr=live.intra[kind]||[];src='盤中即時清單（'+esc(live.t.slice(11,16))+'）'}
   else arr=((d.picks||{})[kind==='sw'?'lt':kind])||[];
   arr=arr.filter(x=>!avoid.has(x.c)).slice(0,n);return {src,arr}}
-function pickLine(kind,x){const why=kind==='ov'?`漲 ${pm(x.ch,2)}%、量比 ${fmt(x.vr,1)} 倍、離最高 ${fmt(x.nh,1)}%`:kind==='dt'?`振幅 ${fmt(x.amp,1)}%、成交值 ${fmt(x.amt,1)} 億`:`本益比 ${fmt(x.pe,1)}、殖利率 ${fmt(x.y,1)}%、20 日 ${pm(x.r20,1)}%`;
+function pickLine(kind,x){if(x.e!=null&&x.sl!=null)return `<li>${stockBtn(x.c,x.n)}${x.x==='otc'?'（上櫃）':''} ${px(x.p)}（${pm(x.ch,2)}%）：${kind==='dt'?'拉回':'收盤前'} <b>${px(x.e)}</b> 附近、停損 ${px(x.sl)}、目標 ${px(x.tg)}${x.tg2&&x.tg2>x.tg?' / '+px(x.tg2):''}<div class="s">${esc(x.why||'')}</div></li>`;
+  const why=kind==='ov'?`漲 ${pm(x.ch,2)}%、量比 ${fmt(x.vr,1)} 倍、離最高 ${fmt(x.nh,1)}%`:kind==='dt'?`振幅 ${fmt(x.amp,1)}%、成交值 ${fmt(x.amt,1)} 億`:`本益比 ${fmt(x.pe,1)}、殖利率 ${fmt(x.y,1)}%、20 日 ${pm(x.r20,1)}%`;
   let lv='';const st=(D().stocks||{})[x.c];if(st&&st.r&&st.r.length>30&&window.EX){const L=EX.levels(st.r,null,false);lv=`；參考買 ${px(L.buyLo)}–${px(L.buyHi)}、停損 ${px(L.stop)}、目標 ${px(L.t1)}`}
   return `<li>${stockBtn(x.c,x.n)} ${px(x.p)}：${why}${lv}</li>`}
 function recommend(style){const d=D();const R=d.regime||{};const AI=d.regimeAI;let h=regimeLine();
@@ -255,7 +279,8 @@ function portAns(){if(!window.EX)return'';const P0=EX.getPort();if(!P0.length)re
   return `<ul>${rows}</ul><p>合計損益 <b class="${sg(tv-tc)}">${pm(tv-tc)} 元</b>（已扣台股賣出手續費和證交稅）</p>`+DISC}
 function avoidAns(){const R=D().regime||{};const av=R.avoid||[];if(!av.length)return '今天沒有特別需要避開的股票。';return `<ul>${av.slice(0,10).map(a=>`<li>${stockBtn(a[0],a[1])}：${esc(a[2])}</li>`).join('')}</ul>`}
 function liveAns(){const live=window.TWLIVE;if(!live||!live.intra)return '現在沒有盤中資料（交易日 09:00 到 13:30 才會更新）。';const I=live.intra;
-  return `<p>盤中 ${esc(live.t.slice(11,16))}（${esc(I.phase)}）：隔日沖候選 ${I.nov} 檔、當沖熱門 ${I.ndt} 檔、漲停 ${I.nlu} 檔、跌停 ${I.nld} 檔</p>${I.ov.length?`<p style="margin:4px 0 2px"><b>隔日沖候選前 3</b></p><ul>${I.ov.slice(0,3).map(x=>`<li>${stockBtn(x.c,x.n)} ${px(x.p)}（${pm(x.ch,2)}%），量比 ${fmt(x.vr,1)}、委買/委賣 ${fmt(x.imb,2)}</li>`).join('')}</ul>`:''}`+DISC}
+  const jp=(I.jump||[]).slice(0,3);
+  return `<p>盤中 ${esc(live.t.slice(11,16))}（${esc(I.phase)}）：當沖推薦 ${I.nrd??'—'} 檔、隔日沖推薦 ${I.nro??'—'} 檔、急拉 ${I.njump??0} 檔、漲停 ${I.nlu} 檔、跌停 ${I.nld} 檔${I.ixmo!=null?`；大盤近 5 分鐘 ${pm(I.ixmo,2)}%`:''}</p>${(I.rd||[]).length?`<p style="margin:4px 0 2px"><b>當沖推薦前 3</b></p><ul>${I.rd.slice(0,3).map(x=>pickLine('dt',x)).join('')}</ul>`:''}${jp.length?`<p style="margin:4px 0 2px"><b>正在急拉</b></p><ul>${jp.map(x=>`<li>${stockBtn(x.c,x.n)} ${px(x.p)}，近 5 分鐘 ${pm(x.mo,2)}%、量是平常 ${fmt(x.dv,1)} 倍</li>`).join('')}</ul>`:''}${I.ov.length?`<p style="margin:4px 0 2px"><b>隔日沖候選前 3</b></p><ul>${I.ov.slice(0,3).map(x=>`<li>${stockBtn(x.c,x.n)} ${px(x.p)}（${pm(x.ch,2)}%），量比 ${fmt(x.vr,1)}、委買/委賣 ${fmt(x.imb,2)}</li>`).join('')}</ul>`:''}`+DISC}
 function eventsAns(){const d=D();const R=d.regime||{};const ev=(R.events||[]).map(e=>`<li>${esc(e[0].slice(5))} ${esc(e[1])}</li>`).join('');const today=(d.asof||'').replace(/-/g,'');
   const exr=(d.exr||[]).filter(x=>x[0]>=today&&/^\d{4}$/.test(x[1])).slice(0,5).map(x=>`<li>${esc(x[0].slice(4,6)+'/'+x[0].slice(6))} ${stockBtn(x[1],x[2])} 除${esc(x[3])}</li>`).join('');
   return `${ev?`<p style="margin:0 0 2px"><b>大盤事件</b></p><ul>${ev}</ul>`:''}${exr?`<p style="margin:6px 0 2px"><b>除權息</b></p><ul>${exr}</ul>`:''}`||'近期沒有登記的事件。'}
