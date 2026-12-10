@@ -202,6 +202,16 @@ def build(full_prev):
     print("valuation / sectors / breadth…")
     bw = get(f"{TWSE}/rwd/zh/afterTrading/BWIBBU_d?date={last_ymd}&selectType=ALL&response=json")
     V = {x[0]: [num(x[3]), num(x[5]), num(x[6])] for x in (bw or {}).get("data", []) or []}
+    D["pending"] = []
+    if not D.get("top"):
+        D["top"] = full_prev.get("top")
+    if not V:  # 本益比要傍晚才公布：先用前一次的資料
+        V = full_prev.get("valAll") or {}
+        D["pending"].append("本益比、殖利率")
+    if not F1:  # 今天的三大法人還沒公布：用近 5 日的方向代替
+        F1 = {c: v[0] for c, v in F.items()}
+        T1 = {c: v[0] for c, v in Tt.items()}
+        D["pending"].append("今天的三大法人買賣超")
     D["val"] = {c: V[c] for c in WATCH if c in V}
     D["valAll"] = V
     k = lambda v: round(v / 1000)
@@ -351,7 +361,7 @@ def make_picks(DAYS, F, Tt, V, F1, T1, d0):
         r = lambda a, b: round((a / b - 1) * 100, 1) if b else None
         base = {"c": c, "n": o["n"], "p": o["c"], "ch": round(ch, 2), "amt": round(o["a"] / 1e8, 1), "vr": round(vr, 2), "amp": round(amp, 2),
                 "r5": r(o["c"], p5), "r20": r(o["c"], p20), "r60": r(o["c"], p60), "f1": round(f1 / 1000), "t1": round(t1 / 1000),
-                "f20": round(f[1] / 1000), "t20": round(t[1] / 1000), "pe": pe, "y": y, "pb": pb, "nh": round(nh, 2), "dt": c in DT}
+                "f20": round(f[1] / 1000), "t20": round(t[1] / 1000), "pe": pe, "y": y, "pb": pb, "nh": round(nh, 2), "dt": c in DT, "hi": o["h"], "lo": o["l"]}
         # 隔日沖：一定排出前 15 名；完全符合條件的標 ok，其他標「接近條件」
         if 1 <= ch and nh <= 4 and vr >= 0.9 and o["a"] >= 1.5e8 and o["c"] >= 10:
             ok = 2.5 <= ch < 9.5 and nh <= 2 and vr >= 1.3 and o["a"] >= 3e8 and (f1 > 0 or t1 > 0)
