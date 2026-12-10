@@ -458,7 +458,7 @@ function renderMarket(){
   const pick=se.slice(0,6).concat(se.slice(-6));
   $('sectBars').innerHTML=pick.map(x=>bar(x[0],x[2],sm,2,'%')).join('')+'<div class="note" style="margin:6px 0 0">漲幅前 6 名與跌幅前 6 名，共 '+se.length+' 個類股</div>';
   const t=D.top,tb=(title,a)=>`<div><h3>${title}</h3><table><thead><tr><th>股票</th><th class="n">張數</th></tr></thead><tbody>${a.map(x=>`<tr><td>${esc(x[1])} <span class="mute">${esc(x[0])}</span></td><td class="n ${sg(x[2])}">${pm(x[2])}</td></tr>`).join('')}</tbody></table></div>`;
-  $('tops').innerHTML=tb('外資買超',t.fb)+tb('外資賣超',t.fs)+tb('投信買超',t.tb)+tb('投信賣超',t.ts);
+  $('tops').innerHTML=t&&t.fb?tb('外資買超',t.fb)+tb('外資賣超',t.fs)+tb('投信買超',t.tb)+tb('投信賣超',t.ts):'<p class="note">今天的三大法人個股買賣超還沒公布（通常 16:30 左右），17:20 會自動更新。</p>';
 }
 function bar(label,v,mx,d,u=''){const w=Math.min(50,Math.abs(v)/mx*50);const col=v>=0?'var(--up)':'var(--dn)';const left=v>=0?50:50-w;
   return `<div class="brow"><span>${esc(label)}</span><div class="track"><i style="left:${left}%;width:${w}%;background:${col}"></i></div><span class="v ${sg(v)}">${pm(v,d)}${u}</span></div>`}
@@ -733,8 +733,9 @@ const STARS=x=>x.st?`<div class="s" style="white-space:nowrap"><span style="colo
 const nm=x=>`<td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${window.EX?EX.tag(x.c):''}${STARS(x)}</td><td>${SC.spark((D.spark||{})[x.c])}</td>`;
 const addB=x=>{const inW=watch.includes(x.c);return `<td><button class="addb" data-add="${esc(x.c)}" ${inW?'disabled':''} aria-label="把 ${esc(x.n)} 加入自選股">${inW?'✓':'＋'}</button></td>`};
 function renderPicks(){const P=D.picks;if(!P){$('picks').hidden=true;return}const C=PKC[pk],list=(window.EX&&EX.adjust?EX.adjust(P[pk]):P[pk])||[],tot=P['n'+pk];
-  const yNote=pk==='ov'?`<div class="note" style="margin:0 0 6px;padding:6px 8px;background:var(--panel);border-left:3px solid #d97706"><b>注意：這份是 ${D.asof} 收盤後算的，是給「${D.asof} 收盤買、下一個交易日開高賣」用的。</b>今天要買哪些，看上面「今天的作戰計畫」（盤中每 1.5 分鐘更新）。</div>`:pk==='dt'?`<div class="note" style="margin:0 0 6px">這份是 ${D.asof} 收盤後依「平常波動和成交量」排的；今天盤中要做哪檔，看上面「今天的作戰計畫」。</div>`:'';
-  $('pkCrit').innerHTML=yNote+`<b>${C.t}</b>${C.c}<div class="note" style="margin:6px 0 0">${D.asof} 收盤後完全符合條件 ${tot} 檔${list.some(x=>x.st)?`；不夠的部分用分數補上「接近條件」的股票，一共排出前 ${list.length} 名。★ 越多代表條件越完整，☆ 多的只適合小量或觀察`:''}。</div>`;
+  const yNote=pk==='ov'?`<div class="note" style="margin:0 0 6px;padding:6px 8px;background:var(--panel);border-left:3px solid #d97706"><b>注意：這份是 ${D.asof} 收盤後算的，是給「${D.asof} 收盤買、下一個交易日開高賣」用的。</b>今天要買哪些，看上面「作戰計畫」（盤中每 1.5 分鐘更新）。</div>`:pk==='dt'?`<div class="note" style="margin:0 0 6px">這份是 ${D.asof} 收盤後依「平常波動和成交量」排的；今天盤中要做哪檔，看上面「今天的作戰計畫」。</div>`:'';
+  const pend=(D.pending||[]).length?`<div class="note" style="margin:0 0 6px;color:#d97706">${D.pending.join('、')}還沒公布，暫時用前一次的資料排名，17:20 會自動更新。</div>`:'';
+  $('pkCrit').innerHTML=pend+yNote+`<b>${C.t}</b>${C.c}<div class="note" style="margin:6px 0 0">${D.asof} 收盤後完全符合條件 ${tot} 檔${list.some(x=>x.st)?`；不夠的部分用分數補上「接近條件」的股票，一共排出前 ${list.length} 名。★ 越多代表條件越完整，☆ 多的只適合小量或觀察`:''}。</div>`;
   const hh=C.h.slice();hh.splice(2,0,'近 30 日');$('pkHead').innerHTML='<tr>'+hh.map((h,i)=>`<th class="${i===1||i===2?'':'n'}">${h}</th>`).join('')+'<th></th></tr>';
   $('pkBody').innerHTML=list.length?list.map((x,i)=>'<tr>'+C.r(x,i+1)+'</tr>').join(''):'<tr><td colspan="11" class="mute" style="padding:16px 4px">今天沒有股票符合這組條件。</td></tr>';
   $('pkWarn').textContent=C.w;}
@@ -788,7 +789,8 @@ async function boot(){
   try{const res=await fetch('data/data.json?t='+Date.now());D=await res.json();window.TWD=D;if(D.watch&&!localStorage.getItem('tw-watch'))watch=D.watch.slice()}catch(e){$('asof').textContent='資料載入失敗，請重新整理頁面。';return}
   mkFut();if(!watch.includes(cur))cur=watch[0]||'';
   await loadExtra();
-  renderMarket();renderUS();renderNews();renderRank();renderPicks();renderFut();renderWL();renderDetail();const al=renderAlerts();setupDesktop(al);startLive();standalone();try{window.EX&&EX.init(D)}catch(e){console.warn(e)}try{window.PRO&&PRO.init()}catch(e){console.warn(e)}
+  const safe=f=>{try{return f()}catch(e){console.warn('render',f.name,e)}};
+  [renderMarket,renderUS,renderNews,renderRank,renderPicks,renderFut,renderWL,renderDetail].forEach(safe);const al=safe(renderAlerts);safe(()=>setupDesktop(al));safe(startLive);safe(standalone);try{window.EX&&EX.init(D)}catch(e){console.warn(e)}try{window.PRO&&PRO.init()}catch(e){console.warn(e)}
 }
 boot();
 new MutationObserver(()=>D&&renderDetail()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
