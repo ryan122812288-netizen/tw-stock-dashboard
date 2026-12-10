@@ -244,6 +244,7 @@ def build(full_prev):
         print("  ! backtest", e)
         D["bt"] = full_prev.get("bt")
     D["fc"] = ((D.get("bt") or {}).pop("fc", None)) or full_prev.get("fc")
+    D["usb"] = ((D.get("bt") or {}).pop("usb", None)) or full_prev.get("usb")
     try:
         apply_bt(PK, D.get("bt"), D["index"])
     except Exception as e:  # noqa: BLE001

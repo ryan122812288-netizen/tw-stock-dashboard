@@ -151,7 +151,12 @@ def run(days_md, index_rows, t0, fetch_day_all, md_to_ymd, data_dir, max_new=70,
     except Exception as e:  # noqa: BLE001
         print("  ! pattern", e)
         fc = None
-    return {"ov": OV, "dt": DT, "sum": summ, "fc": fc}
+    try:
+        usb = us_beta(C, seq, os.path.join(data_dir, "us.json"))
+    except Exception as e:  # noqa: BLE001
+        print("  ! usbeta", e)
+        usb = None
+    return {"ov": OV, "dt": DT, "sum": summ, "fc": fc, "usb": usb}
 
 
 def stars_from(stat, base_up):
@@ -265,3 +270,85 @@ def pattern_stats(C, seq, idxc=None):
     print("  pattern keys", len(T), "stocks", len(S), "base", B)
     return {"base": B, "s": S, "up": pick([r for r in rank if r[2][5] >= 0.6 and r[2][6] > 0][:25]),
             "dn": pick([r for r in reversed(rank) if r[2][5] <= 0.4 and r[2][6] < 0][:15]), "days": len(days), "from": days[0] if days else None, "to": days[-1] if days else None}
+
+
+def _ols(xs, ys):
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    b = sxy / sxx if sxx else 0.0
+    a = my - b * mx
+    res = [y - a - b * x for x, y in zip(xs, ys)]
+    sd = (sum(r * r for r in res) / max(1, n - 2)) ** 0.5
+    r = sxy / (sxx * syy) ** 0.5 if sxx and syy else 0.0
+    return a, b, sd, r
+
+
+def us_beta(C, seq, us_path, factors=("^SOX", "^GSPC")):
+    """每檔台股對「前一晚美股」的敏感度。
+    x = 台股前一天收盤後到當天開盤前，美股那一晚（或幾晚）的漲跌%。
+    y1 = 隔天開盤跳空%，y2 = 隔天收盤漲跌%。各自做簡單迴歸：y = a + b·x。
+    回傳 s[code] = [因子, b開盤, a開盤, sd開盤, b收盤, a收盤, sd收盤, 相關係數, 樣本數]"""
+    with open(us_path, encoding="utf-8") as f:
+        U = json.load(f)
+    rets = {}
+    for ix in U.get("index") or []:
+        if ix.get("c") not in factors:
+            continue
+        rows = [(r[0].replace("-", ""), r[1]) for r in ix.get("rows") or [] if r[1]]
+        rets[ix["c"]] = {rows[i][0]: rows[i][1] / rows[i - 1][1] - 1 for i in range(1, len(rows))}
+    if not rets:
+        return None
+
+    def night(fac, p, d):  # 美股日期在 [p, d) 之間的報酬複利
+        g = 1.0
+        for u, r in rets[fac].items():
+            if p <= u < d:
+                g *= 1 + r
+        return (g - 1) * 100
+
+    X = {fac: {} for fac in rets}
+    for i in range(1, len(seq)):
+        for fac in rets:
+            X[fac][seq[i]] = night(fac, seq[i - 1], seq[i])
+    last_us = max(max(v) for v in rets.values())
+    cover = [d for d in seq[1:] if d <= last_us]
+    out, mk = {}, {fac: ([], [], []) for fac in rets}
+    codes = set(C[seq[-1]]) if seq else set()
+    for c in codes:
+        best = None
+        rows = []
+        for i in range(1, len(seq)):
+            d, p = seq[i], seq[i - 1]
+            if d > last_us or c not in C[d] or c not in C[p]:
+                continue
+            o, cl, dd = C[d][c][0], C[d][c][3], C[d][c][6]
+            base = (C[p][c][3] or 0) - (dd or 0)  # 除權息日要扣掉
+            if not o or not cl or base <= 0:
+                continue
+            g, oc = (o / base - 1) * 100, (cl / base - 1) * 100
+            if abs(g) > 10.5 or abs(oc) > 10.5:
+                continue
+            rows.append((d, g, oc))
+        if len(rows) < 40:
+            continue
+        for fac in rets:
+            xs = [X[fac][d] for d, _, _ in rows]
+            ag, bg, sg, rg = _ols(xs, [g for _, g, _ in rows])
+            ao, bo, so, ro = _ols(xs, [o for _, _, o in rows])
+            if best is None or abs(rg) > abs(best[7]):
+                best = [fac, bg, ag, sg, bo, ao, so, rg, len(rows)]
+        for d, g, o in rows:
+            for fac in rets:
+                mk[fac][0].append(X[fac][d]); mk[fac][1].append(g); mk[fac][2].append(o)
+        out[c] = [best[0]] + [round(v, 3) for v in best[1:8]] + [best[8]]
+    M = {}
+    for fac, (xs, gs, os_) in mk.items():
+        if len(xs) > 100:
+            ag, bg, sg, rg = _ols(xs, gs)
+            ao, bo, so, ro = _ols(xs, os_)
+            M[fac] = [round(bg, 3), round(ag, 3), round(sg, 3), round(bo, 3), round(ao, 3), round(so, 3), round(rg, 3)]
+    print("  usbeta stocks", len(out), "days", len(cover), "mkt", M)
+    return {"s": out, "m": M, "days": len(cover), "to": last_us}
