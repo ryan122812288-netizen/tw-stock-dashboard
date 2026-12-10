@@ -12,11 +12,12 @@ const API='https://api.github.com/repos/ryan122812288-netizen/tw-stock-dashboard
 const RAW='https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/live-us/us_live.json';
 let L=null,apiOff=0;
 function etNow(){const s=new Date().toLocaleString('en-US',{timeZone:'America/New_York',hour12:false});const d=new Date(s);return{wd:d.getDay(),hm:d.getHours()*60+d.getMinutes(),iso:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}
+window.USTRYAPPLY=tryApply;function tryApply(){const j=window.USLIVE,s0=session();if(j&&(s0==='live'||s0==='post')&&window.USAPPLY&&window.USD&&j.q&&(Date.now()-Date.parse(j.t.replace(' ','T')+'+08:00'))<20*60e3){try{USAPPLY(j)}catch(e){console.warn(e)}}}
 function session(){const e=etNow();const wk=e.wd>=1&&e.wd<=5;if(!wk)return'off';return e.hm<240?'night':e.hm<570?'pre':e.hm<960?'live':e.hm<1200?'post':'night'}
 async function pull(){let j=null;
   if(Date.now()>apiOff){try{const r=await fetch(API,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-cache'});if(r.ok)j=await r.json();else if(r.status===403||r.status===429)apiOff=Date.now()+900000}catch(e){}}
   if(!j){try{j=await fetch(RAW+'?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}
-  if(j&&j.intra){L=j;window.USLIVE=j}const s0=session();if(j&&(s0==='live'||s0==='post')&&window.USAPPLY&&window.USD&&j.q&&(Date.now()-Date.parse(j.t.replace(' ','T')+'+08:00'))<20*60e3){try{USAPPLY(j)}catch(e){console.warn(e)}}render();strip();window.EX&&EX.sysStatus&&EX.sysStatus()}
+  if(j&&j.intra){L=j;window.USLIVE=j}tryApply();render();strip();window.EX&&EX.sysStatus&&EX.sysStatus()}
 const stars=n=>`<span style="color:#d97706">${'★'.repeat(n||0)}${'☆'.repeat(5-(n||0))}</span>`;
 const nb=x=>`<b><button class="nm-btn" data-uq="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}</span>`;
 function ixRow(I){const ix=I.ix||{};const k=['^GSPC','^IXIC','^SOX','^VIX','TSM','NQ=F'].filter(s=>ix[s]);
