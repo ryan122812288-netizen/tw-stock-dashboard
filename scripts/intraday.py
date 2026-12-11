@@ -5,7 +5,7 @@
 用法：python scripts/intraday.py            # 一直跑到 13:36
       python scripts/intraday.py once       # 只跑一次（測試用）
 """
-import json, math, os, subprocess, sys, time, urllib.parse
+import json, math, os, re, subprocess, sys, time, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import update as U  # noqa: E402
 
@@ -44,12 +44,33 @@ def universe(D):
     return tse + otc
 
 
-def quotes(codes):
+def extras(D, core):
+    """其他全部上市、上櫃股票（給網站「查任何一檔」看即時價）。"""
+    have = set(core)
+    tse = [c for c in (D.get("close") or {}) if c not in have and re.fullmatch(r"\d{4,6}[A-Z]?", c)]
+    otc = []
+    try:
+        r = U.get("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes", tries=2)
+        for x in r or []:
+            if not isinstance(x, dict):
+                continue
+            c = str(x.get("SecuritiesCompanyCode") or x.get("Code") or "").strip()
+            if re.fullmatch(r"\d{4}", c) and c not in have and U.num(x.get("TransactionAmount")):
+                otc.append(c)
+    except Exception as e:  # noqa: BLE001
+        print("  ! otc list", e, file=sys.stderr)
+    for c in otc:
+        EXCH.setdefault(c, "otc")
+    print("extras tse", len(tse), "otc", len(otc))
+    return tse + otc
+
+
+def quotes(codes, with_ix=True):
     out = {}
     for i in range(0, len(codes), 45):
         part = codes[i:i + 45]
         ex = "|".join(f"{EXCH.get(c, 'tse')}_{c}.tw" for c in part)
-        if i == 0:
+        if i == 0 and with_ix:
             ex = "tse_t00.tw|" + ex
         r = U.get("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?" + urllib.parse.urlencode({"ex_ch": ex, "json": "1", "delay": "0"}), pause=0.4, tries=2)
         for x in (r or {}).get("msgArray", []) or []:
@@ -315,6 +336,12 @@ def main():
     setup_branch()
     first = True
     last_ix = {}
+    try:
+        ext = extras(D, codes)
+    except Exception as e:  # noqa: BLE001
+        print("  ! extras", e, file=sys.stderr)
+        ext = []
+    QA, cyc = {}, 0
     while True:
         t0 = time.time()
         try:
@@ -325,7 +352,15 @@ def main():
                     last_ix = ix
                 elif last_ix:
                     ix = dict(last_ix, stale=True)
-                obj = {"t": U.now_tw().strftime("%Y-%m-%d %H:%M:%S"), "q": {c: v for c, v in Q.items()}, "ix": ix, "intra": compute(D, Q)}
+                if ext and cyc % 2 == 0:
+                    try:
+                        for c, v in quotes(ext, False).items():
+                            if v.get("p"):
+                                QA[c] = [v["p"], v.get("y"), v.get("o"), v.get("h"), v.get("l"), v.get("v"), v.get("n")]
+                    except Exception as e:  # noqa: BLE001
+                        print("  ! extras quotes", e, file=sys.stderr)
+                cyc += 1
+                obj = {"t": U.now_tw().strftime("%Y-%m-%d %H:%M:%S"), "q": {c: v for c, v in Q.items()}, "qa": QA, "ix": ix, "intra": compute(D, Q)}
                 HIST.append((time.time(), {c: (v.get("p"), v.get("v") or 0) for c, v in Q.items()}, ix.get("p")))
                 del HIST[:-3]
                 publish(obj, first)
@@ -335,7 +370,7 @@ def main():
                     print("  ! alerts", e, file=sys.stderr)
                 first = False
                 I = obj["intra"]
-                print(obj["t"], "quotes", len(Q), "otc", I["notc"], "rd", I["nrd"], "ro", I["nro"], "jump", I["njump"], "ixmo", I["ixmo"])
+                print(obj["t"], "quotes", len(Q), "qa", len(QA), "otc", I["notc"], "rd", I["nrd"], "ro", I["nro"], "jump", I["njump"], "ixmo", I["ixmo"])
         except Exception as e:  # noqa: BLE001
             print("  ! loop error", e, file=sys.stderr)
         t = U.now_tw()
