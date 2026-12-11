@@ -342,6 +342,21 @@ def main():
         print("  ! extras", e, file=sys.stderr)
         ext = []
     QA, cyc = {}, 0
+
+    def ext_loop():  # 背景慢慢抓其他全部股票，不拖慢主清單
+        while True:
+            try:
+                for i in range(0, len(ext), 45):
+                    for c, v in quotes(ext[i:i + 45], False).items():
+                        if v.get("p"):
+                            QA[c] = [v["p"], v.get("y"), v.get("o"), v.get("h"), v.get("l"), v.get("v"), v.get("n")]
+            except Exception as e:  # noqa: BLE001
+                print("  ! extras quotes", e, file=sys.stderr)
+            time.sleep(20)
+
+    if ext:
+        import threading
+        threading.Thread(target=ext_loop, daemon=True).start()
     while True:
         t0 = time.time()
         try:
@@ -352,15 +367,8 @@ def main():
                     last_ix = ix
                 elif last_ix:
                     ix = dict(last_ix, stale=True)
-                if ext and cyc % 2 == 0:
-                    try:
-                        for c, v in quotes(ext, False).items():
-                            if v.get("p"):
-                                QA[c] = [v["p"], v.get("y"), v.get("o"), v.get("h"), v.get("l"), v.get("v"), v.get("n")]
-                    except Exception as e:  # noqa: BLE001
-                        print("  ! extras quotes", e, file=sys.stderr)
                 cyc += 1
-                obj = {"t": U.now_tw().strftime("%Y-%m-%d %H:%M:%S"), "q": {c: v for c, v in Q.items()}, "qa": QA, "ix": ix, "intra": compute(D, Q)}
+                obj = {"t": U.now_tw().strftime("%Y-%m-%d %H:%M:%S"), "q": {c: v for c, v in Q.items()}, "qa": dict(QA), "ix": ix, "intra": compute(D, Q)}
                 HIST.append((time.time(), {c: (v.get("p"), v.get("v") or 0) for c, v in Q.items()}, ix.get("p")))
                 del HIST[:-3]
                 publish(obj, first)
