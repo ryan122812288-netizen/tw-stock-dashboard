@@ -550,7 +550,7 @@ function invHTML(j,phase){const d=D(),V=d.inv;if(!V||!V.t)return'';const n=twNow
   const bk=r<=-3?'A':r<=-1.5?'B':r<=-.5?'C':r<.5?'F':r<1.5?'D':'E';const tr=V.today.tr;
   const S=(V.t[bk+'|'+tr]&&V.t[bk+'|'+tr][0]>=25)?V.t[bk+'|'+tr]:V.t[bk];if(!S)return'';
   const p0=(S[1]*S[0]+V.pDown*10)/(S[0]+10);let pd=p0,mean=S[2],usTxt='';
-  const X=typeof usX==='function'?usX():null;const ref=twLastClose();
+  const ref=(tr0&&n.hm>=540)?n.iso:twLastClose();const X=usX(ref);
   if(X&&X.k!=='none'&&window.USLIVE&&USLIVE.day>=ref&&d.usb&&d.usb.m&&d.usb.m['^SOX']){const bo=d.usb.m['^SOX'][3],x=X.x['^SOX'];pd=1-Phi(PhiInv(1-p0)+bo*x/Math.max(.6,V.sd));mean=S[2]+bo*x;usTxt=`，再加上${esc(X.src)}`}
   const pdC=Math.min(.9,Math.max(.1,pd));const trT={up:'大盤在往上的 20 日線之上',dn:'大盤在往下的 20 日線之下',mx:'大盤在 20 日線附近'}[tr]||'';
   const bkT={A:'大跌 3% 以上',B:'跌 1.5–3%',C:'跌 0.5–1.5%',F:'漲跌不到 0.5%',D:'漲 0.5–1.5%',E:'漲 1.5% 以上'}[bk];
@@ -567,7 +567,7 @@ function invHTML(j,phase){const d=D(),V=d.inv;if(!V||!V.t)return'';const n=twNow
 /* ---------- 明天每檔情境（跟美股即時連動） ---------- */
 const PhiInv=p=>{p=Math.min(.999,Math.max(.001,p));let lo=-6,hi=6;for(let i=0;i<50;i++){const m=(lo+hi)/2;Phi(m)<p?lo=m:hi=m}return(lo+hi)/2};
 function twLastClose(){const n=twNow();const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);return tr&&n.hm>=810?n.iso:(D().asof||n.iso)}
-function usX(){const L=window.USLIVE;const ref=twLastClose();const z={x:{'^SOX':0,'^GSPC':0},src:'還沒有美股資料，先當美股持平',k:'none'};
+function usX(ref0){const L=window.USLIVE;const ref=ref0||twLastClose();const z={x:{'^SOX':0,'^GSPC':0},src:'還沒有美股資料，先當美股持平',k:'none'};
   if(!L||!L.q||!L.day||!L.et)return z;const q=L.q;const hm=+L.et.slice(11,13)*60+ +L.et.slice(14,16);
   const age=(Date.now()-Date.parse(L.t.replace(' ','T')+'+08:00'))/60e3;
   if(L.day>=ref&&hm>=570&&q['^SOX']&&q['^GSPC']){const fin=hm>=960;
