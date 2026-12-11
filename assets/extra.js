@@ -543,7 +543,10 @@ EX.init=function(d){window.TWD=d;if(window.SC)SC.onQuickChart=EX.onQuickChart;
 };
 /* ---------- 明天大盤偏空 → 反一（00632R）隔日沖 ---------- */
 function invHTML(j,phase){const d=D(),V=d.inv;if(!V||!V.t)return'';const n=twNow();
-  const liveToday=j&&j.ix&&j.t&&j.t.slice(0,10)===n.iso&&j.ix.p&&j.ix.y;const r=liveToday?(j.ix.p/j.ix.y-1)*100:V.today.r;
+  const tr0=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);const isT=j&&j.t&&j.t.slice(0,10)===n.iso;
+  if(isT&&j.ix&&j.ix.p&&j.ix.y)window.__ix={d:n.iso,p:j.ix.p,y:j.ix.y};const IX=window.__ix&&window.__ix.d===n.iso?window.__ix:null;
+  const liveToday=!!IX&&d.asof!==n.iso;if(!liveToday&&tr0&&n.hm>=540&&d.asof!==n.iso)return '<div class="pc mid" style="margin-bottom:10px"><h3>⚖ 明天大盤 / 反一判斷</h3><p class="s">這一輪沒抓到加權指數即時資料，1.5 分鐘後自動再算。</p></div>';
+  const r=liveToday?(IX.p/IX.y-1)*100:V.today.r;
   const bk=r<=-3?'A':r<=-1.5?'B':r<=-.5?'C':r<.5?'F':r<1.5?'D':'E';const tr=V.today.tr;
   const S=(V.t[bk+'|'+tr]&&V.t[bk+'|'+tr][0]>=25)?V.t[bk+'|'+tr]:V.t[bk];if(!S)return'';
   const p0=(S[1]*S[0]+V.pDown*10)/(S[0]+10);let pd=p0,mean=S[2],usTxt='';
@@ -552,7 +555,7 @@ function invHTML(j,phase){const d=D(),V=d.inv;if(!V||!V.t)return'';const n=twNow
   const pdC=Math.min(.9,Math.max(.1,pd));const trT={up:'大盤在往上的 20 日線之上',dn:'大盤在往下的 20 日線之下',mx:'大盤在 20 日線附近'}[tr]||'';
   const bkT={A:'大跌 3% 以上',B:'跌 1.5–3%',C:'跌 0.5–1.5%',F:'漲跌不到 0.5%',D:'漲 0.5–1.5%',E:'漲 1.5% 以上'}[bk];
   const base=`今天大盤 <b class="${sg(r)}">${pm(r,2)}%</b>（${bkT}、${trT}）。過去 3 年一樣的情況有 ${S[0]} 次，隔天大盤下跌 <b>${Math.round(S[1]*100)}%</b>、平均 <span class="${sg(S[2])}">${pm(S[2],2)}%</span>${usTxt}，系統估明天大盤<b>下跌機率 ${Math.round(pdC*100)}%</b>。`;
-  const c632=(d.close||{})['00632R'];const est=c632&&liveToday?c632*(1-r/100):c632;
+  const c632=(d.close||{})['00632R'];const est=c632&&liveToday?c632*(1-r/100):c632;void tr0;
   const tagT=phase==='live'?'收盤前（13:15–13:25）':'明天收盤前（若情況沒變）';
   if(pdC>=.56)return `<div class="pc no" style="margin-bottom:10px"><h3>📉 明天大盤偏空：反一隔日沖可以考慮</h3><p style="margin:4px 0">${base}</p>
     <ol class="pl"><li><b><button class="nm-btn" data-q="00632R">元大台灣50反1</button></b> <span class="mute">00632R</span> <span style="color:#d97706">${'★'.repeat(pdC>=.65?4:3)}</span> ${est?'約 '+px(est):''}
