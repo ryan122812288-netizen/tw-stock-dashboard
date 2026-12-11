@@ -100,6 +100,71 @@ def months_back(n):
     return list(reversed(out))
 
 
+
+# ---------------------------------------------------------------- 大盤隔天統計（反一用）
+def inv_stats(index_rows, t0):
+    """用近 3 年加權指數日收盤，算「今天大盤這樣 → 隔天大盤」的機率，給反一 / 正二判斷。"""
+    path = os.path.join(DATA, "taiex_hist.json")
+    H = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            H = json.load(f)
+    except Exception:  # noqa: BLE001
+        H = {}
+    if len(H) < 500:
+        y, m = t0.year, t0.month
+        for _ in range(38):
+            m -= 1
+            if m == 0:
+                y, m = y - 1, 12
+            r = get(f"{TWSE}/rwd/zh/afterTrading/FMTQIK?date={y}{m:02d}01&response=json", pause=0.6)
+            for x in (r or {}).get("data", []) or []:
+                try:
+                    a = x[0].split("/")
+                    H[f"{int(a[0]) + 1911}{int(a[1]):02d}{int(a[2]):02d}"] = num(x[4])
+                except Exception:  # noqa: BLE001
+                    pass
+    for row in index_rows:
+        try:
+            H[md_to_ymd(row[0], t0)] = row[1]
+        except Exception:  # noqa: BLE001
+            pass
+    H = {k: v for k, v in H.items() if v}
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(H, f, separators=(",", ":"))
+    ks = sorted(H)
+    cl = [H[k] for k in ks]
+    if len(cl) < 120:
+        return None
+    ret = [None] + [(cl[i] / cl[i - 1] - 1) * 100 for i in range(1, len(cl))]
+
+    def bk(r):
+        return "A" if r <= -3 else "B" if r <= -1.5 else "C" if r <= -0.5 else "F" if r < 0.5 else "D" if r < 1.5 else "E"
+
+    def tr(i):
+        if i < 21:
+            return None
+        m = sum(cl[i - 19:i + 1]) / 20
+        mp = sum(cl[i - 20:i]) / 20
+        return "up" if cl[i] > m and m >= mp else "dn" if cl[i] < m and m < mp else "mx"
+
+    T = {}
+    for i in range(21, len(cl) - 1):
+        if abs(ret[i]) > 11 or abs(ret[i + 1]) > 11:
+            continue
+        b, t, nx = bk(ret[i]), tr(i), ret[i + 1]
+        for k in (b, f"{b}|{t}"):
+            T.setdefault(k, []).append(nx)
+    r2 = lambda v: round(v, 3)
+    out = {k: [len(v), r2(sum(1 for x in v if x < 0) / len(v)), r2(sum(v) / len(v)), r2(max(v)), r2(min(v))] for k, v in T.items() if len(v) >= 8}
+    allr = [x for x in ret[1:] if abs(x) <= 11]
+    sd = (sum(x * x for x in allr) / len(allr)) ** 0.5
+    last = len(cl) - 1
+    print("  inv stats days", len(cl), "keys", len(out))
+    return {"t": out, "sd": r2(sd), "n": len(cl), "from": ks[0], "to": ks[-1], "pDown": r2(sum(1 for x in allr if x < 0) / len(allr)),
+            "today": {"r": r2(ret[last]), "b": bk(ret[last]), "tr": tr(last)}}
+
+
 # ---------------------------------------------------------------- 證交所
 def fetch_index(months):
     rows = []
@@ -245,6 +310,11 @@ def build(full_prev):
         D["bt"] = full_prev.get("bt")
     D["fc"] = ((D.get("bt") or {}).pop("fc", None)) or full_prev.get("fc")
     D["usb"] = ((D.get("bt") or {}).pop("usb", None)) or full_prev.get("usb")
+    try:
+        D["inv"] = inv_stats(D["index"], t0) or full_prev.get("inv")
+    except Exception as e:  # noqa: BLE001
+        print("  ! inv", e)
+        D["inv"] = full_prev.get("inv")
     try:
         apply_bt(PK, D.get("bt"), D["index"])
     except Exception as e:  # noqa: BLE001
