@@ -323,7 +323,12 @@ function usExtras(c,p){const d=D();const fx=(d.usx||{}).fx;let adr='',rel='';con
   if(items.length)rel=`<p style="margin:0"><b>相關美股（昨晚）：</b>${items.join('　')}</p>`;return{adr,rel}}
 function drawLines(series,lv){if(!series||!series.createPriceLine)return;const L=(price,color,title,style=2,w=1)=>{try{series.createPriceLine({price,color,lineWidth:w,lineStyle:style,axisLabelVisible:true,title})}catch(e){}};
   L(lv.S1,'#2e9e5b','支撐');L(lv.S2,'#2e9e5b','支撐 2');L(lv.R1,'#d6001c','壓力');L(lv.R2,'#d6001c','壓力 2');L(lv.buyLo,'#2f7de1','買點',0,2);L(lv.stop,'#888888','停損',0,1);if(Math.abs(lv.t2/lv.R2-1)>0.01)L(lv.t2,'#d6001c','目標 2',1)}
-function liveOf(c){const j=window.TWLIVE;const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const q=j&&j.q&&j.q[c];const hm=j&&j.t?+j.t.slice(11,13)*60+ +j.t.slice(14,16):0;if(q&&q.p&&j.t.slice(0,10)===today&&hm>=540&&hm<=820)return{p:q.p,y:q.y,t:j.t.slice(11,16)};return null}
+function liveQ(c){const j=window.TWLIVE;if(!j||!j.t)return null;const n=twNow();if(j.t.slice(0,10)!==n.iso)return null;const hm=+j.t.slice(11,13)*60+ +j.t.slice(14,16);if(hm<540)return null;if((D().asof||'')>=n.iso)return null;
+  const q=j.q&&j.q[c];if(q&&q.p)return{p:q.p,y:q.y,o:q.o,h:q.h,l:q.l,v:q.v,t:j.t.slice(11,16)};const a=j.qa&&j.qa[c];if(a&&a[0])return{p:a[0],y:a[1],o:a[2],h:a[3],l:a[4],v:a[5],t:j.t.slice(11,16)};return null}
+function liveOf(c){const q=liveQ(c);return q?{p:q.p,y:q.y,t:q.t}:null}
+function liveRows(c,r){const q=liveQ(c);if(!q||!r||!r.length)return r;const n=twNow();const md=n.iso.slice(5,7)+'/'+n.iso.slice(8,10);const L=r.length-1;const p=q.p;
+  const bar=[md,q.o||p,Math.max(q.h||p,p),Math.min(q.l||p,p),p,q.v||0];const r2=r.slice();if(r2[L][0]===md)r2[L]=bar;else r2.push(bar);r2.live=q.t;r2.liveDate=n.iso;return r2}
+EX.liveRows=liveRows;EX.liveQ=liveQ;
 function twCard(c,r){const lq=liveOf(c);const lv=levels(r,lq&&lq.p,false);const L=r.length-1;const ex=usExtras(c,lv.p);return {lv,html:lvHTML(c,lv,{us:false,live:lq&&lq.t,prev:lq?lq.y:r[L-1][4],pl:r[L][3],adr:ex.adr,rel:ex.rel})}}
 EX.ensureQuickCard=function(b,c){if(!b||b.querySelector('.lvcard'))return;const st=(D().stocks||{})[c];const r=st&&st.r;if(!r||r.length<30)return;const head=b.querySelector('.qv-head');if(!head)return;head.insertAdjacentHTML('afterend',twCard(c,r).html);if(!EX.US&&(SC.TW2US||{})[c])loadUS().then(()=>{const box=b.querySelector('.lvcard');if(box){box.querySelector('.lvus')?.remove();const x=usExtras(c,box.dataset.p?+box.dataset.p:0);box.insertAdjacentHTML('beforeend',`<div class="lvus">${x.adr}${x.rel}</div>`)}})};
 EX.onQuickChart=function(cs,r,o,b,ch){const us=o.unit&&o.unit!=='元';const c=o.code;if(c&&r.length>=25)setTimeout(()=>addFC(b,c,r,ch,(o.time||(x=>x))(r[r.length-1][0]),us),0);const lq=us?null:liveOf(c);const lv=levels(r,lq&&lq.p,us);drawLines(cs,lv);
@@ -530,7 +535,7 @@ EX.patBoard=patBoard;
 
 EX.levels=levels;EX.liveOf=liveOf;EX.loadEvents=loadEvents;EX.usQuote=usQuote;EX.priceOf=priceOf;EX.getPort=()=>PORT;EX.sellCost=sellCost;EX.buyCost=buyCost;EX.loadUS=loadUS;
 /* ---------- 啟動 ---------- */
-EX.init=function(d){window.TWD=d;if(window.SC)SC.onQuickChart=EX.onQuickChart;
+EX.init=function(d){window.TWD=d;if(window.SC){SC.onQuickChart=EX.onQuickChart;SC.liveRows=liveRows}
   const hero=document.querySelector('#twView header .wrap');if(hero&&!document.querySelector('.jump'))hero.insertAdjacentHTML('beforeend','<nav class="jump" aria-label="跳到">'+[['regime','玩法雷達'],['pre','盤前國際'],['market','大盤'],['heat','熱力圖'],['picks','條件選股'],['track','成績單'],['rank','系統評分'],['port','我的持股'],['watch','自選股'],['news','消息面']].map(x=>`<a href="#${x[0]}">${x[1]}</a>`).join('')+'</nav>');
   const al=$('alerts');const alSec=al&&al.closest('section');if(alSec&&!$('regime')){alSec.id=alSec.id||'alertsSec';section('regime','',alSec.id);section('pre','','regime')}
   if(!$('heat'))section('heat','','market');if(!$('track'))section('track','','picks');if(!$('port'))section('port','',null,'watch');

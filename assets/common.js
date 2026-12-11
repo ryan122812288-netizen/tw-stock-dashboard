@@ -69,11 +69,12 @@ C.closeQuick=()=>{if(!modal)return;modal.classList.remove('on');charts.forEach(c
 C.openQuick=async o=>{const m=ensure();const b=m.querySelector('.qv-body');m.classList.add('on');document.body.style.overflow='hidden';
   b.innerHTML=`<h3 style="font-size:24px">${C.esc(o.name)} <span class="mute" style="font-size:16px">${C.esc(o.code)}</span></h3><p class="mute">讀取資料中…</p>`;
   let r=o.rows;if(!r&&o.load)try{r=await o.load()}catch(e){}
+  if((o.unit||'元')==='元'&&C.liveRows)try{r=C.liveRows(o.code,r)}catch(e){}
   if(!r||r.length<30){b.innerHTML=`<h3 style="font-size:24px">${C.esc(o.name)} ${C.esc(o.code)}</h3><p class="mute">抓不到這檔股票的歷史資料。</p>${o.links||''}`;return}
-  const F=C.factors(r,o.extra||{}),c=r.map(z=>z[4]),L=c.length-1,p=c[L],ch=p-c[L-1];const sd=C.vol(r);const days=C.futDays(o.lastDate||r[L][0]);const cn=C.cone(p,sd,days),e=cn[cn.length-1];
+  const F=C.factors(r,o.extra||{}),c=r.map(z=>z[4]),L=c.length-1,p=c[L],ch=p-c[L-1];const sd=C.vol(r);const days=C.futDays((r&&r.liveDate)||o.lastDate||r[L][0]);const cn=C.cone(p,sd,days),e=cn[cn.length-1];
   const P=C.plans(r,F,o.unit||'元');
   b.innerHTML=`<div class="qv-head"><h3 style="font-size:26px">${C.esc(o.name)} <span class="mute" style="font-size:16px">${C.esc(o.code)}</span></h3>
-   <span class="num ${C.sg(ch)}" style="font-size:30px;font-weight:800">${C.px(p)}</span><span class="num ${C.sg(ch)}" style="font-weight:700">${C.pm(ch,2)}（${C.pm(ch/c[L-1]*100,2)}%）</span><span class="tag">判斷：${F.view}</span></div>
+   <span class="num ${C.sg(ch)}" style="font-size:30px;font-weight:800">${C.px(p)}</span><span class="num ${C.sg(ch)}" style="font-weight:700">${C.pm(ch,2)}（${C.pm(ch/c[L-1]*100,2)}%）</span><span class="tag">判斷：${F.view}</span>${r.live?`<span class="tag" style="color:var(--acc)">● 盤中即時 ${C.esc(r.live)}</span>`:""}</div>
    <div class="qv-chart" id="qvK"></div><div class="legend"><span><i style="background:#e0a800"></i>MA5</span><span><i style="background:#2f7de1"></i>MA20</span><span><i style="background:#9b51e0"></i>MA60</span><span><i style="background:var(--acc)"></i>未來 10 日預測區間</span></div>
    <div class="qv-grid"><div class="qv-box"><b class="up">利多因素（${F.bull.length}）</b><ul>${F.bull.map(t=>`<li>${C.esc(t)}</li>`).join('')||'<li class="mute">目前沒有明顯利多</li>'}</ul></div>
    <div class="qv-box"><b class="dn">利空因素（${F.bear.length}）</b><ul>${F.bear.map(t=>`<li>${C.esc(t)}</li>`).join('')||'<li class="mute">目前沒有明顯利空</li>'}</ul></div></div>
