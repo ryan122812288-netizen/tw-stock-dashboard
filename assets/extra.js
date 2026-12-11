@@ -428,10 +428,10 @@ const RULE={ov:{'先觀望':[4,1,'今天不建議新買隔日沖。真的要做�
   dt:{'先觀望':[4,1,'今天不建議當沖，盤勢容易來回洗。真的要做只挑 ★★★★ 以上 1 檔、小量。'],'中性':[4,2,'可以挑 ★★★★ 以上的做，最多 2 檔，一定要設停損、不留倉。'],'適合':[3,3,'波動和量都夠，可以做 ★★★ 以上，最多 3 檔，照停損走。'],'可以分批':[3,3,'可以做 ★★★ 以上，最多 3 檔。']}};
 function planPicks(k,live){const v=verdict(k),rule=RULE[k][v.l]||RULE[k]['中性'];const [minSt,maxN,adv]=rule;const I=live&&live.intra;const key=k==='ov'?'ro':'rd';const d=D();
   const raw=(I&&I[key]?adjust(I[key]):[]).map(x=>{if(x.av)return x;const st=(d.stocks||{})[x.c];if(!st||!st.r||st.r.length<25)return x;try{const f=forecast(x.c,st.r);if(f.score<=-.12)return{...x,st:Math.max(1,(x.st||1)-(k==='ov'?1:0)),fcNeg:true,why:(x.why||'')+(k==='ov'?'；走勢預估偏空，星等降一級':'；走勢預估偏空，只適合當天短打')};if(f.score>=.12)return{...x,why:(x.why||'')+'；走勢預估偏多'};}catch(e){}return x}).sort((a,b)=>(b.st||0)-(a.st||0)||(b.s||0)-(a.s||0));
-  return {v,minSt,maxN,adv,cand:raw.filter(x=>!x.av&&!x.lu&&(x.st||0)>=minSt).slice(0,maxN),best:raw.find(x=>!x.av&&!x.lu),lu:raw.filter(x=>x.lu&&!x.av).slice(0,3),has:!!(I&&I[key])}}
+  return {v,minSt,maxN,adv,cand:raw.filter(x=>!x.av&&!x.lu&&(x.st||0)>=minSt).slice(0,maxN),best:raw.find(x=>!x.av&&!x.lu),top:raw.filter(x=>!x.av&&!x.lu).slice(0,3),lu:raw.filter(x=>x.lu&&!x.av).slice(0,3),has:!!(I&&I[key])}}
 EX.planPicks=k=>planPicks(k,window.TWLIVE);
 function planCol(k,live,hm){const pp=planPicks(k,live);const v=pp.v,minSt=pp.minSt,adv=pp.adv;const d=D();
-  const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const md=(+today.slice(5,7))+'/'+(+today.slice(8,10));const night=((d.regime||{}).events||[]).find(e=>e[0]===today||new RegExp(md+'\\s*(晚上|晚間|深夜)').test(e[1])||(e[0]>today&&e[0]<=fdays(today,1)[0]&&/21:30|22:00|晚上/.test(e[1])&&!/\d+\/\d+/.test(e[1].replace(/（.*?）/,''))));
+  const today=new Date(Date.now()+480*60000).toISOString().slice(0,10);const md=(+today.slice(5,7))+'/'+(+today.slice(8,10));const night=((d.regime||{}).events||[]).filter(e=>{const m=e[1].match(/(\d+)\/(\d+)\s*(晚上|晚間|深夜)/);return !m||(+m[1]+'/'+(+m[2]))===md}).find(e=>(e[0]===today&&!/\d+\/\d+/.test(e[1]))||new RegExp(md+'\\s*(晚上|晚間|深夜)').test(e[1])||(e[0]>today&&e[0]<=fdays(today,1)[0]&&/21:30|22:00|晚上/.test(e[1])&&!/\d+\/\d+/.test(e[1].replace(/（.*?）/,''))));
   const I=live&&live.intra;const key=k==='ov'?'ro':'rd';const early=k==='ov'&&hm<750;const lu=pp.lu,cand=pp.cand,best=pp.best;
   const fcT=c=>{const st=(d.stocks||{})[c];if(!st||!st.r||st.r.length<25)return'';try{const f=forecast(c,st.r);const pu=f.path[4].pu;return ` · 5 日上漲機率 ${fmt(pu*100,0)}%`}catch(e){return''}};
   const row=x=>`<li><b><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button></b> <span class="mute">${esc(x.c)}${x.x==='otc'?' 上櫃':''}</span> <span style="color:#d97706">${'★'.repeat(x.st||0)}</span> ${px(x.p)} <span class="${sg(x.ch)}">${pm(x.ch,2)}%</span>
@@ -439,7 +439,7 @@ function planCol(k,live,hm){const pp=planPicks(k,live);const v=pp.v,minSt=pp.min
   let body='';
   if(!I||!I[key])body='<p class="note">盤中清單 09:00 開盤後才會出現。</p>';
   else{if(cand.length)body=`<p style="margin:6px 0 2px"><b>${early?'目前最有機會（12:30 後再確認，太早會變）':'今天可以考慮的'}</b></p><ol class="pl">${cand.map(row).join('')}</ol>`;
-    else body=`<p style="margin:6px 0"><b>目前沒有夠好的${NM[k]}標的（要 ${'★'.repeat(minSt)} 以上）。空手也是一種選擇。</b></p>${best?`<p class="s" style="margin:0 0 2px">最接近的是：</p><ol class="pl">${row(best)}</ol>`:''}`;
+    else body=`<p style="margin:6px 0"><b>目前沒有夠好的${NM[k]}標的（要 ${'★'.repeat(minSt)} 以上）。空手也是一種選擇。</b></p>${pp.top.length?`<p style="margin:4px 0 2px"><b>如果還是要做，系統排名前 ${pp.top.length} 名</b><span class="s">（還沒達到 ${'★'.repeat(minSt)} 門檻：資金用平常 1/3、只挑 1 檔、一定設停損）</span></p><ol class="pl">${pp.top.map(row).join('')}</ol>`:''}`;
     if(k==='ov'&&lu.length)body+=`<p class="s">鎖漲停的（排隊不一定買得到，隔天常開高）：${lu.map(x=>esc(x.n)).join('、')}</p>`}
   const warn=night&&k==='ov'?`<p class="s" style="color:#c2410c;font-weight:700">⚠ 今晚有 ${esc(night[1])}，留倉過夜風險比較高，資金再減半。</p>`:'';
   return `<div class="pc ${v.l==='先觀望'?'no':v.l==='中性'?'mid':'ok'}"><h3>${NM[k]}：<span class="lb2">${esc(v.l)}</span></h3><p style="margin:4px 0">${adv}</p>${warn}${body}
@@ -489,6 +489,7 @@ function renderPlan(j){const P=$('picks');if(!P)return;let box=$('plan');if(!box
   if(phase==='live')inner=`<div class="pgrid">${planCol('ov',j,hm)}${planCol('dt',j,hm)}</div>${yesterdayOv(j)}`;
   else if(phase==='closed')inner=`<div class="pgrid">${planCol('ov',j,810)}${planCol('dt',j,810)}</div><p class="s">上面是 13:30 收盤時的最後排名（收盤前有買的參考）。</p>`;
   else inner=nextPlan(j);
+  try{inner=invHTML(j,phase)+inner}catch(e){console.warn('inv',e)}
   box.innerHTML=`<div class="plan"><div class="ih"><h3>${title}</h3><span class="note" style="margin:0">${note}</span></div>${inner}
   <p class="s" style="margin:8px 0 0">這裡已經把「環境判斷、要避開的股票、星等、走勢預估、美股和重大事件」合在一起給一個答案；下面的清單是完整排名。都只是條件和機率，不是保證，停損一定要設。</p></div>`;try{nightBoard()}catch(e){console.warn('nb',e)}}
 function sysStatus(){const top=document.querySelector('#twView .band.top .wrap');if(!top)return;let el=$('sysStatus');if(!el){el=document.createElement('div');el.id='sysStatus';el.className='note';el.style.cssText='margin:8px 0 0;font-size:13px';const h=top.querySelector('h1');(h&&h.parentElement?h.parentElement:top).appendChild(el)}
@@ -540,6 +541,26 @@ EX.init=function(d){window.TWD=d;if(window.SC)SC.onQuickChart=EX.onQuickChart;
   setInterval(async()=>{try{if(document.hidden)return;const j=await fetch('data/data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if(j.updated&&window.TWD&&j.updated!==window.TWD.updated){const busy=document.querySelector('.qv-wrap.on,#modal.on,#chatBox:not([hidden]) input:focus');if(busy)return;sessionStorage.setItem('tw-y',String(scrollY));location.reload()}}catch(e){}},300000);
   try{const y=sessionStorage.getItem('tw-y');if(y){sessionStorage.removeItem('tw-y');setTimeout(()=>scrollTo(0,+y),600)}}catch(e){}setInterval(()=>{const t=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*60000);const m=t.getHours()*60+t.getMinutes();if(t.getDay()>0&&t.getDay()<6&&m>=540&&m<=820)pullMis()},60000);
 };
+/* ---------- 明天大盤偏空 → 反一（00632R）隔日沖 ---------- */
+function invHTML(j,phase){const d=D(),V=d.inv;if(!V||!V.t)return'';const n=twNow();
+  const liveToday=j&&j.ix&&j.t&&j.t.slice(0,10)===n.iso&&j.ix.p&&j.ix.y;const r=liveToday?(j.ix.p/j.ix.y-1)*100:V.today.r;
+  const bk=r<=-3?'A':r<=-1.5?'B':r<=-.5?'C':r<.5?'F':r<1.5?'D':'E';const tr=V.today.tr;
+  const S=(V.t[bk+'|'+tr]&&V.t[bk+'|'+tr][0]>=25)?V.t[bk+'|'+tr]:V.t[bk];if(!S)return'';
+  const p0=(S[1]*S[0]+V.pDown*10)/(S[0]+10);let pd=p0,mean=S[2],usTxt='';
+  const X=typeof usX==='function'?usX():null;const ref=twLastClose();
+  if(X&&X.k!=='none'&&window.USLIVE&&USLIVE.day>=ref&&d.usb&&d.usb.m&&d.usb.m['^SOX']){const bo=d.usb.m['^SOX'][3],x=X.x['^SOX'];pd=1-Phi(PhiInv(1-p0)+bo*x/Math.max(.6,V.sd));mean=S[2]+bo*x;usTxt=`，再加上${esc(X.src)}`}
+  const pdC=Math.min(.9,Math.max(.1,pd));const trT={up:'大盤在往上的 20 日線之上',dn:'大盤在往下的 20 日線之下',mx:'大盤在 20 日線附近'}[tr]||'';
+  const bkT={A:'大跌 3% 以上',B:'跌 1.5–3%',C:'跌 0.5–1.5%',F:'漲跌不到 0.5%',D:'漲 0.5–1.5%',E:'漲 1.5% 以上'}[bk];
+  const base=`今天大盤 <b class="${sg(r)}">${pm(r,2)}%</b>（${bkT}、${trT}）。過去 3 年一樣的情況有 ${S[0]} 次，隔天大盤下跌 <b>${Math.round(S[1]*100)}%</b>、平均 <span class="${sg(S[2])}">${pm(S[2],2)}%</span>${usTxt}，系統估明天大盤<b>下跌機率 ${Math.round(pdC*100)}%</b>。`;
+  const c632=(d.close||{})['00632R'];const est=c632&&liveToday?c632*(1-r/100):c632;
+  const tagT=phase==='live'?'收盤前（13:15–13:25）':'明天收盤前（若情況沒變）';
+  if(pdC>=.56)return `<div class="pc no" style="margin-bottom:10px"><h3>📉 明天大盤偏空：反一隔日沖可以考慮</h3><p style="margin:4px 0">${base}</p>
+    <ol class="pl"><li><b><button class="nm-btn" data-q="00632R">元大台灣50反1</button></b> <span class="mute">00632R</span> <span style="color:#d97706">${'★'.repeat(pdC>=.65?4:3)}</span> ${est?'約 '+px(est):''}
+    <div>${tagT}買、明天 09:00–09:30 賣；明天大盤若開高 0.8% 以上（反一開低 0.8% 以上）就直接停損出場</div><div class="s">反一跟台灣 50 每天反向，大盤跌 1% 它約漲 1%。ETF 證交稅 0.1%，比個股便宜。只適合短抱，放久了會因為每天重新平衡而耗損。</div></li></ol>
+    <p class="s" style="margin:4px 0 0">這時候做多的隔日沖要更保守；手上有多單也可以用反一避險。</p></div>`;
+  if(pdC<=.40)return `<div class="pc ok" style="margin-bottom:10px"><h3>📈 明天大盤偏多：不適合反一</h3><p style="margin:4px 0">${base}反一隔日沖勝算低，${r<=-1.5?'大跌後隔天反彈的機會比較大，別追空。':'做多的隔日沖比較有利。'}</p></div>`;
+  return `<div class="pc mid" style="margin-bottom:10px"><h3>⚖ 明天大盤方向不明顯：反一先不做</h3><p style="margin:4px 0">${base}機率太接近一半，反一隔日沖沒有優勢。${r<=-3?'大跌後常常會來回震盪，追空容易被軋。':''}</p></div>`}
+
 /* ---------- 明天每檔情境（跟美股即時連動） ---------- */
 const PhiInv=p=>{p=Math.min(.999,Math.max(.001,p));let lo=-6,hi=6;for(let i=0;i<50;i++){const m=(lo+hi)/2;Phi(m)<p?lo=m:hi=m}return(lo+hi)/2};
 function twLastClose(){const n=twNow();const tr=n.wd>=1&&n.wd<=5&&!HOL.has(n.iso);return tr&&n.hm>=810?n.iso:(D().asof||n.iso)}
