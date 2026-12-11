@@ -1,5 +1,5 @@
 /* 離線快取：網頁、程式、資料都先抓最新，抓不到（離線）才用上次的；外部圖表元件用快取 */
-const V='v21';const SHELL=['./','./index.html','./assets/common.js','./assets/extra.js','./assets/pro.js','./assets/us_live.js','./manifest.webmanifest','./icons/icon-192.png',
+const V='v22';const SHELL=['./','./index.html','./assets/common.js','./assets/extra.js','./assets/pro.js','./assets/us_live.js','./manifest.webmanifest','./icons/icon-192.png',
  'https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL).catch(()=>{})));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))));self.clients.claim()});
