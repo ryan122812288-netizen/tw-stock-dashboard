@@ -314,12 +314,17 @@ def main():
     print("universe", len(codes))
     setup_branch()
     first = True
+    last_ix = {}
     while True:
         t0 = time.time()
         try:
             Q = quotes(codes)
             if Q:
                 ix = Q.get("t00") or {}
+                if ix.get("p") and ix.get("y"):
+                    last_ix = ix
+                elif last_ix:
+                    ix = dict(last_ix, stale=True)
                 obj = {"t": U.now_tw().strftime("%Y-%m-%d %H:%M:%S"), "q": {c: v for c, v in Q.items()}, "ix": ix, "intra": compute(D, Q)}
                 HIST.append((time.time(), {c: (v.get("p"), v.get("v") or 0) for c, v in Q.items()}, ix.get("p")))
                 del HIST[:-3]
