@@ -24,6 +24,7 @@ function loadLib(src){return new Promise(r=>{const s=document.createElement('scr
 
 /* ---------- 樣式 ---------- */
 const st=document.createElement('style');st.textContent=`
+#aiSync{position:fixed;right:18px;bottom:84px;z-index:9000;min-height:48px;padding:0 18px;border-radius:99px;border:2px solid var(--ink,#111);background:var(--bg,#fff);color:var(--ink,#111);font:800 16px/1 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.2);cursor:pointer}#aiSync[disabled]{opacity:.75;cursor:wait}#aiSyncMsg{position:fixed;right:18px;bottom:140px;z-index:9000;max-width:300px;padding:10px 14px;border-radius:12px;background:var(--bg,#fff);color:var(--ink,#111);border:1px solid rgba(128,128,128,.4);font:14px/1.5 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.2)}
 #aiFab{position:fixed;right:18px;bottom:18px;z-index:9000;min-height:56px;padding:0 20px;border-radius:99px;border:0;background:var(--ink,#111);color:var(--bg,#fff);font:800 17px/1 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3);cursor:pointer}
 #aiPanel{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);z-index:9001;background:var(--bg,#fff);color:var(--ink,#111);border-left:2px solid var(--ink,#111);display:none;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
 #aiPanel.on{display:flex}
@@ -261,7 +262,29 @@ async function loadChat(){try{HIST=JSON.parse(localStorage.getItem('ai-chat-v2')
 function offline(){$('aiOff').hidden=false;$('aiOff').innerHTML=`要和 AI 對話，請在 Claude 裡打開這個網站：<a href="${ART}" target="_blank" rel="noopener">在 Claude 打開 AI 分析師 ↗</a>。這裡還是可以看 K 線相似型態預測和本週走勢。`}
 
 /* ---------- 面板 ---------- */
-function buildPanel(){const fab=document.createElement('button');fab.id='aiFab';fab.textContent='🤖 問 AI';fab.onclick=()=>openPanel();document.body.appendChild(fab);
+
+/* ---------- 立即更新按鈕：叫後台同步最新即時股價 ---------- */
+const SYNC_TRIG='trig_01V53Bhnn4mUw1aQvVAomYKY';
+function syncMsg(t,ms){let m=document.getElementById('aiSyncMsg');if(!t){m&&m.remove();return}if(!m){m=document.createElement('div');m.id='aiSyncMsg';document.body.appendChild(m)}m.textContent=t;clearTimeout(syncMsg._t);if(ms)syncMsg._t=setTimeout(()=>m.remove(),ms)}
+async function stampGet(){try{if(!DB){await dbInit()}if(!DB)return null;const sn=await DB.doc('live/stamp').get();return sn.exists?sn.data():null}catch(e){return null}}
+async function applyFresh(st){try{if(window.pullLive)await pullLive()}catch(e){}try{window.USPULL&&await USPULL()}catch(e){}try{window.__twRefresh&&__twRefresh()}catch(e){}
+  const tw=(window.TWLIVE||{}).t;return !st||!st.tw||String(tw)===String(st.tw)}
+async function doSync(btn){btn.disabled=true;const old=btn.textContent;btn.textContent='⏳ 後台更新中…';
+  const done=(t,ms)=>{btn.disabled=false;btn.textContent=old;syncMsg(t,ms)};
+  let mcp=null;try{mcp=window.claude&&claude.use?await claude.use('mcp'):null}catch(e){}
+  if(!mcp){done('這個畫面沒辦法叫後台（需要在 Claude 裡開這個網頁並允許連接）。即時股價請看 GitHub 網站，它每分鐘自動更新。',12000);return}
+  const before=await stampGet();
+  try{const srv=await mcp.server('Claude Code Remote');await srv.fire_trigger({trigger_id:SYNC_TRIG})}
+  catch(e){done('叫後台失敗：'+(e&&(e.message||e.code)||e)+'。可以稍後再按一次。',12000);return}
+  syncMsg('已請後台抓最新的台股、美股即時報價，大約 2～4 分鐘，抓好會自動換上，你可以繼續看。');
+  const t0=Date.now();
+  const tick=async()=>{const st=await stampGet();if(st&&st.done&&(!before||st.done!==before.done)){const ok=await applyFresh(st);
+      done(ok?`✅ 已更新：台股報價 ${st.tw||'—'}、美股 ${st.us||'—'}`:`✅ 後台已抓好（台股 ${st.tw||'—'}），請重新整理網頁（電腦按 F5，手機往下拉）就會看到最新數字。`,ok?8000:0);return}
+    if(Date.now()-t0>8*60e3){done('等了 8 分鐘還沒完成，後台可能在排隊。稍後再按一次，或看 GitHub 網站的即時報價。',15000);return}
+    syncMsg(`後台更新中…已等 ${Math.round((Date.now()-t0)/1000)} 秒（通常 2～4 分鐘）`);setTimeout(tick,15000)};
+  setTimeout(tick,20000)}
+function buildSync(){if(document.getElementById('aiSync')||/github\.io$/.test(location.hostname))return;const b=document.createElement('button');b.id='aiSync';b.textContent='🔄 立即更新';b.title='叫後台抓最新即時股價';b.onclick=()=>doSync(b);document.body.appendChild(b)}
+function buildPanel(){buildSync();const fab=document.createElement('button');fab.id='aiFab';fab.textContent='🤖 問 AI';fab.onclick=()=>openPanel();document.body.appendChild(fab);
   const p=document.createElement('aside');p.id='aiPanel';p.setAttribute('aria-label','AI 分析師');
   p.innerHTML=`<div class="ah"><h3>🤖 AI 分析師</h3><label style="font-size:13px;display:flex;gap:4px;align-items:center"><input type="checkbox" id="aiDeep">深度</label><button id="aiClr">清除對話</button><button id="aiX" aria-label="關閉">✕</button></div>
   <div class="tabs"><button data-t="chat" aria-pressed="true">對話</button><button data-t="mem" aria-pressed="false">記憶與成績單</button></div>
