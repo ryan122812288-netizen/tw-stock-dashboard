@@ -392,7 +392,7 @@ window.USK=window.USK||null;
 
 
 /* ---------- 📊 獨立分析師（不用 Claude，GitHub 伺服器每次更新把全部股票照規則分析） ---------- */
-let INDIE=null,indieP=null;
+let INDIE=null,indieP=null;window.AIREADY=()=>!!INDIE;
 function loadIndie(){return indieP||(indieP=(async()=>{for(const u of['data/indie.json','https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/indie.json']){try{const r=await fetch(u+'?t='+Math.floor(Date.now()/6e5));if(r.ok){INDIE=await r.json();return INDIE}}catch(e){}}INDIE={stocks:{},us:{}};return INDIE})())}
 function claudeFresh(v){if(!v)return false;const m=v.made||(VIEW&&VIEW.made);const t=Date.parse(String(m).replace(' ','T')+':00+08:00');return !t||Date.now()-t<30*36e5}
 function indieOf(code){return INDIE&&(isUS(code)?(INDIE.us||{})[code]:(INDIE.stocks||{})[code])}
@@ -568,7 +568,7 @@ function buildWeek(){if(!A||$('aiWeek'))return;const tv=$('twView');const hd=tv&
   $('aiAskIx').onclick=()=>ask('請看加權指數的 K 線和相似型態模型，預測未來 10 個交易日每天的收盤和區間，說明理由並畫出來。','TAIEX')}
 
 /* ---------- 啟動 ---------- */
-window.AIVIEW=()=>VIEW;async function boot(){loadIndie();buildPanel();loadLocal();renderMem();
+window.AIVIEW=()=>VIEW;async function boot(){loadIndie().then(()=>{try{window.__twRefresh&&__twRefresh()}catch(e){}});buildPanel();loadLocal();renderMem();
   try{const r=await fetch('data/ai/d.json?t='+Date.now(),{cache:'no-cache'});if(r.ok)A=await r.json()}catch(e){}
   if(!A)try{const r=await fetch(RAWAI+'d.json?t='+Date.now());if(r.ok)A=await r.json()}catch(e){}
   try{const r=await fetch('data/ai/view.json?t='+Date.now(),{cache:'no-cache'});if(r.ok)VIEW=await r.json()}catch(e){}

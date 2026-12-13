@@ -51,7 +51,7 @@ if len(kdays) >= 30:
             names.setdefault(c, v[5])
     for c, v in C[last].items():
         amt_last[c] = v[6] if len(v) > 6 else 0
-    KALL = {c: r for c, r in KALL.items() if len(r) >= 20 and (c[:2] != "00" or c in ("0050", "00632R", "00631L", "006208", "0056")) and len(c) <= 6}
+    KALL = {c: r for c, r in KALL.items() if len(r) >= 20 and len(c) <= 6}
     print("kcache days", len(days), "stocks", len(KALL))
 else:
     bt_dir = os.path.join(DATA, "bt")
