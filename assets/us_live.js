@@ -14,7 +14,7 @@ let L=null,apiOff=0;
 function etNow(){const s=new Date().toLocaleString('en-US',{timeZone:'America/New_York',hour12:false});const d=new Date(s);return{wd:d.getDay(),hm:d.getHours()*60+d.getMinutes(),iso:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}}
 window.USTRYAPPLY=tryApply;function tryApply(){const j=window.USLIVE,s0=session();if(j&&(s0==='live'||s0==='post')&&window.USAPPLY&&window.USD&&j.q&&(Date.now()-Date.parse(j.t.replace(' ','T')+'+08:00'))<20*60e3){try{USAPPLY(j)}catch(e){console.warn(e)}}}
 function session(){const e=etNow();const wk=e.wd>=1&&e.wd<=5;if(!wk)return'off';return e.hm<240?'night':e.hm<570?'pre':e.hm<960?'live':e.hm<1200?'post':'night'}
-async function pull(){let j=null;
+window.USPULL=()=>pull();async function pull(){let j=null;
   if(Date.now()>apiOff){try{const r=await fetch(API,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-cache'});if(r.ok)j=await r.json();else if(r.status===403||r.status===429)apiOff=Date.now()+900000}catch(e){}}
   if(!j){try{j=await fetch(RAW+'?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}
   if(!j){try{j=await fetch('data/us_live.json?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}
