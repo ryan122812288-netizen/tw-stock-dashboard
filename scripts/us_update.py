@@ -16,7 +16,13 @@ UNIVERSE = CFG.get("us_universe") or (
     "AAPL MSFT NVDA AMZN GOOGL META AVGO TSLA BRK-B JPM LLY V UNH XOM MA COST HD PG JNJ WMT NFLX ABBV BAC CRM ORCL CVX KO "
     "MRK AMD PEP TMO ADBE CSCO LIN ACN MCD ABT WFC DHR TXN QCOM INTU AMGN IBM GE CAT PM NOW ISRG AMAT UNP SPGI GS MS BKNG "
     "HON LOW RTX BLK PFE T VZ NEE SBUX MU LRCX ADI KLAC PANW SNPS CDNS MRVL ASML TSM ARM SMCI DELL ANET PLTR UBER ABNB "
-    "SHOP COIN MSTR INTC DIS NKE BA PYPL CMG DE ADP MDLZ GILD REGN VRTX ZS CRWD DDOG SNOW NET MELI ANT SPCX").split()
+    "SHOP COIN MSTR INTC DIS NKE BA PYPL CMG DE ADP MDLZ GILD REGN VRTX ZS CRWD DDOG SNOW NET MELI ANT SPCX "
+    # 擴充：常見熱門股與 ETF，讓自選股可以加更多
+    "TMUS CMCSA NFLX SPOT EA TTWO RBLX ROKU SNAP PINS TTD HOOD SOFI AFRM UPST XYZ RIVN LCID NIO XPEV LI BABA PDD JD BIDU SE CPNG "
+    "DKNG ZM DOCU TWLO MDB TEAM WDAY HUBS PATH AI IONQ RGTI QBTS SOUN RKLB ASTS LUNR ACHR JOBY OKLO SMR CEG VST GEV ETN VRT CLS "
+    "COHR LITE CIEN ON NXPI MCHP STX WDC HPE NTAP TER MPWR GFS UMC ASX AMKR NVO AZN MRNA DXCM CVS CI SCHW C USB AXP COF KKR BX "
+    "LMT NOC GD AVAV KTOS OXY SLB COP EOG FCX NEM AA NUE F GM TM RACE HLT MAR CCL RCL DAL UAL LULU "
+    "GLD SLV TLT SMH SOXX IWM DIA ARKK TQQQ SQQQ SOXL TSLL NVDL").split()
 WATCH = CFG.get("us_watch", ["NVDA", "AAPL", "MSFT", "TSM", "AMD", "AVGO", "MU", "GOOGL", "META", "AMZN", "TSLA", "SPY", "QQQ"])
 INDEX = [["^GSPC", "標普 500"], ["^IXIC", "那斯達克"], ["^DJI", "道瓊工業"], ["^SOX", "費城半導體"], ["^RUT", "羅素 2000"],
          ["^VIX", "VIX 恐慌指數"], ["^TNX", "美債 10 年殖利率"], ["DX-Y.NYB", "美元指數"], ["GC=F", "黃金"], ["CL=F", "原油"], ["BTC-USD", "比特幣"]]
@@ -30,7 +36,23 @@ NAMES = {"AAPL": "蘋果", "MSFT": "微軟", "NVDA": "輝達", "AMZN": "亞馬�
          "UBER": "Uber", "COIN": "Coinbase", "DIS": "迪士尼", "NKE": "Nike", "BA": "波音", "PYPL": "PayPal", "AMAT": "應用材料", "LRCX": "科林研發",
          "KLAC": "科磊", "SMCI": "美超微", "DELL": "戴爾", "ANET": "Arista", "IBM": "IBM", "GS": "高盛", "MS": "摩根士丹利", "PFE": "輝瑞",
          "SBUX": "星巴克", "TXN": "德州儀器", "MRVL": "邁威爾", "PANW": "Palo Alto", "CRWD": "CrowdStrike", "MSTR": "Strategy", "ANT": "Anthropic",
-         "SPCX": "SpaceX", "SPY": "標普 500 ETF", "QQQ": "那斯達克 100 ETF", "SHOP": "Shopify", "ABNB": "Airbnb", "SNOW": "Snowflake", "NET": "Cloudflare"}
+         "SPCX": "SpaceX", "TMUS": "T-Mobile", "CMCSA": "康卡斯特", "SPOT": "Spotify", "EA": "藝電", "TTWO": "Take-Two", "RBLX": "Roblox", "ROKU": "Roku",
+         "SNAP": "Snap", "PINS": "Pinterest", "TTD": "The Trade Desk", "HOOD": "Robinhood", "SOFI": "SoFi", "AFRM": "Affirm", "UPST": "Upstart", "XYZ": "Block",
+         "RIVN": "Rivian", "LCID": "Lucid", "NIO": "蔚來", "XPEV": "小鵬", "LI": "理想汽車", "BABA": "阿里巴巴", "PDD": "拼多多", "JD": "京東", "BIDU": "百度",
+         "SE": "Sea", "CPNG": "Coupang", "DKNG": "DraftKings", "ZM": "Zoom", "DOCU": "DocuSign", "TWLO": "Twilio", "MDB": "MongoDB", "TEAM": "Atlassian",
+         "WDAY": "Workday", "HUBS": "HubSpot", "PATH": "UiPath", "AI": "C3.ai", "IONQ": "IonQ", "RGTI": "Rigetti", "QBTS": "D-Wave", "SOUN": "SoundHound",
+         "RKLB": "Rocket Lab", "ASTS": "AST SpaceMobile", "LUNR": "Intuitive Machines", "ACHR": "Archer", "JOBY": "Joby", "OKLO": "Oklo", "SMR": "NuScale",
+         "CEG": "Constellation", "VST": "Vistra", "GEV": "GE Vernova", "ETN": "伊頓", "VRT": "Vertiv", "CLS": "Celestica", "COHR": "Coherent", "LITE": "Lumentum",
+         "CIEN": "Ciena", "ON": "安森美", "NXPI": "恩智浦", "MCHP": "微芯", "STX": "希捷", "WDC": "威騰", "HPE": "慧與", "NTAP": "NetApp", "TER": "泰瑞達",
+         "MPWR": "芯源", "GFS": "格芯", "UMC": "聯電 ADR", "ASX": "日月光 ADR", "AMKR": "艾克爾", "NVO": "諾和諾德", "AZN": "阿斯特捷利康", "MRNA": "莫德納",
+         "DXCM": "德康", "CVS": "CVS", "CI": "信諾", "SCHW": "嘉信", "C": "花旗", "USB": "美國合眾銀行", "AXP": "美國運通", "COF": "第一資本", "KKR": "KKR",
+         "BX": "黑石", "LMT": "洛克希德馬丁", "NOC": "諾斯洛普", "GD": "通用動力", "AVAV": "AeroVironment", "KTOS": "Kratos", "OXY": "西方石油", "SLB": "斯倫貝謝",
+         "COP": "康菲", "EOG": "EOG", "FCX": "自由港", "NEM": "紐蒙特", "AA": "美國鋁業", "NUE": "紐柯鋼", "F": "福特", "GM": "通用汽車", "TM": "豐田",
+         "RACE": "法拉利", "HLT": "希爾頓", "MAR": "萬豪", "CCL": "嘉年華", "RCL": "皇家加勒比", "DAL": "達美航空", "UAL": "聯合航空", "LULU": "Lululemon",
+         "GLD": "黃金 ETF", "SLV": "白銀 ETF", "TLT": "20 年美債 ETF", "SMH": "半導體 ETF", "SOXX": "費半 ETF", "IWM": "羅素 2000 ETF", "DIA": "道瓊 ETF",
+         "ARKK": "方舟創新 ETF", "TQQQ": "3 倍做多那斯達克", "SQQQ": "3 倍做空那斯達克", "SOXL": "3 倍做多半導體", "TSLL": "2 倍做多特斯拉", "NVDL": "2 倍做多輝達",
+         "INTC": "英特爾", "CRWD": "CrowdStrike", "ZS": "Zscaler", "DDOG": "Datadog", "MELI": "MercadoLibre", "VRTX": "福泰製藥", "GILD": "吉利德", "REGN": "再生元",
+         "SPY": "標普 500 ETF", "QQQ": "那斯達克 100 ETF", "SHOP": "Shopify", "ABNB": "Airbnb", "SNOW": "Snowflake", "NET": "Cloudflare"}
 TW_LINK = {"NVDA": "台積電、鴻海、廣達、緯創、緯穎", "AMD": "台積電、日月光、緯創", "AVGO": "台積電、ASIC 設計服務", "MU": "南亞科、華邦電",
            "AAPL": "鴻海、大立光、台積電、和碩", "TSM": "台積電", "MSFT": "廣達、緯穎（雲端伺服器）", "GOOGL": "廣達、緯穎、台積電（TPU）",
            "META": "廣達、緯穎", "AMZN": "緯穎、廣達", "TSLA": "和大、貿聯、台達電", "ASML": "台積電（設備）", "ARM": "台積電、聯發科",
@@ -213,6 +235,11 @@ def main():
         d = full.get(s_) or RAW.get(s_)
         if d:
             out["ohlc"][s_] = [[x[0], round(x[1], 2), round(x[2], 2), round(x[3], 2), round(x[4], 2), x[5]] for x in d["rows"][-130:]]
+    allk = {}
+    for s_, d in RAW.items():
+        if d and d.get("rows"):
+            allk[s_] = [NAMES.get(s_, d.get("name") or s_), [[x[0], round(x[1], 2), round(x[2], 2), round(x[3], 2), round(x[4], 2), x[5]] for x in d["rows"][-130:]]]
+    U.save(os.path.join(U.DATA, "us_k.json"), allk)
     out["analysis"] = {x["c"]: auto_text(x) for x in Ulist if x["c"] in WATCH}
     out.setdefault("asof", "")
     print("news…")

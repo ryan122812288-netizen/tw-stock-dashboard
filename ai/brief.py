@@ -121,7 +121,13 @@ def fund(code, name):
 
 picks = D.get("picks") or {}
 targets = []
-for c in (D.get("watch") or []) + list((D.get("stocks") or {}).keys()):
+_UW0 = {}
+try:
+    if os.environ.get("USER_WATCH") and os.path.exists(os.environ["USER_WATCH"]):
+        _UW0 = L(os.environ["USER_WATCH"])
+except Exception:  # noqa: BLE001
+    pass
+for c in list(_UW0.get("tw") or []) + (D.get("watch") or []) + list((D.get("stocks") or {}).keys()):
     targets.append(c)
 for k in ("ov", "dt", "lt"):
     targets += [x["c"] for x in (picks.get(k) or [])[:10]]
@@ -196,11 +202,24 @@ brief["跨市場"] = {"說明": "收盤值、當日%、近20日%；即時來自�
                  "美股盤中時間": UL.get("t"), "美股盤中階段": (UL.get("intra") or {}).get("phase")}
 
 # ---------- 美股個股 ----------
+UK = {}
+try:
+    UK = L(os.path.join(repo, "data", "us_k.json"))
+except Exception:  # noqa: BLE001
+    pass
+UW = {}
+try:
+    if os.environ.get("USER_WATCH") and os.path.exists(os.environ["USER_WATCH"]):
+        UW = L(os.environ["USER_WATCH"])
+except Exception:  # noqa: BLE001
+    pass
+
+
 def us_stock(c):
-    rows = ((U.get("stocks") or {}).get(c) or {}).get("r") or (U.get("ohlc") or {}).get(c)
+    rows = ((U.get("stocks") or {}).get(c) or {}).get("r") or (U.get("ohlc") or {}).get(c) or (UK.get(c) or [None, None])[1]
     if not rows or len(rows) < 25:
         return None
-    nm = ((U.get("stocks") or {}).get(c) or {}).get("n") or ((U.get("all") or {}).get(c) or {}).get("n") or c
+    nm = ((U.get("stocks") or {}).get(c) or {}).get("n") or ((U.get("all") or {}).get(c) or {}).get("n") or (UK.get(c) or [c])[0]
     cl = [r[4] for r in rows]
     sc = (U.get("all") or {}).get(c) or {}
     lq = (UL.get("q") or {}).get(c)
@@ -238,7 +257,7 @@ def us_stock(c):
             "系統看法": ((U.get("analysis") or {}).get(c) or {}).get("sum"), "相關新聞": [{"時間": n[0], "情緒": n[1], "標題": n[2]} for n in nw]}
 
 
-ut = list((U.get("stocks") or {}).keys())
+ut = list(UW.get("us") or []) + list((U.get("stocks") or {}).keys())
 for k in ("dt", "sw", "lt"):
     ut += [x["c"] for x in ((U.get("picks") or {}).get(k) or [])[:8]]
 for k in ("dt", "sw", "hot"):
@@ -251,7 +270,7 @@ for c in ut:
     x = us_stock(c)
     if x:
         US.append(x)
-brief["美股個股"] = US[:30]
+brief["美股個股"] = US[:max(30, len(UW.get("us") or []) + 10)]
 brief["匯率台幣"] = (D.get("usx") or {}).get("fx")
 # ---------- 自我檢討：上次預測 vs 實際（讓分析師從錯誤學習） ----------
 PV = os.environ.get("PREV_VIEW") or ""
