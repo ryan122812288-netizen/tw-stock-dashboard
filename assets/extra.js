@@ -384,7 +384,7 @@ function fcEvents(c,f,E){const d=f.us?{regime:(D()||{}).regime}:D();const ev={};
   return ev}
 function hitP(p,lvl,mu,sd,T){if(!lvl||!p)return null;const a=Math.abs(Math.log(lvl/p));if(a<1e-6)return 1;const m=(lvl>p?1:-1)*mu,s=sd*Math.sqrt(T);const v=Phi((m*T-a)/s)+Math.exp(Math.min(50,2*m*a/(sd*sd)))*Phi((-a-m*T)/s);return Math.max(0,Math.min(.99,v))}
 function touch5(f,lvl){return hitP(f.p,lvl,f.mu,f.sd,5)||0}
-function fcHTML(f,E){const ev=fcEvents(f.c,f,E);const P=f.path;const pick=[0,4,9,19].map(i=>[i,P[i]]);
+function fcHTML(f,E){const ev=fcEvents(f.c,f,E);const P=f.path;const pick=(f.ai?[0,1,2,3,4,5,6,7,8,9]:[0,1,2,3,4,9,19]).map(i=>[i,P[i]]);
   const PV=f.PT?patVerdict(f.PT):null;const lean=PV?[PV[0],PV[1]]:f.score>=.35?['up','偏多']:f.score>=.12?['up','略偏多']:f.score<=-.35?['dn','偏空']:f.score<=-.12?['dn','略偏空']:['','中性'];
   const e20=P[19];const exp20=(e20.m/f.p-1)*100;
   const pros=f.F.filter(x=>x.v>.15).sort((a,b)=>b.v*b.w-a.v*a.w).slice(0,4),cons=f.F.filter(x=>x.v<-.15).sort((a,b)=>a.v*a.w-b.v*b.w).slice(0,4);
@@ -392,17 +392,19 @@ function fcHTML(f,E){const ev=fcEvents(f.c,f,E);const P=f.path;const pick=[0,4,9
   const tl=f.days.slice(0,20).map((s,i)=>{const x=P[i];const e=ev[s]||[];if(i>=5&&!e.length&&i!==9&&i!==19)return'';return `<li><span class="d">${mdS(s)}（${wd(s)}）</span><span>預估 ${px(x.l1)}–${px(x.u1)}（中間值 ${px(x.m)}）${e.map(z=>`<div class="s"${z[1]==='k'?' style="color:var(--ink)"':''}>• ${esc(z[0])}</div>`).join('')}</span></li>`}).join('');
   const patH=f.PT?patHTML(f.PT):'';
   const nH=f.us?'':nightHTML(f.c);
-  return `<div class="fccard">${nH}${patH}<h4${patH?' style="margin-top:12px"':''}>走勢預估（未來 20 個交易日）<span class="xt ${lean[0]==='up'?'g':lean[0]==='dn'?'r':''}" style="margin-left:6px">${lean[1]}</span></h4>
-  <p style="margin:4px 0 8px">${f.PT?'依上面的型態機率（假設大盤持平）推算，':'綜合判斷'} 20 天後中間值約 <b>${px(e20.m)}</b>（<span class="${sg(exp20)}">${pm(exp20,1)}%</span>），大概 2/3 機率落在 <b>${px(e20.l1)} – ${px(e20.u1)}</b>；上漲機率約 <b class="${e20.pu>=.5?'up':'dn'}">${fmt(e20.pu*100,0)}%</b>。圖上紫色虛線是預估中間路線，淡紫色是 2/3 機率區間。</p>
-  <div class="scroll"><table><thead><tr><th>時間</th><th class="n">預估中間值</th><th class="n">2/3 機率區間</th><th class="n">95% 區間</th><th class="n">比現在高的機率</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<div class="fccard">${nH}${patH}<h4 style="font-size:20px;${patH?'margin-top:12px':''}">🔮 預測未來走勢（圖上<span style="color:#ff7a00">橘色粗線</span>）<span class="xt ${lean[0]==='up'?'g':lean[0]==='dn'?'r':''}" style="margin-left:6px">${lean[1]}</span></h4>
+  <p style="margin:4px 0 8px">${f.ai?'用 K 線相似型態模型（全市場最像的 80 段走勢＋大盤 3 年相似型態）預測：10 天後約 <b>'+px(P[9].m)+'</b>（<span class="'+sg(P[9].m-f.p)+'">'+pm((P[9].m/f.p-1)*100,1)+'%</span>），上漲機率 <b>'+fmt(P[9].pu*100,0)+'%</b>。':''}${f.PT&&!f.ai?'依上面的型態機率（假設大盤持平）推算，':''} 20 天後中間值約 <b>${px(e20.m)}</b>（<span class="${sg(exp20)}">${pm(exp20,1)}%</span>），大概 2/3 機率落在 <b>${px(e20.l1)} – ${px(e20.u1)}</b>；上漲機率約 <b class="${e20.pu>=.5?'up':'dn'}">${fmt(e20.pu*100,0)}%</b>。K 線圖上<b style="color:#ff7a00">橘色粗線</b>就是預測的未來走勢（每個點是一天，有標價格），灰色虛線是 2/3 機率會落在的範圍。下面表格是每一天的預測。</p>
+  <div class="scroll"><table><thead><tr><th>哪一天</th><th class="n">預測收盤</th><th class="n">2/3 機率區間</th><th class="n">95% 區間</th><th class="n">比現在高的機率</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${f.PT?'<p class="s" style="margin:8px 0 0">其他參考（技術面、籌碼面）：</p>':''}<div class="fcgrid"><div><b class="up">偏多的理由</b><ul>${pros.map(x=>`<li>${esc(x.txt)}</li>`).join('')||'<li class="mute">沒有明顯的</li>'}</ul></div><div><b class="dn">偏空的理由</b><ul>${cons.map(x=>`<li>${esc(x.txt)}</li>`).join('')||'<li class="mute">沒有明顯的</li>'}</ul></div></div>
   <p class="s" style="margin:6px 0">20 天內碰到 ${f.lv.t1?`目標 ${px(f.lv.t1)} 的機率約 ${fmt((f.pT1||0)*100,0)}%、`:''}${f.lv.stop?`跌破停損 ${px(f.lv.stop)} 約 ${fmt((f.pStop||0)*100,0)}%`:''}。</p>
   <h4 style="margin-top:10px">每個時間點會發生什麼</h4><ul class="fctl">${tl}</ul>
   <p class="s" style="margin:6px 0 0">${f.us?`價格單位是美元（20 天後中間值約 NT$${Math.round(e20.m*(((D()||{}).usx||{}).fx||32.5)).toLocaleString()}）。`:''}怎麼算的：用這檔近 40 天的波動算出區間寬度，再依${f.us?'趨勢、均線、200 日線和量能':'趨勢、均線、法人、RS、營收、融資、借券和大盤環境'}把中間值往上或往下調。沒有人能準確預測股價，這是「機率上比較可能」的範圍；突發消息（財報、美股大跌）會讓股價跑出區間。不是買賣建議。</p></div>`}
-function drawFC(ch,f){if(!ch||!ch.addLineSeries||!f)return;const last={time:f.days.length?null:null};const lt=f.base;const st=(col,w,s)=>ch.addLineSeries({color:col,lineWidth:w,lineStyle:s,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
-  try{const t0=f.live?f.base:null;const start=t0?[{time:t0,value:f.p}]:[];const anchor=f.anchor;const pre=anchor?[{time:anchor,value:f.p}]:start;
-    st('#9b51e0',2,1).setData([...pre,...f.path.map(x=>({time:x.d,value:x.m}))]);st('rgba(155,81,224,.45)',1,2).setData([...pre,...f.path.map(x=>({time:x.d,value:x.u1}))]);st('rgba(155,81,224,.45)',1,2).setData([...pre,...f.path.map(x=>({time:x.d,value:x.l1}))])}catch(e){console.warn('fc draw',e)}}
-async function addFC(box,c,r,ch,anchorT,us){try{const f=forecast(c,r,{us});f.anchor=anchorT;drawFC(ch,f);let E={};try{E=await loadEvents()}catch(e){}box.querySelector('.fccard')?.remove();const at=box.querySelector('.lvcard');const h=fcHTML(f,E);if(at)at.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('beforeend',h)}catch(e){console.warn('forecast',e)}}
+function drawFC(ch,f){if(!ch||!ch.addLineSeries||!f)return;const st=(col,w,s,lv)=>ch.addLineSeries({color:col,lineWidth:w,lineStyle:s,priceLineVisible:false,lastValueVisible:!!lv,crosshairMarkerVisible:false,title:lv||''});
+  try{const anchor=f.anchor||(f.live?f.base:null);const pre=anchor?[{time:anchor,value:f.p}]:[];const P=f.path.slice(0,f.ai?10:20);
+    st('rgba(128,128,128,.55)',1,2).setData([...pre,...P.map(x=>({time:x.d,value:x.u1}))]);st('rgba(128,128,128,.55)',1,2).setData([...pre,...P.map(x=>({time:x.d,value:x.l1}))]);
+    const m=st('#ff7a00',3,0,'預測');m.setData([...pre,...P.map(x=>({time:x.d,value:x.m}))]);
+    const lab=new Set([0,4,P.length-1]);m.setMarkers(P.map((x,i)=>({time:x.d,position:x.m>=f.p?'aboveBar':'belowBar',color:'#ff7a00',shape:'circle',size:lab.has(i)?1:.5,text:lab.has(i)?px(x.m):''})))}catch(e){console.warn('fc draw',e)}}
+async function addFC(box,c,r,ch,anchorT,us){try{const f=forecast(c,r,{us});f.anchor=anchorT;try{const a=!us&&window.AIFC&&AIFC(c);if(a){const p=f.p;let lastM=p;f.path.forEach((x,i)=>{if(i<10){x.m=p*(1+a.q50[i]/100);x.u1=p*(1+a.q75[i]/100);x.l1=p*(1+a.q25[i]/100);x.pu=a.pUp[i];lastM=x.m}else{const g=Math.log(lastM/p)/10,k=f.sd*Math.sqrt(i+1);x.m=p*Math.exp(g*(i+1));x.u1=x.m*Math.exp(k);x.l1=x.m*Math.exp(-k);x.pu=Phi(g*(i+1)/k)}x.u2=x.m+(x.u1-x.m)*1.8;x.l2=x.m-(x.m-x.l1)*1.8});f.ai=a}}catch(e){console.warn('aifc',e)}drawFC(ch,f);let E={};try{E=await loadEvents()}catch(e){}box.querySelector('.fccard')?.remove();const at=box.querySelector('.lvcard');const h=fcHTML(f,E);if(at)at.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('beforeend',h)}catch(e){console.warn('forecast',e)}}
 EX.forecast=forecast;EX._addFC=addFC;
 
 /* ---------- 統一結論：規則判斷＋Claude 研判，只給一個答案 ---------- */
