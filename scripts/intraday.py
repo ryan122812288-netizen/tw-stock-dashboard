@@ -376,6 +376,15 @@ def main():
                     alerts(D, obj["intra"])
                 except Exception as e:  # noqa: BLE001
                     print("  ! alerts", e, file=sys.stderr)
+                try:
+                    import price_alerts as PA, extra_data as X
+                    px = {c: v.get("p") for c, v in Q.items() if v.get("p")}
+                    px.update({c: v[0] for c, v in QA.items() if v and v[0]})
+                    nm = {c: v.get("n") for c, v in Q.items()}
+                    nm.update({c: v[6] for c, v in QA.items() if v and len(v) > 6})
+                    PA.check("tw", px, nm, X.push, U.CFG.get("ntfy"), U.CFG.get("site"))
+                except Exception as e:  # noqa: BLE001
+                    print("  ! price alerts", e, file=sys.stderr)
                 first = False
                 I = obj["intra"]
                 print(obj["t"], "quotes", len(Q), "qa", len(QA), "otc", I["notc"], "rd", I["nrd"], "ro", I["nro"], "jump", I["njump"], "ixmo", I["ixmo"])

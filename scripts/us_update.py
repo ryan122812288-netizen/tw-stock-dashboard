@@ -6,6 +6,7 @@
 """
 import json, math, os, re, sys, time
 import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -79,6 +80,30 @@ def chart(sym, rng="1y", div=False):
         return {"rows": rows, "div": divs, "name": R["meta"].get("shortName") or sym}
     except Exception:  # noqa: BLE001
         return None
+
+
+def earnings(universe, days=30):
+    """美股財報日（Nasdaq 財報日曆，未來 30 天）：{代號: [日期, 盤前/盤後]}"""
+    from datetime import date, timedelta as TD
+    want, out = set(universe), {}
+    d0 = date.today()
+    for i in range(days):
+        d = d0 + TD(days=i)
+        if d.weekday() >= 5:
+            continue
+        try:
+            req = urllib.request.Request(f"https://api.nasdaq.com/api/calendar/earnings?date={d.isoformat()}",
+                                         headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+            r = json.loads(urllib.request.urlopen(req, timeout=15).read().decode("utf-8"))
+            for x in ((r.get("data") or {}).get("rows") or []):
+                sym = str(x.get("symbol") or "").upper().replace(".", "-")
+                if sym in want and sym not in out:
+                    t = str(x.get("time") or "")
+                    out[sym] = [d.isoformat(), "盤前" if "pre" in t else "盤後" if "after" in t else "時間未定"]
+        except Exception as e:  # noqa: BLE001
+            print("  ! earnings", d, e)
+        time.sleep(0.3)
+    return out
 
 
 def sma(a, n):
@@ -240,6 +265,12 @@ def main():
         if d and d.get("rows"):
             allk[s_] = [NAMES.get(s_, d.get("name") or s_), [[x[0], round(x[1], 2), round(x[2], 2), round(x[3], 2), round(x[4], 2), x[5]] for x in d["rows"][-130:]]]
     U.save(os.path.join(U.DATA, "us_k.json"), allk)
+    try:
+        out["earn"] = earnings(list(RAW.keys()))
+        print("earnings", len(out["earn"]))
+    except Exception as e:  # noqa: BLE001
+        print("  ! earnings", e)
+        out["earn"] = {}
     out["analysis"] = {x["c"]: auto_text(x) for x in Ulist if x["c"] in WATCH}
     out.setdefault("asof", "")
     print("news…")

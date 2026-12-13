@@ -285,6 +285,13 @@ def main():
                 publish(obj, first)
                 first = False
                 alerts(I, t)
+                try:
+                    import price_alerts as PA
+                    if 570 <= t.hour * 60 + t.minute <= 960:
+                        PA.check("us", {c: v["p"] for c, v in Q.items() if v.get("p")}, {c: (A.get(c) or {}).get("n") or c for c in Q},
+                                 X.push, (U.CFG or {}).get("ntfy"), "https://ryan122812288-netizen.github.io/tw-stock-dashboard/#us")
+                except Exception as e:  # noqa: BLE001
+                    print("price alerts error", e)
                 print(obj["t"], "ET", I["et"], I["phase"], "quotes", len(Q), "dt", I.get("ndt"), "sw", I["nsw"], "ext", len(I.get("ext") or []), "qmo", I["qmo"])
         except Exception as e:  # noqa: BLE001
             print("error", e)

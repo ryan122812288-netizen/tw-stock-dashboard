@@ -92,6 +92,13 @@ if old_p and os.path.exists(old_p):
     except Exception as e:  # noqa: BLE001
         print("! old view", e)
 view["hist"] = hist[-30:]
+for env, key in (("USER_WATCH", "userWatch"), ("ALERTS", "alerts")):
+    try:
+        fp = os.environ.get(env)
+        if fp and os.path.exists(fp):
+            view[key] = json.load(open(fp, encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        print("!", env, e)
 try:
     if old_p and os.path.exists(old_p):
         view["quick"] = json.load(open(old_p, encoding="utf-8")).get("quick")

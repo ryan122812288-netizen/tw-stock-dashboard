@@ -270,7 +270,7 @@ def us_stock(c):
             "ATR14美元": round(atr, 2) if atr else None, "ATR停損參考(現價-1.5ATR)": round(cl[-1] - 1.5 * atr, 2) if atr else None, "最近一根跳空%": gap,
             "近60日高低": [max(r[2] for r in rows[-60:]), min(r[3] for r in rows[-60:])],
             "盤中即時[價,當日%,開,高,低,量]": lq[:6] if lq else None, "盤中策略訊號": intra,
-            "系統看法": ((U.get("analysis") or {}).get(c) or {}).get("sum"), "相關新聞": [{"時間": n[0], "情緒": n[1], "標題": n[2]} for n in nw]}
+            "下次財報": (U.get("earn") or {}).get(c), "系統看法": ((U.get("analysis") or {}).get(c) or {}).get("sum"), "相關新聞": [{"時間": n[0], "情緒": n[1], "標題": n[2]} for n in nw]}
 
 
 ut = list(UW.get("us") or []) + list((U.get("stocks") or {}).keys())
