@@ -400,7 +400,7 @@ function BOLL(c){const m=SMA(c,20);return c.map((_,i)=>{if(m[i]==null)return nul
 const T=d=>{const y=+(D&&D.asof||'2026').slice(0,4),am=+(D&&D.asof||'2026-12').slice(5,7),m=+d.slice(0,2);return (m>am?y-1:y)+'-'+d.replace('/','-')};
 
 function calc(code){
-  const S=D.stocks[code];if(!S)return null;
+  const S=D.stocks[code]||(window.AISTOCKSYNC&&(D.stocks[code]=AISTOCKSYNC(code)||undefined));if(!S)return null;
   let r=S.r;try{if(window.EX&&EX.liveRows)r=EX.liveRows(code,r)}catch(e){}const c=r.map(x=>x[4]);
   const m5=SMA(c,5),m20=SMA(c,20),m60=SMA(c,60),kd=KD(r),rsi=RSI(c),macd=MACD(c),bo=BOLL(c);
   const L=c.length-1;
@@ -479,7 +479,7 @@ function drawIndex(){
 
 /* ---------- watchlist ---------- */
 function renderWL(){
-  $('wl').innerHTML=watch.map(c=>{const S=D.stocks[c];
+  $('wl').innerHTML=watch.map(c=>{const S=D.stocks[c]||(window.AISTOCKSYNC&&(D.stocks[c]=AISTOCKSYNC(c)||undefined));
     if(!S)return `<li data-c="${esc(c)}" class="${c==cur?'on':''}"><button class="pick" data-c="${esc(c)}"><span><span class="nm">${esc(c)}</span><br><span class="pend">待更新</span></span><span></span></button><button class="x" data-x="${esc(c)}" aria-label="移除 ${esc(c)}">×</button></li>`;
     let r=S.r;try{if(window.EX&&EX.liveRows)r=EX.liveRows(c,r)}catch(e){}const L=r.length-1,p=r[L][4],ch=(p/r[L-1][4]-1)*100;
     return `<li class="${c==cur?'on':''}"><button class="pick" data-c="${esc(c)}"><span class="nm">${esc(S.n)}</span><span class="px">${fmt(p,p<100?2:p<1000?1:0)}</span><span class="cd">${esc(c)}</span><span class="pc ${sg(ch)}">${pm(ch,2)}%</span></button><button class="x" data-x="${esc(c)}" aria-label="移除 ${esc(S.n)}">×</button></li>`}).join('')||'<li class="empty" style="padding:12px">清單是空的，請在下方新增股票。</li>';
@@ -610,7 +610,7 @@ let FUT=[];function mkFut(){const a=D.asof.split('-').map(Number);let dt=new Dat
 function vol(rows,closeIdx){const out=[];for(let i=rows.length-30;i<rows.length;i++){if(i<1)continue;if(rows[i][0]==='11/24'||rows[i-1][0]==='11/24')continue;const a=rows[i-1][closeIdx],b=rows[i][closeIdx];if(a>0&&b>0)out.push(Math.log(b/a))}
   const m=out.reduce((s,x)=>s+x,0)/out.length;return Math.sqrt(out.reduce((s,x)=>s+(x-m)**2,0)/(out.length-1))}
 function cone(p,sd){return FUT.map((d,i)=>{const k=Math.sqrt(i+1);return{d,u1:p*Math.exp(sd*k),l1:p*Math.exp(-sd*k),u2:p*Math.exp(2*sd*k),l2:p*Math.exp(-2*sd*k)}})}
-window.drawIndex=drawIndex;
+window.drawIndex=drawIndex;window.__twRefresh=()=>{try{renderWL();renderDetail()}catch(e){}};
 function drawCone(ch,lastT,p,cn){
   const mkL=(key)=>{const s=ch.addLineSeries({color:'rgba(128,128,128,.6)',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});s.setData([{time:lastT,value:p},...cn.map(x=>({time:T(x.d),value:x[key]}))])};
   mkL('u1');mkL('l1');
@@ -705,7 +705,7 @@ function standalone(){
   const auto=D.analysis&&D.analysis.market&&D.analysis.market.auto;
   document.querySelectorAll('.card h3').forEach(h=>{if(h.textContent.startsWith('Claude 的'))h.textContent=h.textContent.replace('Claude 的',auto?'自動產生的':'Claude 的')});
 }
-async function twseStock(code){const a=D.asof.split('-').map(Number);const rows=[];let name='';
+async function twseStock(code){try{if(window.AISTOCK){const s0=await AISTOCK(code);if(s0)return s0}}catch(e){}const a=D.asof.split('-').map(Number);const rows=[];let name='';
   for(let i=3;i>=0;i--){const dt=new Date(a[0],a[1]-1-i,1);const ds=dt.getFullYear()+String(dt.getMonth()+1).padStart(2,'0')+'01';
     try{const j=await fetch(`https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY?date=${ds}&stockNo=${encodeURIComponent(code)}&response=json`).then(r=>r.json());
       if(j.data){if(!name&&j.title){const m=j.title.match(/\d{4,6}\s+(\S+)/);name=m?m[1]:''}
