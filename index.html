@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="股市儀表板">
 <title>台股盤後儀表板</title>
-<meta name="claude:search" content="台股與美股儀表板，可以切換並互相連動：隔日沖、當沖、長期條件選股，今日提醒、美股盤與台美連動分析、加權指數、三大法人與台指期未平倉、類股漲跌、利多利空新聞與行事曆，以及全市場系統評分排行。自選股有 K 線、均線、KD、MACD、RSI、布林通道、法人籌碼、未來 10 日預測區間，並連到 Yahoo 股市、Goodinfo 等網站。另有玩法雷達（現在適合隔日沖、當沖、波段或長期）、Claude 今日研判、盤前國際行情、台股與美股熱力圖、推薦成績單、我的持股損益、融資融券、處置注意股、月營收、千張大戶、除權息預告。類似看盤軟體或券商 App 的選股與分析頁。">
+<meta name="claude:search" content="台股與美股看盤網站，內建可以直接對話的 AI 分析師：問任何股票，它會看 K 線圖、用全市場相似 K 線型態預測未來走勢並畫出來，還會記住你的持股、記錄自己預測準不準。另有本週大盤每日走勢機率、隔日沖與當沖推薦、法人籌碼、美股連動。類似券商看盤 App 加上聊天機器人。">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -375,7 +375,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="assets/common.js"></script>
 <script src="assets/extra.js"></script>
-<script src="assets/pro.js"></script><script src="assets/us_live.js"></script>
+<script src="assets/pro.js"></script><script src="assets/us_live.js"></script><script src="ai/ai.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
