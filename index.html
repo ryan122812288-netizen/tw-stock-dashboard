@@ -47,7 +47,7 @@ button,input,select{font:inherit;font-size:16px}
 #usView{--acc:light-dark(#1a56db,#6b9bff)}
 .sep{border-top:6px solid var(--line)}
 </style>
-<nav class="mnav" aria-label="切換市場"><button data-view="tw" aria-pressed="true">台股</button><button data-view="us" aria-pressed="false">美股</button><span id="mnavNote">台美連動：點個股快覽裡的「台美連動」按鈕可以直接跳到另一個市場</span></nav>
+<nav class="mnav" aria-label="切換市場"><button data-view="tw" aria-pressed="true">台股</button><button data-view="us" aria-pressed="false">美股</button><a href="https://claude.ai/artifact/S4DPPAL1DY1APpyQa3AqPa" target="_blank" rel="noopener" style="font-weight:800;padding:6px 12px;border:2px solid currentColor;border-radius:99px;text-decoration:none;color:inherit;white-space:nowrap">🤖 問 AI 分析師</a><span id="mnavNote">台美連動：點個股快覽裡的「台美連動」按鈕可以直接跳到另一個市場</span></nav>
 <div id="twView">
 
 <style>
@@ -401,7 +401,7 @@ const T=d=>{const y=+(D&&D.asof||'2026').slice(0,4),am=+(D&&D.asof||'2026-12').s
 
 function calc(code){
   const S=D.stocks[code];if(!S)return null;
-  const r=S.r,c=r.map(x=>x[4]);
+  let r=S.r;try{if(window.EX&&EX.liveRows)r=EX.liveRows(code,r)}catch(e){}const c=r.map(x=>x[4]);
   const m5=SMA(c,5),m20=SMA(c,20),m60=SMA(c,60),kd=KD(r),rsi=RSI(c),macd=MACD(c),bo=BOLL(c);
   const L=c.length-1;
   return{S,r,c,m5,m20,m60,kd,rsi,macd,bo,L};
@@ -481,7 +481,7 @@ function drawIndex(){
 function renderWL(){
   $('wl').innerHTML=watch.map(c=>{const S=D.stocks[c];
     if(!S)return `<li data-c="${esc(c)}" class="${c==cur?'on':''}"><button class="pick" data-c="${esc(c)}"><span><span class="nm">${esc(c)}</span><br><span class="pend">待更新</span></span><span></span></button><button class="x" data-x="${esc(c)}" aria-label="移除 ${esc(c)}">×</button></li>`;
-    const r=S.r,L=r.length-1,p=r[L][4],ch=(p/r[L-1][4]-1)*100;
+    let r=S.r;try{if(window.EX&&EX.liveRows)r=EX.liveRows(c,r)}catch(e){}const L=r.length-1,p=r[L][4],ch=(p/r[L-1][4]-1)*100;
     return `<li class="${c==cur?'on':''}"><button class="pick" data-c="${esc(c)}"><span class="nm">${esc(S.n)}</span><span class="px">${fmt(p,p<100?2:p<1000?1:0)}</span><span class="cd">${esc(c)}</span><span class="pc ${sg(ch)}">${pm(ch,2)}%</span></button><button class="x" data-x="${esc(c)}" aria-label="移除 ${esc(S.n)}">×</button></li>`}).join('')||'<li class="empty" style="padding:12px">清單是空的，請在下方新增股票。</li>';
 }
 $('wl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -509,7 +509,7 @@ function renderDetail(){window.TWCUR=cur;
   const sum=(a,i,n)=>a.slice(-n).reduce((s,x)=>s+x[i],0);
   el.innerHTML=`
   <div class="dhead"><h3 style="font-size:30px">${esc(S.n)} <span class="mute" style="font-size:18px">${esc(cur)}</span></h3>
-   <span class="px num ${sg(ch)}">${fmt(p,d)}</span><span class="num ${sg(ch)}" style="font-size:20px;font-weight:700">${pm(ch,d)}（${pm(ch/c[L-1]*100,2)}%）</span></div>
+   <span class="px num ${sg(ch)}">${fmt(p,d)}</span><span class="num ${sg(ch)}" style="font-size:20px;font-weight:700">${pm(ch,d)}（${pm(ch/c[L-1]*100,2)}%）</span>${r.live?`<span class="tag" style="color:var(--acc)">● 盤中即時 ${esc(r.live)}</span>`:""}</div>
   <div class="mute num" style="font-size:14px;margin-top:4px">開 ${fmt(r[L][1],d)} · 高 ${fmt(r[L][2],d)} · 低 ${fmt(r[L][3],d)} · 量 ${fmt(r[L][5])} 張 · 三個月區間 ${fmt(lo,d)}–${fmt(hi,d)}</div>
   <div class="chips">${sig.map(x=>`<span class="chip ${x[0]}">${esc(x[1])}</span>`).join('')}</div>
   <div class="tabs" role="group" aria-label="K 線疊加"><button class="tab" id="tbBB" aria-pressed="${bb}">布林通道</button></div>
@@ -716,8 +716,9 @@ async function pullLive(){try{let j=null;if(!window.__apiOff){try{const r=await 
   if(!j||!j.q){try{j=await fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/live/live.json?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}if(!j||!j.q)j=await fetch('data/live.json?t='+Date.now()).then(r=>r.ok?r.json():null);if(!j||!j.q)return;LIVE=j;window.TWLIVE=j;try{window.EX&&EX.onLive&&EX.onLive(j)}catch(e){}
   const ix=j.q['t00'];const box=$('liveBox');
   if(ix&&ix.p){box.hidden=false;const ch=ix.p-ix.y;const lab=tradingNow()?'盤中':'最新報價';box.innerHTML=`<b class="${sg(ch)}">${lab} ${fmt(ix.p,2)}　${pm(ch,2)}（${pm(ch/ix.y*100,2)}%）</b><span>報價時間 ${esc(ix.tm||'')}，${tradingNow()?'GitHub 約每 1.5 分鐘抓一次，網頁每分鐘自動刷新':'已收盤，開盤時間會每分鐘自動刷新'}</span>`}
-  document.querySelectorAll('.wl li').forEach(li=>{const b=li.querySelector('.pick');if(!b)return;const q=j.q[b.dataset.c];if(!q||!q.p||!q.y)return;const pc=(q.p/q.y-1)*100;
+  document.querySelectorAll('.wl li').forEach(li=>{const b=li.querySelector('.pick');if(!b)return;const q=(window.EX&&EX.liveQ&&EX.liveQ(b.dataset.c))||j.q[b.dataset.c];if(!q||!q.p||!q.y)return;const pc=(q.p/q.y-1)*100;
     const px=b.querySelector('.px'),pcs=b.querySelector('.pc');if(px)px.textContent=fmt(q.p,q.p<100?2:q.p<1000?1:0);if(pcs){pcs.className='pc '+sg(pc);pcs.textContent=pm(pc,2)+'%'+(tradingNow()?' 盤中':'')}});
+  try{const lq=cur&&window.EX&&EX.liveQ&&EX.liveQ(cur);const det=$('detail');const busy=det&&det.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(lq&&det&&!busy&&window.__detP!==cur+':'+lq.p){window.__detP=cur+':'+lq.p;const y=scrollY;renderDetail();scrollTo(0,y)}}catch(e){}
 }catch(e){}}
 function startLive(){pullLive();setInterval(()=>{if(tradingNow())pullLive()},60000);}
 
