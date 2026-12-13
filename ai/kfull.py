@@ -92,7 +92,7 @@ def run(repo, ndays=250, max_fetch=30):
         if f not in days:
             os.remove(os.path.join(kc, f + ".json"))
     n = 0
-    for d in days:
+    for d in reversed(days):  # 從最近的往回補，資料才會連續
         if d in have or n >= max_fetch:
             continue
         a, b = tse(d), otc(d)

@@ -16,7 +16,31 @@ repo, dst = sys.argv[1], sys.argv[2]
 t0 = time.time()
 fs = sorted(glob.glob(os.path.join(repo, "data", "kcache", "*.json")))
 days = [os.path.basename(f)[:8] for f in fs]
-raw = [json.load(open(f, encoding="utf-8")) for f in fs]
+# 把資料切成「連續交易日」的幾段；段與段之間塞 30 天空白，跨缺口的特徵和標籤都會變成缺值，不會算錯
+_TH = sorted(json.load(open(os.path.join(repo, "data", "taiex_hist.json"), encoding="utf-8")))
+_pos = {d: i for i, d in enumerate(_TH)}
+segs, cur = [], []
+for f, d in zip(fs, days):
+    if cur and not (d in _pos and cur[-1][1] in _pos and _pos[d] - _pos[cur[-1][1]] == 1):
+        segs.append(cur)
+        cur = []
+    cur.append((f, d))
+if cur:
+    segs.append(cur)
+segs = [g for g in segs if len(g) >= 30]
+PAD = 30
+fs, days, padmask = [], [], []
+for i, g in enumerate(segs):
+    if i:
+        fs += [None] * PAD
+        days += [""] * PAD
+        padmask += [True] * PAD
+    fs += [x[0] for x in g]
+    days += [x[1] for x in g]
+    padmask += [False] * len(g)
+padmask = np.array(padmask)
+print("rank: 連續資料段", [(g[0][1], g[-1][1], len(g)) for g in segs])
+raw = [json.load(open(f, encoding="utf-8")) if f else {} for f in fs]
 codes = sorted(set().union(*[set(r) for r in raw]))
 ci = {c: i for i, c in enumerate(codes)}
 T, N = len(days), len(codes)
@@ -29,10 +53,7 @@ for t, r in enumerate(raw):
         A[t, j] = x[6] if len(x) > 6 and x[6] is not None else np.nan
         names[c] = x[5] if len(x) > 5 else c
 TH = json.load(open(os.path.join(repo, "data", "taiex_hist.json"), encoding="utf-8"))
-ix = np.array([TH.get(d, np.nan) for d in days], float)
-for k in range(1, T):  # 指數缺值補前一天
-    if not np.isfinite(ix[k]):
-        ix[k] = ix[k - 1]
+ix = np.array([TH.get(d, np.nan) if d else np.nan for d in days], float)
 print("rank: days", T, "stocks", N)
 
 
@@ -76,6 +97,12 @@ with np.errstate(all="ignore"):
     Y = {"gapn": np.vstack([O[1:] / C[:-1] - 1, np.full((1, N), np.nan)])}
     for k in (1, 5):
         Y[f"x{k}"] = np.vstack([C[k:] / C[:-k] - 1, np.full((k, N), np.nan)]) - np.r_[ix[k:] / ix[:-k] - 1, np.full(k, np.nan)][:, None]
+bad_f = np.array([padmask[max(0, t - 25):t + 1].any() for t in range(T)])
+bad_y = np.array([padmask[t:min(T, t + 6)].any() for t in range(T)])
+for k in F:
+    F[k][bad_f] = np.nan
+for k in Y:
+    Y[k][bad_y] = np.nan
 FN = list(F)
 liq = F["amt"] > np.log(0.3)  # 20 日均成交額 0.3 億以上才算
 
@@ -151,7 +178,7 @@ def evaluate(lab, h, mk):
             "ok": bool(tstat >= 2.0 and ics.mean() > 0.02 and np.mean(top) > np.mean(bot))}
 
 
-out = {"built": time.strftime("%Y-%m-%d %H:%M"), "days": T, "from": days[0], "to": days[-1], "features": FN, "eval": {}, "s": {}}
+out = {"built": time.strftime("%Y-%m-%d %H:%M"), "days": int((~padmask).sum()), "segments": [[g[0][1], g[-1][1], len(g)] for g in segs], "from": segs[0][0][1], "to": days[-1], "features": FN, "eval": {}, "s": {}}
 H_ = {"gapn": 1, "x1": 1, "x5": 5}
 LAB = {"gapn": "隔天開盤跳空（隔日沖）", "x1": "隔天收盤贏大盤", "x5": "5 天贏大盤"}
 preds = {}
