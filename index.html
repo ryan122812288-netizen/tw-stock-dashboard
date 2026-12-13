@@ -373,9 +373,11 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-<script src="assets/common.js"></script>
-<script src="assets/extra.js"></script>
-<script src="assets/pro.js"></script><script src="assets/us_live.js"></script><script src="ai/ai.js"></script>
+<script src="assets/common.js?v=20261214b"></script>
+<script>if(!window.SC)document.write('<script src="assets/common.js?r='+Date.now()+'"><\/script>')</script>
+<script src="assets/extra.js?v=20261214b"></script>
+<script>if(!window.EX)document.write('<script src="assets/extra.js?r='+Date.now()+'"><\/script>')</script>
+<script src="assets/pro.js?v=20261214b"></script><script src="assets/us_live.js?v=20261214b"></script><script src="ai/ai.js?v=20261214b"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -881,8 +883,8 @@ new MutationObserver(()=>D&&ixChart()).observe(document.documentElement,{attribu
 }
 
 </script>
-<script src="assets/us_watch.js"></script>
-<script src="assets/tools.js"></script>
+<script src="assets/us_watch.js?v=20261214b"></script>
+<script src="assets/tools.js?v=20261214b"></script>
 <script>
 {
 const views={tw:document.getElementById('twView'),us:document.getElementById('usView')};
