@@ -59,6 +59,18 @@ def stock(code):
         tg = candles.tags(R, i)
         tx = "、".join(NAMES.get(t, t) + (f"({round(w * 100)}%)" if (w := (CP.get(t, {}).get("5") or [None] * 4)[3]) is not None else "") for t in tg)
         bars.append([R[i][0], R[i][1], R[i][2], R[i][3], R[i][4], R[i][5], tx])
+    wk = []
+    for j in range(len(R) - 1, -1, -5):
+        seg = R[max(0, j - 4):j + 1]
+        wk.append([seg[0][0], seg[0][1], max(x[2] for x in seg), min(x[3] for x in seg), seg[-1][4], sum(x[5] for x in seg)])
+        if len(wk) >= 12:
+            break
+    wk.reverse()
+    vp = {}
+    for r in R[-60:]:
+        k = round(r[4], -int(math.floor(math.log10(r[4]))) + 2)
+        vp[k] = vp.get(k, 0) + r[5]
+    lv = sorted(vp.items(), key=lambda t: -t[1])[:4]
     an = KA[code][2] or {}
     p = an.get("p") or {}
     x = an.get("x") or {}
@@ -69,6 +81,7 @@ def stock(code):
             "KD": [round(K, 1), round(Dd, 1)], "RSI14": round(rsi, 1), "MACD柱": round(dif[-1] - sig[-1], 3), "前一日MACD柱": round(dif[-2] - sig[-2], 3),
             "量比20日": round(v[-1] / ((sum(v[-21:-1]) / 20) or 1), 2), "近20日高低": [max(h[-20:]), min(l[-20:])], "近60日高低": [max(h[-60:]), min(l[-60:])],
             "日波動%": round(100 * (sum(math.log(c[i] / c[i - 1]) ** 2 for i in range(len(c) - 20, len(c))) / 20) ** 0.5, 2),
+            "週K(每5個交易日一根)近12根[起日,開,高,低,收,量張]": wk, "近60日成交量最密集價位(價,張)": [[k, int(v)] for k, v in sorted(lv)],
             "最近30根收盤": c[-30:], "最近12根K棒逐根[日,開,高,低,收,量張,型態(括號=全市場學到的5天後贏大盤機率)]": bars,
             "相似型態": {"5天上漲機率": (p.get("pUp") or [None] * 5)[4], "5天贏大盤機率": (x.get("pUp") or [None] * 5)[4], "10天中位數%": (p.get("q50") or [None] * 10)[9]} if p else None,
             "法人張數": {"外資5日": inst[0], "外資20日": inst[1], "投信5日": inst[2], "投信20日": inst[3]} if inst else None,
@@ -199,6 +212,17 @@ def us_stock(c):
                 break
         if intra:
             break
+    tg = []
+    for i in range(len(rows) - 5, len(rows)):
+        t = candles.tags(rows, i)
+        if t:
+            tg.append(rows[i][0][5:].replace("-", "/") + "：" + "、".join(NAMES.get(x, x) for x in t))
+    spy = ((U.get("stocks") or {}).get("SPY") or {}).get("r") or []
+    qqq = ((U.get("stocks") or {}).get("QQQ") or {}).get("r") or []
+    rs = lambda B: round((cl[-1] / cl[-21] - B[-1][4] / B[-21][4]) * 100, 2) if len(B) >= 21 else None
+    trs = [max(r[2], p[4]) - min(r[3], p[4]) for p, r in zip(rows[-15:-1], rows[-14:])]
+    atr = sum(trs) / len(trs) if trs else None
+    gap = round((rows[-1][1] / rows[-2][4] - 1) * 100, 2)
     short = str(nm)[:4]
     nw = [n[:3] for n in (U.get("news") or []) if c in n[2] or (len(short) >= 2 and short in n[2])][:4]
     return {"代號": c, "名稱": nm, "收盤": cl[-1], "日期": rows[-1][0], "近5日%": round((cl[-1] / cl[-6] - 1) * 100, 2), "近20日%": round((cl[-1] / cl[-21] - 1) * 100, 2),
@@ -207,6 +231,9 @@ def us_stock(c):
             "RSI": sc.get("rsi"), "ATR%": sc.get("atr"), "距52週高%": sc.get("dh"), "站上200日線": sc.get("a200"), "殖利率%": sc.get("y"),
             "近20日高低": [max(r[2] for r in rows[-20:]), min(r[3] for r in rows[-20:])],
             "最近30根收盤": cl[-30:], "最近12根K棒[日,開,高,低,收,量]": [[r[0][5:], round(r[1], 2), round(r[2], 2), round(r[3], 2), round(r[4], 2), r[5]] for r in rows[-12:]],
+            "近5根K線型態": tg, "20日相對強弱_減SPY%": rs(spy), "20日相對強弱_減QQQ%": rs(qqq),
+            "ATR14美元": round(atr, 2) if atr else None, "ATR停損參考(現價-1.5ATR)": round(cl[-1] - 1.5 * atr, 2) if atr else None, "最近一根跳空%": gap,
+            "近60日高低": [max(r[2] for r in rows[-60:]), min(r[3] for r in rows[-60:])],
             "盤中即時[價,當日%,開,高,低,量]": lq[:6] if lq else None, "盤中策略訊號": intra,
             "系統看法": ((U.get("analysis") or {}).get(c) or {}).get("sum"), "相關新聞": [{"時間": n[0], "情緒": n[1], "標題": n[2]} for n in nw]}
 
@@ -226,6 +253,49 @@ for c in ut:
         US.append(x)
 brief["美股個股"] = US[:30]
 brief["匯率台幣"] = (D.get("usx") or {}).get("fx")
+# ---------- 自我檢討：上次預測 vs 實際（讓分析師從錯誤學習） ----------
+PV = os.environ.get("PREV_VIEW") or ""
+if PV and os.path.exists(PV):
+    try:
+        O = L(PV)
+        def actual_tw(c):
+            ent = KA.get(c)
+            return {r[0]: r[4] for r in ent[1]} if ent else {}
+        def actual_us(c):
+            rows = ((U.get("stocks") or {}).get(c) or {}).get("r") or (U.get("ohlc") or {}).get(c) or []
+            return {r[0][5:].replace("-", "/"): r[4] for r in rows}
+        rev, n, hit, err, byconf = [], 0, 0, 0.0, {}
+        snaps = (O.get("hist") or [])[-6:] + [{"made": O.get("made"), "s": {c: [x["base"], x["path"], x.get("conf")] for c, x in (O.get("stocks") or {}).items()},
+                                              "u": {c: [x["base"], x["path"], x.get("conf")] for c, x in (O.get("us") or {}).items() if x.get("path")}}]
+        last_by = {}
+        for h in snaps:
+            for kind, src in (("tw", h.get("s") or {}), ("us", h.get("u") or {})):
+                for c, v in src.items():
+                    base, path = v[0], v[1]
+                    conf = v[2] if len(v) > 2 else None
+                    act = actual_tw(c) if kind == "tw" else actual_us(c)
+                    done = [(p["d"], p["c"], act[p["d"]]) for p in path if p["d"] in act]
+                    if not done:
+                        continue
+                    for d, pc, ac in done:
+                        n += 1
+                        ok = (pc - base) * (ac - base) > 0
+                        hit += ok
+                        err += abs(pc - ac) / ac * 100
+                        if conf:
+                            b = byconf.setdefault(str(conf), [0, 0])
+                            b[0] += 1
+                            b[1] += ok
+                    d, pc, ac = done[-1]
+                    last_by[(kind, c)] = {"市場": kind, "代號": c, "預測時間": h.get("made"), "起點": base, "到": d, "預測": pc, "實際": ac,
+                                          "方向對": (pc - base) * (ac - base) > 0, "誤差%": round((pc - ac) / ac * 100, 2)}
+        worst = sorted(last_by.values(), key=lambda x: -abs(x["誤差%"]))[:15]
+        brief["自我檢討"] = {"說明": "你之前寫的預測和實際走勢比對。請先看哪裡錯得最多、為什麼（漏看了消息？低估了波動？逆勢？），這次修正。",
+                          "已驗證點數": n, "方向命中率": round(hit / n, 3) if n else None, "平均誤差%": round(err / n, 2) if n else None,
+                          "各信心等級命中率": {k: round(v[1] / v[0], 3) for k, v in byconf.items() if v[0]},
+                          "錯最多的幾檔": worst}
+    except Exception as e:  # noqa: BLE001
+        print("! self review", e)
 with open(dst, "w", encoding="utf-8") as f:
     json.dump(brief, f, ensure_ascii=False)
 print("brief stocks", len(brief["個股"]), "us", len(brief["美股個股"]), "size", os.path.getsize(dst))

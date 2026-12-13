@@ -86,9 +86,9 @@ if old_p and os.path.exists(old_p):
         O = json.load(open(old_p, encoding="utf-8"))
         hist = O.get("hist") or []
         if O.get("stocks") or O.get("market"):
-            hist.append({"made": O.get("made"), "s": {c: [x["base"], x["path"]] for c, x in (O.get("stocks") or {}).items()},
+            hist.append({"made": O.get("made"), "s": {c: [x["base"], x["path"], x.get("conf")] for c, x in (O.get("stocks") or {}).items()},
                          "m": [O["market"]["base"], O["market"]["path"]] if O.get("market") and O["market"].get("path") else None,
-                         "u": {c: [x["base"], x["path"]] for c, x in (O.get("us") or {}).items() if x.get("path")}})
+                         "u": {c: [x["base"], x["path"], x.get("conf")] for c, x in (O.get("us") or {}).items() if x.get("path")}})
     except Exception as e:  # noqa: BLE001
         print("! old view", e)
 view["hist"] = hist[-30:]
