@@ -45,6 +45,8 @@ jobs:
           python -u ai/kfull.py . || echo "全市場 K 線快取失敗（不影響主資料）"
           pip install --quiet numpy scikit-learn || true
           python -u ai/rank.py . data/rank.json || echo "量化排名模型失敗（不影響主資料）"
+          python -u ai/surge.py . data/surge.json || echo "爆發候選模型失敗（不影響主資料）"
+          python -u ai/surge_us.py . data/surge_us.json || echo "美股爆發候選失敗（不影響主資料）"
           python -u ai/build.py . "" "" /tmp/aiout || echo "AI 資料包失敗（不影響主資料）"
           python -u ai/analyst.py . /tmp/aiout data/indie.json || echo "獨立分析師失敗（不影響主資料）"
       - name: 存檔

@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 URL = "https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/view/view.json"
 _C = {"t": 0, "v": {}, "i": {}}
 IURL = "https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/indie.json"
+SURL = "https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/surge.json"
 LAST = {}   # key -> 上一輪價格在線的哪一邊（True=上方）
 SENT = set()
 
@@ -29,6 +30,11 @@ def _view():
             _C["i"] = json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
         except Exception as e:  # noqa: BLE001
             print("  ! alerts indie", e)
+        try:
+            req = urllib.request.Request(SURL + "?t=" + str(int(time.time())), headers={"User-Agent": "Mozilla/5.0"})
+            _C["s"] = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
+        except Exception as e:  # noqa: BLE001
+            print("  ! alerts surge", e)
         _C["t"] = time.time()
     return _C["v"] or {}
 
@@ -59,6 +65,12 @@ def rules(market):
                 out.append((c, float(p["stop"]), "below", f"跌破 AI 停損 ${p['stop']}", "有部位的話照計畫出場"))
             if p.get("t1"):
                 out.append((c, float(p["t1"]), "above", f"到達 AI 目標一 ${p['t1']}", f"目標二 ${p.get('t2')}"))
+    if market == "tw":
+        # 爆發候選：收盤後模型挑的前 15 檔，盤中站上「昨收 +3%」才算真的發動
+        bt = (_C.get("s") or {}).get("bt") or {}
+        for x in ((_C.get("s") or {}).get("top") or [])[:15]:
+            out.append((x["c"], float(x["trig"]), "above", f"🚀 爆發候選發動（{x.get('kind', '')}型，模型分數 {round(x['p'] * 100)}）",
+                        f"回測：這組 3 天漲 8%+ 約 {round((bt.get('up8_top') or 0) * 100)}%，但跌 7%+ 也有 {round((bt.get('crash_top') or 0) * 100)}%，一定要設停損（例如跌回昨收）"))
     for a in V.get("alerts") or []:
         if a.get("m") == market and a.get("c") and a.get("p"):
             d = "above" if a.get("dir") == "above" else "below"
@@ -83,7 +95,7 @@ def check(market, prices, names, push, topic, site):
         if prev is None or key in SENT:
             continue
         hit = (d == "above" and not prev and above) or (d == "below" and prev and not above)
-        if hit and n < 5:
+        if hit and n < 8:
             SENT.add(key)
             n += 1
             nm = names.get(c) or c
