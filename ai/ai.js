@@ -325,7 +325,7 @@ function renderMem(){const el=$('aiMemPane');if(!el)return;const tr=track();
 function facHTML(f){const e=Object.entries(f||{});return e.length?`<table style="font-size:13px;border-collapse:collapse;margin:4px 0 6px">${e.map(([k,t])=>`<tr><td style="white-space:nowrap;padding:2px 8px 2px 0;font-weight:600">${esc(k)}</td><td style="padding:2px 0">${esc(t)}</td></tr>`).join('')}</table>`:''}
 function viewHTML(code){const v=VIEW&&VIEW.stocks&&VIEW.stocks[code];if(!v)return'';const last=v.path[v.path.length-1];const ch=(last.c/v.base-1)*100;
   return `<div class="kf" style="border-color:#ff7a00"><h4>🧠 AI 後台分析師：${esc(v.view)} <span style="color:#d97706">${'★'.repeat(v.conf)}${'☆'.repeat(5-v.conf)}</span></h4>
-  <div style="font-size:12px;opacity:.75">後台每個交易日 07:47、12:47、17:47 自動綜合 K 線、基本面、籌碼、新聞寫預測（不用開 Claude）｜這次：${esc(VIEW.made)}｜圖上<b style="color:#ff7a00">橘色粗線</b>就是它的預測</div>
+  <div style="font-size:12px;opacity:.75">${v.src==='page'?'你打開這檔時 AI 當場綜合 K 線、籌碼、營收、新聞、公司公告寫的':'後台每個交易日 07:47、12:47、17:47、21:47 自動綜合 K 線、基本面、籌碼、新聞寫的'}｜這次：${esc(v.made||VIEW.made)}｜圖上<b style="color:#ff7a00">橘色粗線</b>就是它的預測</div>
   <p style="margin:6px 0">${esc(v.summary)}</p>${facHTML(v.factors)}${v.reasons.length?`<ul style="margin:4px 0 6px;padding-left:20px">${v.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
   <div style="font-size:14px">支撐 <b>${esc(v.support)}</b>｜壓力 <b>${esc(v.resistance)}</b>｜${last.d} 預估 <b style="color:#ff7a00">${fmt(last.c,pd(last.c))}</b>（<span class="${sg(ch)}">${pm(ch,1)}%</span>）</div>
   ${v.risk?`<div style="font-size:13px;margin-top:4px">⚠ ${esc(v.risk)}</div>`:''}</div>`}
@@ -389,6 +389,48 @@ function usKfHTML(c){const a=usAnalog(c);let h=usViewHTML(c);if(a){const V=usVal
 window.USK=window.USK||null;
 
 
+
+/* ---------- 🧠 每檔都由 AI 認真分析：打開沒分析過的股票，AI 當場看 K 線、籌碼、營收、新聞、公司公告再畫 ---------- */
+const DEEP={busy:{},err:{}};let EVJ=null,DBV=null;
+async function evJson(){if(EVJ)return EVJ;try{EVJ=await fetch('data/events.json?t='+Math.floor(Date.now()/6e5)).then(r=>r.ok?r.json():{})}catch(e){EVJ={}}return EVJ||{}}
+function aiOf(code){const us=isUS(code);return VIEW&&(us?(VIEW.us||{})[code]:(VIEW.stocks||{})[code])}
+function freshAI(code){const v=aiOf(code);if(!v||!v.path||v.path.length<3)return false;const m=v.made||VIEW.made;const t=Date.parse(String(m).replace(' ','T')+':00+08:00');return !t||Date.now()-t<20*36e5}
+function aiNextDays(n,us){const out=[];const t=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*60000);const d=new Date(t.getFullYear(),t.getMonth(),t.getDate());const hm=t.getHours()*60+t.getMinutes();if(!us&&hm<810&&d.getDay()>0&&d.getDay()<6){}else d.setDate(d.getDate()+1);
+  while(out.length<n){if(d.getDay()>0&&d.getDay()<6)out.push(String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0'));d.setDate(d.getDate()+1)}return out}
+async function deepData(code){const us=isUS(code);const E=await evJson();
+  const base=us?(TOOLS.find(t=>t.name==='us_stock').execute({symbol:code})):stockReport(code);
+  const news=us?((window.USD||{}).news||[]).filter(n=>n[2].includes(code)||n[2].includes(nameOf(code).slice(0,4))).slice(0,8).map(n=>n.slice(0,3)):((E.news||{})[code]||[]).slice(0,8).map(n=>n.slice(0,3));
+  const mi=us?[]:((E.mi||{})[code]||[]).slice(0,6).map(x=>[x[0],x[2],String(x[3]||'').slice(0,160)]);
+  return{個股:base,個股新聞:news,公司重大訊息:mi,市場階段與現況:{台股:VIEW&&VIEW.market?{看法:VIEW.market.view,現況:VIEW.market.now}:null,美股:VIEW&&VIEW.usMarket?{看法:VIEW.usMarket.view,現況:VIEW.usMarket.now}:null},接下來交易日:aiNextDays(10,us),匯率:FXR()}}
+function deepCard(code,state,msg){return `<div class="kf" data-deep="${esc(code)}" style="border-color:#ff7a00"><h4>🧠 AI 認真分析這檔</h4><div style="font-size:14px">${state==='run'?'⏳ AI 正在逐根看 K 線、籌碼、營收、新聞和公司公告，寫出這檔自己的走勢（約 20～60 秒），好了圖上會畫出<b style="color:#ff7a00">橘色預測線</b>。':state==='need'?'這檔還沒有 AI 分析。<b>在 Claude 網頁打開這檔，AI 會當場認真分析</b>；或等後台分析師下一輪（你打開過的股票會被排進去）。圖上的灰色虛線只是模型參考，不是 AI 的判斷。':state==='err'?'AI 分析失敗：'+esc(msg||'')+' <button class="askb" data-deeprun="'+esc(code)+'">再試一次</button>':''}</div></div>`}
+async function deepRun(code){if(DEEP.busy[code])return;if(!VIEW)VIEW={stocks:{},us:{}};const us=isUS(code);let S0=null;try{S0=window.claude&&claude.use?await claude.use('sample'):null}catch(e){}if(!S0)return'nosample';DEEP.busy[code]=1;
+  try{const data=await deepData(code);const days=data.接下來交易日;
+    const sch=us?`{"view":"一句話看法","conf":1到5,"summary":"80～150 字，講清楚這檔最近發生什麼事、為什麼這樣判斷","factors":{"K線":"一句","基本面":"一句","籌碼":"一句","消息":"一句，含日期"},"reasons":["3～5 點，具體到哪根 K 棒或哪則消息"],"risk":"失效條件","plan":{"buy":[低,高],"stop":數字,"t1":數字,"t2":數字,"when":"進場時機條件","style":"當沖/短線波段/波段/等待","note":"注意事項"},"path":[{"d":"MM/DD","c":收盤價},...]}`:`{"view":"一句話看法","conf":1到5,"summary":"80～150 字，講清楚這檔最近發生什麼事、為什麼這樣判斷","factors":{"K線":"一句","基本面":"一句，含營收數字","籌碼":"一句","消息":"一句，含日期"},"reasons":["3～5 點，具體到哪根 K 棒或哪則消息"],"support":數字,"resistance":數字,"risk":"失效條件","path":[{"d":"MM/DD","c":收盤價},...]}`;
+    const prompt=`你是專業股票分析師。下面是${us?'美股':'台股'} ${nameOf(code)}（${code}）的完整資料（JSON）：最近 K 線與逐根型態解讀、指標、法人與融資券、營收、量化排名模型（回測 ok=true 才是有效訊號）、相似型態模型、個股新聞、公司重大訊息，以及整體市場現況。
+請認真分析：先逐根看最近 10～20 根 K 棒（實體、影線、缺口、量能、均線位置、支撐壓力），再看這檔最近發生什麼事（新聞、公告、營收、法人動向）和大盤環境，各面向衝突時說清楚你採信哪一邊。
+然後預測接下來這 10 個交易日每天的收盤價：${days.join('、')}。路徑要像真實走勢有起有落、把已知事件放在對應日期、幅度符合這檔平常的日波動，不要畫成平滑小斜線；沒把握就把 conf 給 1～2。${us?'美股要給條件式作戰計畫（買點區貼近現價並對齊支撐、停損、兩個目標，目標一報酬至少是停損風險的 1.5 倍，做不到就寫等待）。':'support／resistance 要是真正重要的價位。'}這些是條件和機率，不是買賣指令。全部用繁體中文。
+只回 JSON，格式：${sch}
+資料：${JSON.stringify(data)}`;
+    let v=null;if(S0.json){v=await S0.json(prompt,{modelTier:'default'})}else{const r=await S0(prompt,{modelTier:'default',cache:false});const m=(r.text||'').match(/\{[\s\S]*\}/);v=m?JSON.parse(m[0]):null}
+    const rows=us?usRowsMD(code):rowsOf(code);const base=rows[rows.length-1][4];
+    const path=(v&&v.path||[]).map(p=>({d:String(p.d).slice(0,5),c:+p.c})).filter(p=>/\d\d\/\d\d/.test(p.d)&&p.c>0&&Math.abs(p.c/base-1)<.45).slice(0,12);
+    if(path.length<5)throw new Error('AI 給的預測不完整');
+    const made=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*60000);const ms=`${made.getFullYear()}-${String(made.getMonth()+1).padStart(2,'0')}-${String(made.getDate()).padStart(2,'0')} ${String(made.getHours()).padStart(2,'0')}:${String(made.getMinutes()).padStart(2,'0')}`;
+    const ent={view:String(v.view||'').slice(0,20),conf:Math.max(1,Math.min(5,+v.conf||2)),summary:String(v.summary||'').slice(0,600),factors:v.factors||{},reasons:(v.reasons||[]).slice(0,5).map(x=>String(x).slice(0,160)),risk:String(v.risk||'').slice(0,200),path,base,made:ms,src:'page'};
+    if(us){ent.name=nameOf(code);const pl=v.plan||{};ent.plan={buy:(pl.buy||[]).map(Number).filter(x=>x>0).sort((a,b)=>a-b),stop:+pl.stop||null,t1:+pl.t1||null,t2:+pl.t2||null,when:String(pl.when||'').slice(0,120),style:String(pl.style||'').slice(0,20),note:String(pl.note||'').slice(0,200)};VIEW.us=VIEW.us||{};VIEW.us[code]=ent}
+    else{ent.support=+v.support||null;ent.resistance=+v.resistance||null;VIEW.stocks=VIEW.stocks||{};VIEW.stocks[code]=ent}
+    try{if(DB)await DB.doc('aiview/'+code).set({m:us?'us':'tw',v:ent})}catch(e){console.warn('save aiview',e)}
+    delete DEEP.busy[code];return'ok'}catch(e){delete DEEP.busy[code];DEEP.err[code]=String(e&&(e.message||e.code)||e);return'err'}}
+async function loadAiviews(){try{if(!DB)await dbInit();if(!DB)return;const q=await DB.collection('aiview').get();q.docs.forEach(d=>{const x=d.data();if(!x||!x.v||!VIEW)return;const tgt=x.m==='us'?(VIEW.us=VIEW.us||{}):(VIEW.stocks=VIEW.stocks||{});const cur=tgt[d.id];if(!cur||String(x.v.made||'')>String(cur.made||VIEW.made||''))tgt[d.id]=x.v})}catch(e){console.warn('aiview',e)}}
+async function rememberOpen(code){try{if(!DB)return;const us=isUS(code);const ref=DB.doc('config/recent');const sn=await ref.get();const d=sn.exists?{...sn.data()}:{tw:[],us:[]};const k=us?'us':'tw';d[k]=[code,...(d[k]||[]).filter(x=>x!==code)].slice(0,20);await ref.set(d)}catch(e){}}
+function reopen(code){try{if(isUS(code))window.USQ&&USQ(code);else window.TWQ&&TWQ(code)}catch(e){}}
+async function onOpen(qb,code){if(!qb||!code||qb.dataset.deep===code)return;qb.dataset.deep=code;rememberOpen(code);if(freshAI(code))return;
+  let S0=null;try{S0=window.claude&&claude.use?await claude.use('sample'):null}catch(e){}
+  const put=h=>{const old=qb.querySelector('[data-deep]');if(old)old.remove();const w=document.createElement('div');w.innerHTML=h;const hd=qb.querySelector('.qv-head');hd&&hd.parentNode?hd.parentNode.insertBefore(w.firstElementChild,hd.nextSibling):qb.prepend(w.firstElementChild)};
+  if(!S0){put(deepCard(code,'need'));return}
+  put(deepCard(code,'run'));const r=await deepRun(code);const still=document.querySelector('.qv-wrap.on .qv-body');
+  if(r==='ok'){if(still&&still.dataset.deep===code){reopen(code)}}else if(r==='err'&&still&&still.dataset.deep===code){put(deepCard(code,'err',DEEP.err[code]))}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-deeprun]');if(!b)return;const qb=b.closest('.qv-body');if(qb){delete qb.dataset.deep;onOpen(qb,b.dataset.deeprun)}});
 /* ---------- 🧭 市場階段：牛市／熊市／修正／盤整（最上面一眼看懂） ---------- */
 function phaseOf(cl){const n=cl.length,p=cl[n-1];if(n<60)return null;const hi=Math.max(...cl.slice(-250)),lo=Math.min(...cl.slice(-250));const ma=k=>cl.slice(-k).reduce((a,b)=>a+b,0)/Math.min(k,n);
   const m60=ma(60),m240=n>=200?ma(Math.min(240,n)):null,dd=(p/hi-1)*100,up=(p/lo-1)*100,r20=(p/cl[n-21]-1)*100;
@@ -467,7 +509,7 @@ function buildUSPlan(){const uv=$('usView');if(!uv||!VIEW||!VIEW.us||!Object.key
   <p style="font-size:13px;opacity:.75;margin-top:8px">點股票名稱可以看完整理由、各面向分析和風險。美股一般交易時間是台灣晚上 22:30～隔天 05:00（冬令），盤前盤後流動性差、價差大，條件單要設好停損。</p></div>`;
   if(hd&&hd.nextSibling)uv.insertBefore(sec,hd.nextSibling);else uv.prepend(sec)}
 function usCodeFromQuick(b){const m=b.querySelector('.qv-head h3 .mute');const t=m&&m.textContent.trim();return t&&/^[A-Z][A-Z.\-]{0,6}$/.test(t)?t:null}
-const mo=new MutationObserver(()=>{try{const qb=document.querySelector('.qv-wrap.on .qv-body');if(qb){const c=codeFromQuick(qb);if(c&&!qb.querySelector('.kf'))injectKF(qb,c);const uc=usCodeFromQuick(qb);if(uc&&!qb.querySelector('[data-kfus2],[data-kfus]')&&!qb.dataset.usk){qb.dataset.usk=1;setTimeout(()=>{try{delete qb.dataset.usk;if(qb.querySelector('[data-kfus2],[data-kfus]'))return;const h=usKfHTML(uc);if(!h)return;const w=document.createElement('div');w.innerHTML=h;const after=qb.querySelector('.fccard')||qb.querySelector('.qv-head');const all=[...w.children];if(after&&after.parentNode){let ref=after.nextSibling;all.forEach(x=>after.parentNode.insertBefore(x,ref))}else all.reverse().forEach(x=>qb.prepend(x));const b=qb.querySelector('[data-askus]');if(b)b.onclick=()=>ask(`請看美股 ${uc} 的 K 線，用 us_stock 讀資料，從技術面、K 線型態、相似型態模型、相對 SPY 強弱和最新消息分析，預測接下來 5 到 10 個美股交易日每天的走勢並用 draw_forecast 畫出來，最後給觀察買點、停損、目標。`,uc)}catch(e){console.warn('uskf',e)}},600)}}
+const mo=new MutationObserver(()=>{try{const qb=document.querySelector('.qv-wrap.on .qv-body');if(qb&&qb.querySelector('.qv-head')){const cc=codeFromQuick(qb)||usCodeFromQuick(qb);if(cc&&qb.dataset.deep!==cc)setTimeout(()=>onOpen(qb,cc),300)}if(qb){const c=codeFromQuick(qb);if(c&&!qb.querySelector('.kf'))injectKF(qb,c);const uc=usCodeFromQuick(qb);if(uc&&!qb.querySelector('[data-kfus2],[data-kfus]')&&!qb.dataset.usk){qb.dataset.usk=1;setTimeout(()=>{try{delete qb.dataset.usk;if(qb.querySelector('[data-kfus2],[data-kfus]'))return;const h=usKfHTML(uc);if(!h)return;const w=document.createElement('div');w.innerHTML=h;const after=qb.querySelector('.fccard')||qb.querySelector('.qv-head');const all=[...w.children];if(after&&after.parentNode){let ref=after.nextSibling;all.forEach(x=>after.parentNode.insertBefore(x,ref))}else all.reverse().forEach(x=>qb.prepend(x));const b=qb.querySelector('[data-askus]');if(b)b.onclick=()=>ask(`請看美股 ${uc} 的 K 線，用 us_stock 讀資料，從技術面、K 線型態、相似型態模型、相對 SPY 強弱和最新消息分析，預測接下來 5 到 10 個美股交易日每天的走勢並用 draw_forecast 畫出來，最後給觀察買點、停損、目標。`,uc)}catch(e){console.warn('uskf',e)}},600)}}
   const det=$('detail');if(det&&window.TWCUR&&!det.querySelector('.kf[data-kf="'+window.TWCUR+'"]')&&det.querySelector('#fcBox'))injectKF(det,window.TWCUR)}catch(e){}});
 
 /* ---------- 本週走勢區塊 ---------- */
@@ -497,7 +539,7 @@ window.AIVIEW=()=>VIEW;async function boot(){buildPanel();loadLocal();renderMem(
   const tryWeek=()=>{try{buildWeek()}catch(e){console.warn('week',e)}try{buildUSPlan()}catch(e){console.warn('usplan',e)}try{buildQuick()}catch(e){console.warn('quick',e)}try{buildRank()}catch(e){console.warn('rank',e)}try{buildRegime()}catch(e){}};tryWeek();setTimeout(tryWeek,2500);setTimeout(tryWeek,6000);
   mo.observe(document.body,{childList:true,subtree:true});loadKall();setInterval(()=>{try{buildRegime();if(window.USD&&!$('aiUSPlan'))buildUSPlan()}catch(e){}},3000);setInterval(refreshView,5*60e3);
   const hideOld=()=>{const o=$('chatBtn');if(o&&!o.dataset.ai){o.dataset.ai=1;o.style.display='none'}};hideOld();setTimeout(hideOld,3000);setTimeout(hideOld,8000);
-  await dbInit();await loadChat();
+  await dbInit();await loadAiviews();await loadChat();
   if(HIST.length){HIST.slice(-10).forEach(m=>{if(m.r==='user')add('ai-u',m.t);else{const b=add('ai-a');b.innerHTML='<div class="who">AI 分析師</div>';b.appendChild(mdBox(m.t))}});add('ai-sys','以上是之前的對話')}
   else add('ai-sys','嗨！問我任何股票或大盤，我會看 K 線圖、跑相似型態模型，幫你分析和畫預測。我會記得你告訴我的持股和習慣，也會記錄自己預測準不準。');
   S=await samp();if(!S)offline()}
