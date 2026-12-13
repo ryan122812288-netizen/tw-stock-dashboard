@@ -81,7 +81,7 @@ S = np.array(stats) if stats else np.zeros((1, 9))
 Xtr = np.concatenate([X[s][valid(s) & np.isfinite(R3[s])] for s in tr]); ytr = np.concatenate([Yd[s][valid(s) & np.isfinite(R3[s])] for s in tr])
 m = HistGradientBoostingClassifier(max_iter=150, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=200, class_weight="balanced")
 m.fit(Xtr, ytr)
-mk = liq[last] & np.isfinite(X[last]).all(1)
+mk = liq[last] & np.isfinite(X[last]).all(1) & np.array([not c.startswith("00") for c in codes])
 idx = np.where(mk)[0]
 p = m.predict_proba(X[last][mk])[:, 1]
 order = np.argsort(-p)

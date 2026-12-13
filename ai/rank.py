@@ -223,10 +223,12 @@ for k, j in enumerate(idx):
             e += [None, None]
     out["s"][codes[j]] = e
 out["cols"] = ["隔日開高排名(0~1)", "隔日跳空預期%", "隔天贏大盤排名", "隔天超額預期%", "5天贏大盤排名", "5天超額預期%"]
-top_gap = sorted(((v[0], c) for c, v in out["s"].items() if v[0] is not None), reverse=True)[:20]
+# ETF（00 開頭，尤其「反1」反向 ETF）跟大盤反著走，不放進推薦榜，免得大盤看漲卻推反向
+isstk = lambda c: not c.startswith("00")
+top_gap = sorted(((v[0], c) for c, v in out["s"].items() if v[0] is not None and isstk(c)), reverse=True)[:20]
 _lu = {codes[j] for j in range(N) if np.isfinite(C[last, j]) and np.isfinite(C[last - 1, j]) and C[last, j] / C[last - 1, j] - 1 >= 0.095}
 out["topGap"] = [[c, names.get(c, c), out["s"][c][0], out["s"][c][1], c in _lu] for _, c in top_gap]
-top5 = sorted(((v[4], c) for c, v in out["s"].items() if v[4] is not None), reverse=True)[:20]
+top5 = sorted(((v[4], c) for c, v in out["s"].items() if v[4] is not None and isstk(c)), reverse=True)[:20]
 out["top5"] = [[c, names.get(c, c), out["s"][c][4], out["s"][c][5]] for _, c in top5]
 os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
 with open(dst, "w", encoding="utf-8") as f:
