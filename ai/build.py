@@ -5,6 +5,7 @@
 import json, os, sys, math, statistics
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kmodel
+import candles
 from datetime import datetime, timedelta, timezone
 
 TW = timezone(timedelta(hours=8))
@@ -18,37 +19,54 @@ def r2(x, n=2):
     return None if x is None else round(x, n)
 
 
-# ---------- 個股 K 線：盤後快取（全市場約 70 天）+ 自選股長資料 + 今天盤中 ----------
-bt_dir = os.path.join(DATA, "bt")
-days = sorted(f[:8] for f in os.listdir(bt_dir) if f.endswith(".json"))
-C = {d: L(os.path.join(bt_dir, d + ".json")) for d in days}
-last = days[-1]
+# ---------- 個股 K 線：優先用 data/kcache（全部上市櫃約 75 天），沒有才用盤後快取 ----------
 names = dict(D.get("names") or {})
 for x in D.get("heat") or []:
     names.setdefault(x[0], x[1])
 ind = {x[0]: x[4] for x in D.get("heat") or []}
-keep = {c for c, v in C[last].items() if (v[5] or 0) >= 5e6 and (c in names)}
-keep |= set((D.get("stocks") or {}).keys()) | {"0050", "00632R", "00631L", "006208", "0056"}
-K = {}
-for c in keep:
-    rows = []
+kc_dir = os.path.join(DATA, "kcache")
+kdays = sorted(f[:8] for f in os.listdir(kc_dir) if f.endswith(".json")) if os.path.isdir(kc_dir) else []
+amt_last = {}
+if len(kdays) >= 30:
+    days = kdays
+    C = {d: L(os.path.join(kc_dir, d + ".json")) for d in days}
+    last = days[-1]
+    KALL = {}
     for d in days:
-        v = C[d].get(c)
-        if not v or not v[3]:
-            continue
-        rows.append([d[4:6] + "/" + d[6:], v[0], v[1], v[2], v[3], round((v[4] or 0) / 1000)])
-    if len(rows) >= 20:
-        K[c] = rows
+        for c, v in C[d].items():
+            if not v[3]:
+                continue
+            KALL.setdefault(c, []).append([d[4:6] + "/" + d[6:], v[0], v[1], v[2], v[3], v[4]])
+            names.setdefault(c, v[5])
+    for c, v in C[last].items():
+        amt_last[c] = v[6] if len(v) > 6 else 0
+    KALL = {c: r for c, r in KALL.items() if len(r) >= 20 and (c[:2] != "00" or c in ("0050", "00632R", "00631L", "006208", "0056")) and len(c) <= 6}
+    print("kcache days", len(days), "stocks", len(KALL))
+else:
+    bt_dir = os.path.join(DATA, "bt")
+    days = sorted(f[:8] for f in os.listdir(bt_dir) if f.endswith(".json"))
+    C = {d: L(os.path.join(bt_dir, d + ".json")) for d in days}
+    last = days[-1]
+    KALL = {}
+    for c in C[last]:
+        rows = [[d[4:6] + "/" + d[6:], C[d][c][0], C[d][c][1], C[d][c][2], C[d][c][3], round((C[d][c][4] or 0) / 1000)] for d in days if c in C[d] and C[d][c][3]]
+        if len(rows) >= 20:
+            KALL[c] = rows
+    for c, v in C[last].items():
+        amt_last[c] = (v[5] or 0) / 1e8
 for c, s in (D.get("stocks") or {}).items():  # 自選股有比較長的 K 線
-    if len(s.get("r") or []) > len(K.get(c, [])):
-        K[c] = [list(x) for x in s["r"]]
+    if len(s.get("r") or []) > len(KALL.get(c, [])):
+        KALL[c] = [list(x) for x in s["r"]]
     names.setdefault(c, s.get("n", c))
+top = sorted(KALL, key=lambda c: -(amt_last.get(c) or 0))[:600]
+keep = set(top) | set((D.get("stocks") or {}).keys()) | {"0050", "00632R", "00631L"}
+K = {c: KALL[c] for c in keep if c in KALL}
 
 # ---------- K 線相似型態模型（用盤後資料，不含今天盤中） ----------
 _H = L(os.path.join(DATA, "taiex_hist.json"))
 _md_days = [d[4:6] + "/" + d[6:] for d in days]
 try:
-    AN, ANV = kmodel.stocks({c: r for c, r in K.items()}, _md_days, {k[4:6] + "/" + k[6:]: v for k, v in _H.items() if k[:4] in (last[:4], str(int(last[:4]) - 1))})
+    AN, ANV = kmodel.stocks({c: r for c, r in KALL.items() if len(r) >= 30}, _md_days, {d[4:6] + "/" + d[6:]: _H[d] for d in days if d in _H})
 except Exception as e:  # noqa: BLE001
     print("! analog", e)
     AN, ANV = {}, {}
@@ -58,6 +76,12 @@ try:
 except Exception as e:  # noqa: BLE001
     print("! analog ix", e)
     ANIX = None
+_ixmd = {d[4:6] + "/" + d[6:]: _H[d] for d in days if d in _H}
+try:
+    CP = candles.learn(KALL, _ixmd)
+except Exception as e:  # noqa: BLE001
+    print("! candles", e)
+    CP = {}
 live = None
 if live_p and os.path.exists(live_p):
     live = L(live_p)
@@ -72,9 +96,9 @@ if live and live.get("t", "")[:10].replace("-", "") == today and today > last:
             q.setdefault(c, {"p": a[0], "y": a[1], "o": a[2], "h": a[3], "l": a[4], "v": a[5]})
     n = 0
     for c, v in q.items():
-        if c in K and v.get("p"):
+        if c in KALL and v.get("p"):
             p = v["p"]
-            K[c].append([md, v.get("o") or p, max(v.get("h") or p, p), min(v.get("l") or p, p), p, v.get("v") or 0])
+            KALL[c].append([md, v.get("o") or p, max(v.get("h") or p, p), min(v.get("l") or p, p), p, v.get("v") or 0])
             n += 1
     live_note = f"含今天盤中即時 {live['t'][11:16]}（{n} 檔）"
 
@@ -174,7 +198,7 @@ out_d = {
     "screen": {k: (D.get("screen") or {}).get(k, [])[:20] for k in ("top", "bot")},
     "inst": D.get("instAll"), "val": D.get("valAll"), "analysis": (D.get("analysis") or {}).get("stocks"),
     "risk": {k: v for k, v in (D.get("risk") or {}).items() if k == "punish"},
-    "an": AN, "anVal": ANV, "anIx": ANIX,
+    "an": {c: AN[c] for c in K if c in AN}, "anVal": ANV, "anIx": ANIX, "cp": CP, "nAll": len(KALL),
 }
 if live and live_note:
     I = live.get("intra") or {}
@@ -184,6 +208,8 @@ if uslive_p and os.path.exists(uslive_p):
     q = U.get("q") or {}
     out_d["uslive"] = {"t": U.get("t"), "et": U.get("et"), "q": {k: q[k][:2] for k in ("^SOX", "^GSPC", "^IXIC", "NQ=F", "ES=F", "TSM", "NVDA") if k in q}}
 os.makedirs(out, exist_ok=True)
+with open(os.path.join(out, "kall.json"), "w", encoding="utf-8") as f:
+    json.dump({c: [names.get(c, c), KALL[c][-75:], AN.get(c)] for c in KALL}, f, ensure_ascii=False, separators=(",", ":"))
 with open(os.path.join(out, "d.json"), "w", encoding="utf-8") as f:
     json.dump(out_d, f, ensure_ascii=False, separators=(",", ":"))
 print("stocks", len(K), "size", os.path.getsize(os.path.join(out, "d.json")), live_note)

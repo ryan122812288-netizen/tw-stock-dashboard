@@ -99,11 +99,13 @@ def stocks(K, days, ix_by_date, k=80):
     hit5 = tot5 = base5 = 0
     hitx = totx = posx = 0
     tests = list(range(max(W + 15, n - 1 - HZ - 14), n - HZ))
+    vcodes = sorted(C)[::max(1, len(C) // 300)]
     for tq in tests:
         mask = full & (tt + HZ <= tq)
         if mask.sum() < 500:
             continue
-        for code, c in C.items():
+        for code in vcodes:
+            c = C[code]
             if np.isnan(c[tq]) or np.isnan(c[tq - W + 1:tq + 1]).any() or np.isnan(c[tq + 5]):
                 continue
             z = (_feat(c, V[code], tq) - mu) / sd
