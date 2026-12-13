@@ -27,6 +27,17 @@ ind = {x[0]: x[4] for x in D.get("heat") or []}
 kc_dir = os.path.join(DATA, "kcache")
 kdays = sorted(f[:8] for f in os.listdir(kc_dir) if f.endswith(".json")) if os.path.isdir(kc_dir) else []
 amt_last = {}
+# 只用最近一段「連續」交易日，而且最多 200 天（日期用 MM/DD，超過一年會撞日期）
+try:
+    _TH = sorted(L(os.path.join(DATA, "taiex_hist.json")))
+    _pos = {d: i for i, d in enumerate(_TH)}
+    _k = len(kdays) - 1
+    while _k > 0 and kdays[_k - 1] in _pos and kdays[_k] in _pos and _pos[kdays[_k]] - _pos[kdays[_k - 1]] == 1:
+        _k -= 1
+    kdays = kdays[_k:][-200:]
+except Exception as e:  # noqa: BLE001
+    print("! kdays", e)
+    kdays = kdays[-75:]
 if len(kdays) >= 30:
     days = kdays
     C = {d: L(os.path.join(kc_dir, d + ".json")) for d in days}
