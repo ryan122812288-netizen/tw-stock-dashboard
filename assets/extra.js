@@ -385,7 +385,7 @@ function fcEvents(c,f,E){const d=f.us?{regime:(D()||{}).regime}:D();const ev={};
 function hitP(p,lvl,mu,sd,T){if(!lvl||!p)return null;const a=Math.abs(Math.log(lvl/p));if(a<1e-6)return 1;const m=(lvl>p?1:-1)*mu,s=sd*Math.sqrt(T);const v=Phi((m*T-a)/s)+Math.exp(Math.min(50,2*m*a/(sd*sd)))*Phi((-a-m*T)/s);return Math.max(0,Math.min(.99,v))}
 function touch5(f,lvl){return hitP(f.p,lvl,f.mu,f.sd,5)||0}
 function fcHTML(f,E){const ev=fcEvents(f.c,f,E);const P=f.path;const pick=(f.ai?[0,1,2,3,4,5,6,7,8,9]:[0,1,2,3,4,9,19]).map(i=>[i,P[i]]);
-  const PV=f.PT?patVerdict(f.PT):null;const lean=PV?[PV[0],PV[1]]:f.score>=.35?['up','偏多']:f.score>=.12?['up','略偏多']:f.score<=-.35?['dn','偏空']:f.score<=-.12?['dn','略偏空']:['','中性'];
+  const PV=f.PT?patVerdict(f.PT):null;const lean=f.ai?(P[4].pu>=.58?['up','5 天偏多']:P[4].pu<=.42?['dn','5 天偏空']:['','方向不明']):PV?[PV[0],PV[1]]:f.score>=.35?['up','偏多']:f.score>=.12?['up','略偏多']:f.score<=-.35?['dn','偏空']:f.score<=-.12?['dn','略偏空']:['','中性'];
   const e20=P[19];const exp20=(e20.m/f.p-1)*100;
   const pros=f.F.filter(x=>x.v>.15).sort((a,b)=>b.v*b.w-a.v*a.w).slice(0,4),cons=f.F.filter(x=>x.v<-.15).sort((a,b)=>a.v*a.w-b.v*b.w).slice(0,4);
   const rows=pick.map(([i,x])=>`<tr><td>${i===0?'下一個交易日':i+1+' 個交易日後'}<div class="s">${mdS(x.d)}（${wd(x.d)}）</div></td><td class="n"><b>${px(x.m)}</b> <span class="${sg(x.m-f.p)}" style="font-size:12px">${pm((x.m/f.p-1)*100,1)}%</span></td><td class="n">${px(x.l1)} – ${px(x.u1)}</td><td class="n mute">${px(x.l2)} – ${px(x.u2)}</td><td class="n ${x.pu>=.55?'up':x.pu<=.45?'dn':''}">${fmt(x.pu*100,0)}%</td></tr>`).join('');
