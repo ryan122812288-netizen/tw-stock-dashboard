@@ -61,8 +61,8 @@ function add(q){q=String(q||'').trim();if(!q)return;const U=universe();let c=q.t
   if(W.includes(c)){$('uwMsg').textContent=`${nameOf(c)}（${c}）已經在自選股裡了。`;return}W.unshift(c);save();$('uwIn').value='';$('uwMsg').textContent=`已加入 ${nameOf(c)}（${c}）。`;render()}
 /* 讓卡片點開時有 K 線：不在 us.json 的股票從 us_k.json 補進去 */
 document.addEventListener('click',e=>{const q=e.target.closest('#usWatch [data-uq]');if(!q||e.target.closest('[data-uwx],details'))return;const c=q.dataset.uq;const d=D();if(d&&!((d.stocks||{})[c])&&!((d.ohlc||{})[c])&&K&&K[c]){d.ohlc=d.ohlc||{};d.ohlc[c]=K[c][1]}},true);
-async function boot(){while(!D())await new Promise(r=>setTimeout(r,1500));W=load()||defaults();render();await loadK();render();initDB();
+async function boot(){while(!D())await new Promise(r=>setTimeout(r,1500));W=load()||defaults();render();loadK().then(()=>render());initDB();
   setInterval(()=>{const uv=$('usView');if(uv&&!uv.hidden)render()},60000)}
-window.USWATCH={render,add,list:()=>W};
+window.USWATCH={render,add,list:()=>W};window.USK=()=>K;
 boot();
 })();
