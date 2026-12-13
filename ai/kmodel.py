@@ -94,7 +94,13 @@ def stocks(K, days, ix_by_date, k=80):
         s = _summ(outs[sel], w)
         e = _summ(exc[sel], w)
         ex3 = [[meta[i][0], days[meta[i][1]], round((math.exp(outs[i][4]) - 1) * 100, 1), round((math.exp(outs[i][9]) - 1) * 100, 1)] for i in sel[:4]]
-        res[code] = {"p": s, "x": {"pUp": e["pUp"], "q25": e["q25"], "q50": e["q50"], "q75": e["q75"]}, "sim": round(float(d.mean()), 2), "ex": ex3}
+        # 「最像的歷史走勢」：前 10 個最像的片段裡，挑整條路徑最接近群體中位數的那一段（真實的走法，有起有落）
+        top = sel[:10]
+        med = np.median(outs[top], axis=0)
+        j = top[int(np.argmin(((outs[top] - med) ** 2).sum(1)))]
+        rp = [round((math.exp(x) - 1) * 100, 2) for x in outs[j]]
+        res[code] = {"p": s, "x": {"pUp": e["pUp"], "q25": e["q25"], "q50": e["q50"], "q75": e["q75"]}, "sim": round(float(d.mean()), 2), "ex": ex3,
+                     "rp": rp, "rs": [meta[j][0], days[meta[j][1]]]}
     # 滾動回測：每個測試日只用「當時已經知道結果」的片段
     hit5 = tot5 = base5 = 0
     hitx = totx = posx = 0
@@ -167,4 +173,7 @@ def index(closes, dates, k=40):
         up5 += int(outs[j][4] > 0)
     val = {"n": tot, "hit1": round(hit1 / tot, 3) if tot else None, "hit5": round(hit5 / tot, 3) if tot else None,
            "base1": round(max(up1, tot - up1) / tot, 3) if tot else None, "base5": round(max(up5, tot - up5) / tot, 3) if tot else None}
-    return {"p": s, "sim": round(float(d[o].mean()), 2), "ex": ex, "val": val}
+    top = o[:10]
+    med = np.median(outs[top], axis=0)
+    j = top[int(np.argmin(((outs[top] - med) ** 2).sum(1)))]
+    return {"p": s, "sim": round(float(d[o].mean()), 2), "ex": ex, "val": val, "rp": [round((math.exp(x) - 1) * 100, 2) for x in outs[j]], "rs": ["TAIEX", dates[ts[j]]]}
