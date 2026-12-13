@@ -443,7 +443,7 @@ function renderMarket(){
   const hi=Math.max(...ix.map(x=>x[1]));
   const k=[['今日成交值',fmt(ix[L][2])+' 億',''],['距三個月高點',pm((v/hi-1)*100,1)+'%','dn'],['外資',pm(m[1],1)+' 億',sg(m[1])],['投信',pm(m[2],1)+' 億',sg(m[2])],['上漲 / 下跌家數',(adv[0]?adv[0][1]:'—')+' / '+(adv[1]?adv[1][1]:'—'),''],['自營商',pm(m[3],1)+' 億',sg(m[3])]];
   $('kpis').innerHTML=k.map(x=>`<div class="kpi"><b class="${x[2]}">${esc(x[1])}</b><span>${esc(x[0])}</span></div>`).join('');
-  {const cn=cone(v,vol(ix,1)),e=cn[cn.length-1];$('ixFc').textContent=`紅色虛線是未來 10 個交易日（到 ${FUT[FUT.length-1]}）的預測區間：大約 68% 機率在 ${fmt(e.l1)}–${fmt(e.u1)}，95% 機率在 ${fmt(e.l2)}–${fmt(e.u2)}。灰色虛線是 20 日線。`}
+  {const cn=cone(v,vol(ix,1)),e=cn[cn.length-1];$('ixFc').textContent=`橘色粗線是預測的未來走勢（本週每天的預測收盤，詳細看上面「本週大盤預測」）；灰色虛線是未來 10 個交易日大約 68% 機率的範圍 ${fmt(e.l1)}–${fmt(e.u1)}。`}
   const A=D.analysis.market;$('mView').textContent='判斷：'+A.view;
   $('mCard').innerHTML=`<h3>Claude 的大盤分析</h3><p>${esc(A.sum)}</p><p>${esc(A.chips)}</p>${A.macro?`<p>${esc(A.macro)}</p>`:''}
   <div class="scen"><div class="b"><strong>偏多情境</strong>${esc(A.bull)}</div><div><strong>基本情境</strong>${esc(A.base)}</div><div class="r"><strong>偏空情境</strong>${esc(A.bear)}</div></div>
@@ -558,7 +558,6 @@ function drawK(k){
   const v=ch.addHistogramSeries({priceScaleId:'v',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
   ch.priceScale('v').applyOptions({scaleMargins:{top:.8,bottom:0},visible:false});
   v.setData(r.map(x=>({time:T(x[0]),value:x[5],color:x[4]>=x[1]?css('--up'):css('--dn')})));
-  if(k.cone)drawCone(ch,T(r[r.length-1][0]),r[r.length-1][4],k.cone);
   try{window.EX&&EX.onKChart&&EX.onKChart(cs,r,ch)}catch(e){console.warn(e)}
   ch.timeScale().fitContent();
 }
@@ -611,9 +610,14 @@ let FUT=[];function mkFut(){const a=D.asof.split('-').map(Number);let dt=new Dat
 function vol(rows,closeIdx){const out=[];for(let i=rows.length-30;i<rows.length;i++){if(i<1)continue;if(rows[i][0]==='11/24'||rows[i-1][0]==='11/24')continue;const a=rows[i-1][closeIdx],b=rows[i][closeIdx];if(a>0&&b>0)out.push(Math.log(b/a))}
   const m=out.reduce((s,x)=>s+x,0)/out.length;return Math.sqrt(out.reduce((s,x)=>s+(x-m)**2,0)/(out.length-1))}
 function cone(p,sd){return FUT.map((d,i)=>{const k=Math.sqrt(i+1);return{d,u1:p*Math.exp(sd*k),l1:p*Math.exp(-sd*k),u2:p*Math.exp(2*sd*k),l2:p*Math.exp(-2*sd*k)}})}
+window.drawIndex=drawIndex;
 function drawCone(ch,lastT,p,cn){
-  const mkL=(key,st,w)=>{const s=ch.addLineSeries({color:css('--acc'),lineWidth:w,lineStyle:st,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});s.setData([{time:lastT,value:p},...cn.map(x=>({time:T(x.d),value:x[key]}))])};
-  mkL('u1',2,2);mkL('l1',2,2);mkL('u2',3,1);mkL('l2',3,1);
+  const mkL=(key)=>{const s=ch.addLineSeries({color:'rgba(128,128,128,.6)',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});s.setData([{time:lastT,value:p},...cn.map(x=>({time:T(x.d),value:x[key]}))])};
+  mkL('u1');mkL('l1');
+  let P=null;try{P=window.AIWEEK&&AIWEEK()}catch(e){}
+  const pts=P&&P.length?P.map(d=>({time:T(d.日期),value:d.中間路徑})):cn.map(x=>({time:T(x.d),value:(x.u1+x.l1)/2}));
+  const m=ch.addLineSeries({color:'#ff7a00',lineWidth:3,priceLineVisible:false,title:'預測'});m.setData([{time:lastT,value:p},...pts]);
+  try{m.setMarkers(pts.map((x,i)=>({time:x.time,position:x.value>=p?'aboveBar':'belowBar',color:'#ff7a00',shape:'circle',size:i===0||i===pts.length-1?1:.5,text:i===0||i===pts.length-1?Math.round(x.value).toLocaleString():''})))}catch(e){}
 }
 function lean(sc){return sc==null?['','沒有評分']:sc>=65?['up','偏多']:sc>=50?['','中性偏多']:sc>=35?['','中性偏空']:['dn','偏空']}
 
