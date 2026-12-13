@@ -92,6 +92,11 @@ if old_p and os.path.exists(old_p):
     except Exception as e:  # noqa: BLE001
         print("! old view", e)
 view["hist"] = hist[-30:]
+try:
+    if old_p and os.path.exists(old_p):
+        view["quick"] = json.load(open(old_p, encoding="utf-8")).get("quick")
+except Exception:  # noqa: BLE001
+    pass
 with open(out_p, "w", encoding="utf-8") as f:
     json.dump(view, f, ensure_ascii=False, separators=(",", ":"))
 print("view stocks", len(view["stocks"]), "us", len(view["us"]), "rejected", bad, "market path", len(mp), "hist", len(view["hist"]))
