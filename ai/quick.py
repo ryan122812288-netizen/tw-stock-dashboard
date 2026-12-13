@@ -8,6 +8,10 @@ L = lambda p: json.load(open(p, encoding="utf-8"))
 LIVE = L(lv) if lv and os.path.exists(lv) else {}
 UL = L(uv) if uv and os.path.exists(uv) else {}
 D = L(os.path.join(repo, "data", "data.json"))
+try:
+    RK = L(os.path.join(repo, "data", "rank.json"))
+except Exception:  # noqa: BLE001
+    RK = {}
 files = sorted(glob.glob(os.path.join(repo, "data", "kcache", "*.json")))[-10:]
 KC = [(os.path.basename(f)[4:8], L(f)) for f in files]
 
@@ -33,6 +37,9 @@ for lab, arr in lists.items():
         e["c"], e["n"] = c, x.get("n")
         if c not in seen:
             e["近10日K[日,開,高,低,收,量張]"] = bars(c)
+            rk = (RK.get("s") or {}).get(c)
+            if rk:
+                e["量化[隔日開高排名,預期跳空%,隔天贏大盤排名,隔天超額%,5天排名,5天超額%]"] = rk
             inst = (D.get("instAll") or {}).get(c)
             if inst:
                 e["外資投信5日20日張"] = inst
@@ -49,6 +56,8 @@ q = {"說明": "盤中快速分析資料。rd=當沖候選、ro=隔日沖候選�
      "加權指數": {k: ix.get(k) for k in ("p", "y", "o", "h", "l", "tm")}, "台股": tw,
      "美股時間": UL.get("t"), "美股階段": uit.get("phase"), "美股指數": uit.get("ix"), "美股": us,
      "反一00632R": (LIVE.get("q") or {}).get("00632R") or (LIVE.get("qa") or {}).get("00632R"),
+     "量化模型回測(ok=有效)": {k: {kk: v.get(kk) for kk in ("label", "IC", "t", "top%", "bottom%", "ok")} for k, v in (RK.get("eval") or {}).items()},
+     "量化隔日開高前20": RK.get("topGap"),
      "行事曆": D.get("cal"), "最新新聞": [n[:3] for n in (D.get("news") or [])[:15]]}
 with open(dst, "w", encoding="utf-8") as f:
     json.dump(q, f, ensure_ascii=False)

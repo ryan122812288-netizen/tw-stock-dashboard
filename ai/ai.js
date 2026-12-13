@@ -135,6 +135,7 @@ function stockReport(code){const rows=rowsOf(code);if(!rows||rows.length<20)retu
     均線:{MA5:r2(I.m5[L]),MA10:r2(I.m10[L]),MA20:r2(I.m20[L]),MA60:r2(I.m60[L]),MA20方向:I.m20[L]>I.m20[L-1]?'上彎':'下彎'},KD:{K:r2(kd[0]),D:r2(kd[1])},RSI14:r2(I.rsi[L]),
     MACD:{DIF:r2(I.dif[L]),訊號:r2(I.sig[L]),柱狀:r2(I.dif[L]-I.sig[L]),前一天柱狀:r2(I.dif[L-1]-I.sig[L-1])},布林:{上軌:r2(I.m20[L]+2*I.sd20[L]),下軌:r2(I.m20[L]-2*I.sd20[L])},
     ATR14:r2(I.atr[L]),日波動率:r2(I.vol*100)+'%',量比20日:r2(vr),區間:{近20日高:Math.max(...I.h.slice(-20)),近20日低:Math.min(...I.l.slice(-20)),近60日高:Math.max(...I.h.slice(-60)),近60日低:Math.min(...I.l.slice(-60))},
+    量化排名模型:(A&&A.rk&&A.rk.s&&A.rk.s[code])?{欄位:A.rk.cols,值:A.rk.s[code],回測:A.rk.eval,說明:'排名0~1，越高越強；回測 ok=false 時只當參考'}:null,
     逐根K線解讀_最近20根:candleRows(code,20).map(r=>({日期:r.d,開:r.o,高:r.h,低:r.l,收:r.c,漲跌:r.ch+'%',量比:r.vr,K棒:r.body,型態:r.tags.map(t=>({名稱:(CPN[t]||[t])[0],意義:(CPN[t]||['',''])[1],歷史學到的表現:cpStat(t)}))})),最近15根K線:rows.slice(-15).map(r=>[r[0],r[1],r[2],r[3],r[4],r[5]]),K線欄位:'日期,開,高,低,收,量(張)',
     K線相似型態預測:analog(code),全市場同狀態統計:fc?fc.slice(1).map((r,i)=>r?{期間:lab[i],樣本:r[0],上漲機率:Math.round(r[1]*100)+'%',平均:r2(r[2])+'%',贏大盤:Math.round(r[5]*100)+'%'}:null):null,
     美股連動:ub?{對象:{'^SOX':'費半','^GSPC':'標普500'}[ub[0]],前一晚每漲1隔天開盤:r2(ub[1])+'%',隔天收盤:r2(ub[4])+'%',相關:ub[7]}:null,
@@ -331,14 +332,14 @@ function viewHTML(code){const v=VIEW&&VIEW.stocks&&VIEW.stocks[code];if(!v)retur
 function viewTrack(){if(!VIEW||!VIEW.hist)return null;let n=0,hit=0,err=0;const L=[];for(const h of VIEW.hist){const items=Object.entries(h.s||{});if(h.m)items.push(['TAIEX',h.m]);
   for(const[c,[base,path]]of items){const rows=rowsOf(c);if(!rows)continue;const m=new Map(rows.map(r=>[r[0],r[4]]));for(const pt of path){const act=m.get(pt.d);if(act==null)continue;n++;const ok=Math.sign(pt.c-base)===Math.sign(act-base);if(ok)hit++;err+=Math.abs(pt.c-act)/act*100;L.push([nameOf(c),h.made,pt.d,pt.c,act,ok])}}}
   return{n,hit:n?Math.round(hit/n*100):null,err:n?r2(err/n):null,recent:L.slice(-12)}}
-function kfHTML(code){const a=anOf(code);if(!a)return viewHTML(code)+candleHTML(code);const P=combo(code)||a.p,V=A.anVal||{};const H=[[0,'1 天'],[2,'3 天'],[4,'5 天'],[9,'10 天']];
+function kfHTML(code){const a=anOf(code);if(!a)return viewHTML(code)+rkHTML(code)+candleHTML(code);const P=combo(code)||a.p,V=A.anVal||{};const H=[[0,'1 天'],[2,'3 天'],[4,'5 天'],[9,'10 天']];
   const lean=P.pUp[4]>=.58?['up','偏漲']:P.pUp[4]<=.42?['dn','偏跌']:['','方向不明'];
   return viewHTML(code)+`<div class="kf" data-kf="${esc(code)}"><h4>預測依據：K 線相似型態（5 天<span class="${lean[0]}">${lean[1]}</span>）</h4>
   <div style="font-size:13px;opacity:.8">在全市場約 ${fmt((V.lib||0),0)} 段過去的 20 天 K 線裡，找出跟它現在最像的 80 段，看它們之後比大盤強還是弱；再加上大盤近 3 年的相似型態預測，畫成上面的橘色粗線。</div>
   <div class="g">${H.map(([i,l])=>`<div><span>${l}後上漲</span><b class="${P.pUp[i]>=.55?'up':P.pUp[i]<=.45?'dn':''}">${Math.round(P.pUp[i]*100)}%</b><span>中間 ${pm(P.q50[i],1)}%</span></div>`).join('')}</div>
   <div class="ex">上面「預測未來走勢」的<b style="color:#ff7a00">橘色粗線</b>就是用這個模型畫的。贏大盤機率（5 天）${Math.round(a.x.pUp[4]*100)}%｜最像的例子：${a.ex.slice(0,3).map(e=>esc(nameOf(e[0])+' '+e[1]+' 之後 5 天 '+pm(e[2],1)+'%')).join('、')}</div>
   <div class="ex">模型回測（只用當時已知資料）：5 天方向命中 ${Math.round((V.hit5||0)*100)}%，一律猜跌是 ${Math.round((V.alwaysDown5||0)*100)}%；比大盤強弱命中 ${Math.round((V.hitX5||0)*100)}%（基準 ${Math.round((V.baseX5||0)*100)}%）。${(V.hit5||0)<=(V.alwaysDown5||0)+.01&&(V.hitX5||0)<=(V.baseX5||0)+.01?'<b>老實說：目前回測沒有比「一律猜多數方向」準，這條線只能當參考，不能當答案。</b>':'有一點點優勢，但不大。'}樣本期間大盤偏空，要打折看。</div>
-  <button class="askb" data-ask="${esc(code)}">🤖 請 AI 看這檔的 K 線並預測</button></div>${candleHTML(code)}`}
+  <button class="askb" data-ask="${esc(code)}">🤖 請 AI 看這檔的 K 線並預測</button></div>${rkHTML(code)}${candleHTML(code)}`}
 function injectKF(root,code){if(!root||!code||root.querySelector('.kf[data-kf="'+code+'"]'))return;const h=kfHTML(code);if(!h)return;const w=document.createElement('div');w.innerHTML=h;const card=w.firstElementChild;card.dataset.kf=code;
   const after=root.querySelector('.fccard')||root.querySelector('#fcBox')||root.querySelector('.qv-head');const all=[...w.children];if(after&&after.parentNode){let ref=after.nextSibling;all.forEach(x=>after.parentNode.insertBefore(x,ref))}else all.reverse().forEach(x=>root.prepend(x));
   const btn=card.querySelector('[data-ask]');if(btn)btn.onclick=()=>ask(`請看 ${nameOf(code)}（${code}）的 K 線，從技術面、K 線型態、相似型態模型、籌碼和美股連動分析，預測接下來 5 到 10 個交易日每天的走勢並畫出來。`,code)}
@@ -386,6 +387,20 @@ function usKfHTML(c){const a=usAnalog(c);let h=usViewHTML(c);if(a){const V=usVal
   <button class="askb" data-askus="${esc(c)}">🤖 請 AI 看這檔美股的 K 線並預測</button></div>`}
   return h+usCandleHTML(c)}
 window.USK=window.USK||null;
+
+/* ---------- 📊 量化排名模型（全市場特徵＋滾動回測） ---------- */
+function rkOk(k){return !!(A&&A.rk&&A.rk.eval&&A.rk.eval[k]&&A.rk.eval[k].ok)}
+function rkHTML(code){const R=A&&A.rk;const v=R&&R.s&&R.s[code];if(!v)return'';const E=R.eval||{};
+  const row=(lab,k,pi,ei,unit)=>{const e=E[k];const p=v[pi];if(p==null)return'';const w=Math.round(p*100);return `<tr><td style="padding:3px 8px 3px 0">${lab}</td><td style="width:40%"><div style="height:8px;background:var(--soft,#ddd);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${w}%;background:${w>=70?'var(--up,#d33)':w<=30?'var(--dn,#2a2)':'var(--mute,#888)'}"></i></div></td><td style="padding:3px 6px"><b>贏過 ${w}%</b></td><td>${v[ei]!=null?'預期 '+pm(v[ei],2)+'%':''}</td><td style="font-size:12px">${e?(e.ok?'<b class="up">回測有效</b>':'<span style="opacity:.7">回測未達標</span>'):''}</td></tr>`};
+  const ev=Object.values(E);return `<div class="kf"><h4>📊 量化排名模型：這檔在全市場排第幾</h4>
+  <div style="font-size:13px;opacity:.8">用全市場約 ${fmt(Object.keys(R.s).length,0)} 檔流動性足夠的股票、${R.days} 天日 K，學 30 個 K 線與量能特徵（均線距離、K 棒實體與影線、跳空、量比、波動、相對強弱…），每天只用過去資料重新訓練，再拿最近的交易日回測。</div>
+  <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:6px">${row('隔天開盤跳空（隔日沖）','gapn',0,1)}${row('隔天收盤贏大盤','x1',2,3)}${row('5 天贏大盤','x5',4,5)}</table>
+  <div class="ex">回測：${ev.map(e=>`${esc(e.label)} IC ${fmt(e.IC,3)}（t=${fmt(e.t,1)}，${e.n} 次），前 10% 平均 ${pm(e['top%'],2)}%、後 10% ${pm(e['bottom%'],2)}%`).join('；')}。${ev.some(e=>e.ok)?'':'<b>目前資料只有 '+R.days+' 天，回測還沒達到統計上有效（t≥2），先當參考；資料會自動累積到一年，模型每天重新驗證。</b>'}</div></div>`}
+function buildRank(){const R=A&&A.rk;if(!R||!R.topGap||$('aiRank'))return;const tv=$('twView');const after=$('aiWeek');if(!tv)return;const sec=document.createElement('section');sec.className='band';sec.id='aiRank';sec.style.borderTop='6px solid var(--line,#111)';
+  const ok=rkOk('gapn'),e=(R.eval||{}).gapn||{};
+  sec.innerHTML=`<div class="wrap"><h2 style="font-size:26px">📊 量化模型：明天比較容易開高的股票</h2><p style="margin:6px 0 0;font-size:14px;opacity:.8">全市場排名（${esc(R.to)} 收盤資料）｜回測：前 10% 隔天平均跳空 ${pm(e['top%'],2)}%、後 10% ${pm(e['bottom%'],2)}%｜${ok?'<b class="up">回測有效</b>':'<b>回測還沒達標（資料 '+R.days+' 天），先當參考</b>'}｜只看 K 線與量能，沒看消息，要跟 AI 快評一起看</p>
+  <div class="scroll" style="margin-top:10px"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;border-bottom:2px solid var(--ink,#111)"><th>#</th><th>股票</th><th>隔日開高排名</th><th>同組歷史平均跳空</th><th>5 天贏大盤排名</th></tr></thead><tbody>${R.topGap.slice(0,10).map((x,i)=>{const v=R.s[x[0]]||[];return `<tr style="border-bottom:1px solid var(--soft,#ddd)"><td>${i+1}</td><td><button class="nm-btn" data-q="${esc(x[0])}">${esc(x[1])}</button> <span style="opacity:.6">${esc(x[0])}</span></td><td>贏過 ${Math.round(x[2]*100)}%</td><td class="${sg(x[3])}">${pm(x[3],2)}%</td><td>${v[4]!=null?'贏過 '+Math.round(v[4]*100)+'%':'—'}</td></tr>`}).join('')}</tbody></table></div></div>`;
+  if(after&&after.parentNode)after.parentNode.insertBefore(sec,after.nextSibling);else tv.appendChild(sec)}
 /* ---------- ⚡ AI 盤中快評（每小時） ---------- */
 function qTable(arr,us){if(!arr||!arr.length)return'<p style="opacity:.7">這一輪沒有挑到符合條件的股票。</p>';const P=v=>v==null?'—':(us?'$'+fmt(v,2):fmt(v,v<100?2:1));
   return `<div class="scroll"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;border-bottom:2px solid var(--ink,#111)"><th>股票</th><th>判斷</th><th>信心</th><th>觀察進場</th><th>停損</th><th>目標</th><th>理由</th></tr></thead><tbody>${arr.map(x=>`<tr style="border-bottom:1px solid var(--soft,#ddd)"><td><button class="nm-btn" ${us?'data-uq':'data-q'}="${esc(x.c)}">${esc(x.n||x.c)}</button> <span style="opacity:.6">${esc(x.c)}</span></td><td><b>${esc(x.act)}</b></td><td style="color:#d97706">${'★'.repeat(x.conf)}</td><td>${x.entry&&x.entry.length?x.entry.map(P).join('～'):'—'}</td><td class="dn">${P(x.stop)}</td><td class="up">${P(x.target)}</td><td style="font-size:13px">${esc(x.why)}</td></tr>`).join('')}</tbody></table></div>`}
@@ -458,7 +473,7 @@ window.AIVIEW=()=>VIEW;async function boot(){buildPanel();loadLocal();renderMem(
   if(!window.LightweightCharts)await loadLib('https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js');
   loadLib('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js');loadLib('https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js');
   try{if(window.drawIndex)drawIndex()}catch(e){}
-  const tryWeek=()=>{try{buildWeek()}catch(e){console.warn('week',e)}try{buildUSPlan()}catch(e){console.warn('usplan',e)}try{buildQuick()}catch(e){console.warn('quick',e)}};tryWeek();setTimeout(tryWeek,2500);setTimeout(tryWeek,6000);
+  const tryWeek=()=>{try{buildWeek()}catch(e){console.warn('week',e)}try{buildUSPlan()}catch(e){console.warn('usplan',e)}try{buildQuick()}catch(e){console.warn('quick',e)}try{buildRank()}catch(e){console.warn('rank',e)}};tryWeek();setTimeout(tryWeek,2500);setTimeout(tryWeek,6000);
   mo.observe(document.body,{childList:true,subtree:true});loadKall();setInterval(refreshView,5*60e3);
   const hideOld=()=>{const o=$('chatBtn');if(o&&!o.dataset.ai){o.dataset.ai=1;o.style.display='none'}};hideOld();setTimeout(hideOld,3000);setTimeout(hideOld,8000);
   await dbInit();await loadChat();
@@ -476,6 +491,6 @@ function viewFC(code){const v=VIEW&&(code==='TAIEX'?VIEW.market:VIEW.stocks&&VIE
   const p=rows[rows.length-1][4],sd=Math.max(.8,ind(rows).vol*100);const q50=[],q25=[],q75=[],pUp=[];
   for(let i=0;i<10;i++){const pt=v.path[Math.min(i,v.path.length-1)];const m=(pt.c/p-1)*100,b=sd*Math.sqrt(i+1)*.674;q50.push(r2(m));q25.push(r2(m-b));q75.push(r2(m+b));pUp.push(Math.round(Phi(m/(sd*Math.sqrt(i+1)))*100)/100)}
   return{q50,q25,q75,pUp,src:'ai',made:VIEW.made,v}}
-function wiggleFC(code){const c=combo(code),a=anOf(code);if(!c)return null;if(!a||!a.rp)return c;const rp=a.rp,end=rp[9];
-  return{...c,q50:c.q50.map((m,i)=>r2(m+(rp[i]-end*(i+1)/10)*.6)),src:'model',rs:a.rs}}
+function wiggleFC(code){const c=combo(code),a=anOf(code);if(!c)return null;const v=A&&A.rk&&A.rk.s&&A.rk.s[code];const adj=i=>rkOk('x5')&&v&&v[5]!=null?v[5]*Math.min(1,(i+1)/5)*.6:0;if(!a||!a.rp)return{...c,q50:c.q50.map((m,i)=>r2(m+adj(i)))};const rp=a.rp,end=rp[9];
+  return{...c,q50:c.q50.map((m,i)=>r2(m+(rp[i]-end*(i+1)/10)*.6+adj(i))),src:'model',rs:a.rs}}
 })();

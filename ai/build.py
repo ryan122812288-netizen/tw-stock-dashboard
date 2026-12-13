@@ -200,6 +200,11 @@ out_d = {
     "risk": {k: v for k, v in (D.get("risk") or {}).items() if k == "punish"},
     "an": {c: AN[c] for c in K if c in AN}, "anVal": ANV, "anIx": ANIX, "cp": CP, "nAll": len(KALL),
 }
+try:
+    RK = L(os.path.join(DATA, "rank.json"))
+    out_d["rk"] = {k: RK.get(k) for k in ("built", "days", "from", "to", "eval", "cols", "s", "topGap", "top5")}
+except Exception as e:  # noqa: BLE001
+    print("! rank.json", e)
 if live and live_note:
     I = live.get("intra") or {}
     out_d["intra"] = {k: (I.get(k) or [])[:10] for k in ("rd", "ro", "jump", "lu", "ld")}

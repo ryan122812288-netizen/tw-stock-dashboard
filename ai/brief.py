@@ -86,7 +86,20 @@ def stock(code):
             "相似型態": {"5天上漲機率": (p.get("pUp") or [None] * 5)[4], "5天贏大盤機率": (x.get("pUp") or [None] * 5)[4], "10天中位數%": (p.get("q50") or [None] * 10)[9]} if p else None,
             "法人張數": {"外資5日": inst[0], "外資20日": inst[1], "投信5日": inst[2], "投信20日": inst[3]} if inst else None,
             "評價": {"殖利率": val[0], "本益比": val[1], "淨值比": val[2]} if val else None,
-            **fund(code, name)}
+            **fund(code, name), **rkinfo(code)}
+
+
+RK = A.get("rk") or {}
+
+
+def rkinfo(code):
+    v = (RK.get("s") or {}).get(code)
+    if not v:
+        return {}
+    ev = RK.get("eval") or {}
+    tag = lambda k: "（回測有效）" if (ev.get(k) or {}).get("ok") else "（回測未達標，僅參考）"
+    return {"量化排名模型": {"隔日開高排名" + tag("gapn"): v[0], "隔日跳空預期%": v[1], "隔天贏大盤排名" + tag("x1"): v[2],
+                         "5天贏大盤排名" + tag("x5"): v[4], "5天超額預期%": v[5], "說明": "排名 0~1，越接近 1 越強（全市場流動性足夠的股票裡排第幾）"}}
 
 
 def fund(code, name):
@@ -148,7 +161,10 @@ brief = {
              "大盤相似型態": {k: (A.get("anIx") or {}).get("p", {}).get(k) for k in ("pUp", "q50")},
              "前一晚美股": A.get("us"), "美股即時": A.get("uslive"), "外資期貨": A.get("fut"), "法人近10日億": A.get("mkt"), "漲跌家數": A.get("adv"),
              "行事曆": A.get("cal") or D.get("cal"), "類股漲跌": D.get("sect"), "融資融券全市場": (D.get("margin") or {}).get("mkt"),
-             "選擇權PC比近10日": (D.get("pc") or [])[-10:], "處置注意家數": {k: (D.get("risk") or {}).get(k) for k in ("nPunish", "nNoticeToday")}, "市場狀態": D.get("regime"), "新聞": [n[:3] + [n[-1]] for n in ((A.get("news") or D.get("news") or [])[:40])], "本週交易日": [d["md"] for d in (A.get("week") or {}).get("days", []) if not d.get("past")]},
+             "選擇權PC比近10日": (D.get("pc") or [])[-10:], "處置注意家數": {k: (D.get("risk") or {}).get(k) for k in ("nPunish", "nNoticeToday")}, "市場狀態": D.get("regime"), "新聞": [n[:3] + [n[-1]] for n in ((A.get("news") or D.get("news") or [])[:40])], "本週交易日": [d["md"] for d in (A.get("week") or {}).get("days", []) if not d.get("past")],
+             "量化排名模型回測": {k: {kk: v.get(kk) for kk in ("label", "model", "n", "IC", "t", "top%", "bottom%", "top_beat_median", "ok")} for k, v in ((A.get("rk") or {}).get("eval") or {}).items()},
+             "量化模型資料天數": (A.get("rk") or {}).get("days"),
+             "量化隔日開高前20[代號,名稱,排名,預期跳空%]": (A.get("rk") or {}).get("topGap"), "量化5天最強前20": (A.get("rk") or {}).get("top5")},
     "個股": [x for x in (stock(c) for c in T) if x],
 }
 # ---------- 同產業比較（相對強弱） ----------
