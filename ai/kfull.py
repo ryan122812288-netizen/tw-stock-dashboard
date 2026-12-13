@@ -81,7 +81,7 @@ def otc(d):
     return out
 
 
-def run(repo, ndays=250, max_fetch=60):
+def run(repo, ndays=250, max_fetch=30):
     data = os.path.join(repo, "data")
     H = json.load(open(os.path.join(data, "taiex_hist.json"), encoding="utf-8"))
     days = sorted(H)[-ndays:]
