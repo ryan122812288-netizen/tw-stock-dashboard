@@ -43,7 +43,8 @@ jobs:
           echo "mode=$MODE"
           python -u scripts/update.py "$MODE"
           python -u ai/kfull.py . || echo "全市場 K 線快取失敗（不影響主資料）"
-          pip install --quiet numpy || true
+          pip install --quiet numpy scikit-learn || true
+          python -u ai/rank.py . data/rank.json || echo "量化排名模型失敗（不影響主資料）"
           python -u ai/build.py . "" "" /tmp/aiout || echo "AI 資料包失敗（不影響主資料）"
       - name: 存檔
         run: |
