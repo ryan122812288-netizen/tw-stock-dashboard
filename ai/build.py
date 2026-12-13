@@ -3,6 +3,8 @@
 用法：python3 build.py <repo 目錄> <live.json 路徑或空字串> <us_live.json 路徑或空字串> <輸出目錄>
 """
 import json, os, sys, math, statistics
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kmodel
 from datetime import datetime, timedelta, timezone
 
 TW = timezone(timedelta(hours=8))
@@ -42,6 +44,20 @@ for c, s in (D.get("stocks") or {}).items():  # 自選股有比較長的 K 線
         K[c] = [list(x) for x in s["r"]]
     names.setdefault(c, s.get("n", c))
 
+# ---------- K 線相似型態模型（用盤後資料，不含今天盤中） ----------
+_H = L(os.path.join(DATA, "taiex_hist.json"))
+_md_days = [d[4:6] + "/" + d[6:] for d in days]
+try:
+    AN, ANV = kmodel.stocks({c: r for c, r in K.items()}, _md_days, {k[4:6] + "/" + k[6:]: v for k, v in _H.items() if k[:4] in (last[:4], str(int(last[:4]) - 1))})
+except Exception as e:  # noqa: BLE001
+    print("! analog", e)
+    AN, ANV = {}, {}
+try:
+    _hk = sorted(_H)
+    ANIX = kmodel.index([_H[k] for k in _hk], _hk)
+except Exception as e:  # noqa: BLE001
+    print("! analog ix", e)
+    ANIX = None
 live = None
 if live_p and os.path.exists(live_p):
     live = L(live_p)
@@ -158,6 +174,7 @@ out_d = {
     "screen": {k: (D.get("screen") or {}).get(k, [])[:20] for k in ("top", "bot")},
     "inst": D.get("instAll"), "val": D.get("valAll"), "analysis": (D.get("analysis") or {}).get("stocks"),
     "risk": {k: v for k, v in (D.get("risk") or {}).items() if k == "punish"},
+    "an": AN, "anVal": ANV, "anIx": ANIX,
 }
 if live and live_note:
     I = live.get("intra") or {}
