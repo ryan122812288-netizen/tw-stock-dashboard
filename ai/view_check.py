@@ -48,6 +48,37 @@ for code, v in (N.get("stocks") or {}).items():
     view["stocks"][code] = {"view": str(v.get("view", ""))[:20], "conf": max(1, min(5, int(v.get("conf") or 3))), "summary": str(v.get("summary", ""))[:600],
                             "reasons": [str(x)[:160] for x in (v.get("reasons") or [])[:5]], "support": v.get("support"), "resistance": v.get("resistance"),
                             "risk": str(v.get("risk", ""))[:200], "path": p, "base": base, "factors": factors(v)}
+# 美股：條件式作戰計畫（觀察買點區、停損、目標），價格要在合理範圍內
+def num(x, base, lim=0.4):
+    try:
+        v = float(x)
+    except Exception:  # noqa: BLE001
+        return None
+    return round(v, 2) if base and abs(v / base - 1) <= lim else None
+
+
+ulast, unames = {}, {}
+for x in B.get("美股個股") or []:
+    unames[x["代號"]] = x.get("名稱")
+    lq = x.get("盤中即時[價,當日%,開,高,低,量]")
+    ulast[x["代號"]] = (lq[0] if lq and lq[0] else x["收盤"])
+view["us"] = {}
+for code, v in (N.get("us") or {}).items():
+    base = ulast.get(code)
+    if not base:
+        bad += 1
+        continue
+    pl = v.get("plan") or {}
+    buy = [num(b, base) for b in (pl.get("buy") or [])[:2]]
+    buy = [b for b in buy if b is not None]
+    view["us"][code] = {"name": unames.get(code) or code, "view": str(v.get("view", ""))[:20], "conf": max(1, min(5, int(v.get("conf") or 3))), "summary": str(v.get("summary", ""))[:600],
+                        "factors": factors(v), "reasons": [str(x)[:160] for x in (v.get("reasons") or [])[:5]], "risk": str(v.get("risk", ""))[:200],
+                        "plan": {"buy": sorted(buy), "stop": num(pl.get("stop"), base), "t1": num(pl.get("t1"), base, 0.6), "t2": num(pl.get("t2"), base, 0.8),
+                                 "when": str(pl.get("when", ""))[:120], "style": str(pl.get("style", ""))[:20], "note": str(pl.get("note", ""))[:200]},
+                        "path": clean_path(v.get("path"), base), "base": base}
+um = N.get("usMarket") or {}
+view["usMarket"] = {"view": str(um.get("view", ""))[:20], "summary": str(um.get("summary", ""))[:1200], "factors": factors(um)} if um else None
+view["fx"] = B.get("匯率台幣")
 # 歷史：保留最近 30 次的預測（每檔只留起點與路徑），用來算命中率
 hist = []
 if old_p and os.path.exists(old_p):
@@ -56,10 +87,11 @@ if old_p and os.path.exists(old_p):
         hist = O.get("hist") or []
         if O.get("stocks") or O.get("market"):
             hist.append({"made": O.get("made"), "s": {c: [x["base"], x["path"]] for c, x in (O.get("stocks") or {}).items()},
-                         "m": [O["market"]["base"], O["market"]["path"]] if O.get("market") and O["market"].get("path") else None})
+                         "m": [O["market"]["base"], O["market"]["path"]] if O.get("market") and O["market"].get("path") else None,
+                         "u": {c: [x["base"], x["path"]] for c, x in (O.get("us") or {}).items() if x.get("path")}})
     except Exception as e:  # noqa: BLE001
         print("! old view", e)
 view["hist"] = hist[-30:]
 with open(out_p, "w", encoding="utf-8") as f:
     json.dump(view, f, ensure_ascii=False, separators=(",", ":"))
-print("view stocks", len(view["stocks"]), "rejected", bad, "market path", len(mp), "hist", len(view["hist"]))
+print("view stocks", len(view["stocks"]), "us", len(view["us"]), "rejected", bad, "market path", len(mp), "hist", len(view["hist"]))

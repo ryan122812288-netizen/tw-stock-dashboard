@@ -57,8 +57,8 @@ def stock(code):
     bars = []
     for i in range(max(1, len(R) - 12), len(R)):
         tg = candles.tags(R, i)
-        bars.append({"日": R[i][0], "開": R[i][1], "高": R[i][2], "低": R[i][3], "收": R[i][4], "量張": R[i][5],
-                     "型態": [{"名": NAMES.get(t, t), "5天後贏大盤機率": (CP.get(t, {}).get("5") or [None] * 4)[3]} for t in tg]})
+        tx = "、".join(NAMES.get(t, t) + (f"({round(w * 100)}%)" if (w := (CP.get(t, {}).get("5") or [None] * 4)[3]) is not None else "") for t in tg)
+        bars.append([R[i][0], R[i][1], R[i][2], R[i][3], R[i][4], R[i][5], tx])
     an = KA[code][2] or {}
     p = an.get("p") or {}
     x = an.get("x") or {}
@@ -69,7 +69,7 @@ def stock(code):
             "KD": [round(K, 1), round(Dd, 1)], "RSI14": round(rsi, 1), "MACD柱": round(dif[-1] - sig[-1], 3), "前一日MACD柱": round(dif[-2] - sig[-2], 3),
             "量比20日": round(v[-1] / ((sum(v[-21:-1]) / 20) or 1), 2), "近20日高低": [max(h[-20:]), min(l[-20:])], "近60日高低": [max(h[-60:]), min(l[-60:])],
             "日波動%": round(100 * (sum(math.log(c[i] / c[i - 1]) ** 2 for i in range(len(c) - 20, len(c))) / 20) ** 0.5, 2),
-            "最近30根收盤": c[-30:], "最近12根K棒逐根": bars,
+            "最近30根收盤": c[-30:], "最近12根K棒逐根[日,開,高,低,收,量張,型態(括號=全市場學到的5天後贏大盤機率)]": bars,
             "相似型態": {"5天上漲機率": (p.get("pUp") or [None] * 5)[4], "5天贏大盤機率": (x.get("pUp") or [None] * 5)[4], "10天中位數%": (p.get("q50") or [None] * 10)[9]} if p else None,
             "法人張數": {"外資5日": inst[0], "外資20日": inst[1], "投信5日": inst[2], "投信20日": inst[3]} if inst else None,
             "評價": {"殖利率": val[0], "本益比": val[1], "淨值比": val[2]} if val else None,
@@ -132,6 +132,100 @@ brief = {
              "選擇權PC比近10日": (D.get("pc") or [])[-10:], "處置注意家數": {k: (D.get("risk") or {}).get(k) for k in ("nPunish", "nNoticeToday")}, "市場狀態": D.get("regime"), "新聞": [n[:3] + [n[-1]] for n in ((A.get("news") or D.get("news") or [])[:40])], "本週交易日": [d["md"] for d in (A.get("week") or {}).get("days", []) if not d.get("past")]},
     "個股": [x for x in (stock(c) for c in T) if x],
 }
+# ---------- 同產業比較（相對強弱） ----------
+IND = D.get("ind") or {}
+grp = {}
+for c, ent in KA.items():
+    R = ent[1]
+    if len(R) >= 21 and IND.get(c):
+        grp.setdefault(IND[c], []).append(R[-1][4] / R[-21][4] - 1)
+indavg = {k: sum(v) / len(v) for k, v in grp.items() if len(v) >= 3}
+for x in brief["個股"]:
+    a = indavg.get(x.get("產業"))
+    if a is not None:
+        x["同產業比較"] = {"產業近20日平均%": round(a * 100, 2), "本檔減產業%": round(x["近20日%"] - a * 100, 2)}
+
+# ---------- 季節性（近幾年同期大盤） ----------
+try:
+    TH = L(os.path.join(repo, "data", "taiex_hist.json"))
+    ks = sorted(TH)
+    md = str(brief["大盤"].get("日期") or ks[-1]).replace("/", "")[-4:]
+    seas = []
+    for y in sorted({k[:4] for k in ks})[:-1]:
+        yk = [k for k in ks if k[:4] == y]
+        st = [k for k in yk if k[4:] >= md]
+        if len(st) >= 11:
+            seas.append({"年": y, "之後10個交易日%": round((TH[st[10]] / TH[st[0]] - 1) * 100, 2)})
+    brief["大盤"]["季節性_過去幾年同期"] = seas
+except Exception as e:  # noqa: BLE001
+    print("! seas", e)
+
+# ---------- 跨市場與總經 ----------
+U = {}
+try:
+    U = L(os.path.join(repo, "data", "us.json"))
+except Exception as e:  # noqa: BLE001
+    print("! us.json", e)
+UL = {}
+for cand in (os.environ.get("USLIVE") or "", os.path.join(repo, "data", "us_live.json")):
+    if cand and os.path.exists(cand):
+        try:
+            UL = L(cand)
+            break
+        except Exception:  # noqa: BLE001
+            pass
+IXN = {"^GSPC": "標普500", "^IXIC": "那斯達克", "^DJI": "道瓊", "^SOX": "費城半導體", "^RUT": "羅素2000", "^VIX": "VIX恐慌指數",
+       "^TNX": "美國10年債殖利率", "DX-Y.NYB": "美元指數", "GC=F": "黃金", "CL=F": "原油", "BTC-USD": "比特幣"}
+brief["跨市場"] = {"說明": "收盤值、當日%、近20日%；即時來自美股盤中資料（可能較新）",
+                 "指標": {IXN.get(i["c"], i["c"]): {"值": round(i.get("p") or 0, 2), "當日%": i.get("ch"), "近20日%": i.get("r20")} for i in (U.get("index") or [])},
+                 "美股類股ETF(代號,名,當日%,5日%,20日%)": U.get("sectors"),
+                 "美股盤中即時": {k: v for k, v in ((UL.get("intra") or {}).get("ix") or {}).items()} if UL else None,
+                 "美股盤中時間": UL.get("t"), "美股盤中階段": (UL.get("intra") or {}).get("phase")}
+
+# ---------- 美股個股 ----------
+def us_stock(c):
+    rows = ((U.get("stocks") or {}).get(c) or {}).get("r") or (U.get("ohlc") or {}).get(c)
+    if not rows or len(rows) < 25:
+        return None
+    nm = ((U.get("stocks") or {}).get(c) or {}).get("n") or ((U.get("all") or {}).get(c) or {}).get("n") or c
+    cl = [r[4] for r in rows]
+    sc = (U.get("all") or {}).get(c) or {}
+    lq = (UL.get("q") or {}).get(c)
+    intra = None
+    for k in ("dt", "sw", "lt", "hot", "drop"):
+        for x in (UL.get("intra") or {}).get(k) or []:
+            if x.get("c") == c:
+                intra = {"清單": k, **{kk: x.get(kk) for kk in ("p", "ch", "o", "h", "l", "vr", "pos", "e", "sl", "tg", "why")}}
+                break
+        if intra:
+            break
+    short = str(nm)[:4]
+    nw = [n[:3] for n in (U.get("news") or []) if c in n[2] or (len(short) >= 2 and short in n[2])][:4]
+    return {"代號": c, "名稱": nm, "收盤": cl[-1], "日期": rows[-1][0], "近5日%": round((cl[-1] / cl[-6] - 1) * 100, 2), "近20日%": round((cl[-1] / cl[-21] - 1) * 100, 2),
+            "MA20": round(sum(cl[-20:]) / 20, 2), "MA50": round(sum(cl[-50:]) / 50, 2) if len(cl) >= 50 else None,
+            "日波動%": round(100 * (sum(math.log(cl[i] / cl[i - 1]) ** 2 for i in range(len(cl) - 20, len(cl))) / 20) ** 0.5, 2),
+            "RSI": sc.get("rsi"), "ATR%": sc.get("atr"), "距52週高%": sc.get("dh"), "站上200日線": sc.get("a200"), "殖利率%": sc.get("y"),
+            "近20日高低": [max(r[2] for r in rows[-20:]), min(r[3] for r in rows[-20:])],
+            "最近30根收盤": cl[-30:], "最近12根K棒[日,開,高,低,收,量]": [[r[0][5:], round(r[1], 2), round(r[2], 2), round(r[3], 2), round(r[4], 2), r[5]] for r in rows[-12:]],
+            "盤中即時[價,當日%,開,高,低,量]": lq[:6] if lq else None, "盤中策略訊號": intra,
+            "系統看法": ((U.get("analysis") or {}).get(c) or {}).get("sum"), "相關新聞": [{"時間": n[0], "情緒": n[1], "標題": n[2]} for n in nw]}
+
+
+ut = list((U.get("stocks") or {}).keys())
+for k in ("dt", "sw", "lt"):
+    ut += [x["c"] for x in ((U.get("picks") or {}).get(k) or [])[:8]]
+for k in ("dt", "sw", "hot"):
+    ut += [x["c"] for x in ((UL.get("intra") or {}).get(k) or [])[:8]]
+seen, US = set(), []
+for c in ut:
+    if c in seen:
+        continue
+    seen.add(c)
+    x = us_stock(c)
+    if x:
+        US.append(x)
+brief["美股個股"] = US[:30]
+brief["匯率台幣"] = (D.get("usx") or {}).get("fx")
 with open(dst, "w", encoding="utf-8") as f:
     json.dump(brief, f, ensure_ascii=False)
-print("brief stocks", len(brief["個股"]), "size", os.path.getsize(dst))
+print("brief stocks", len(brief["個股"]), "us", len(brief["美股個股"]), "size", os.path.getsize(dst))

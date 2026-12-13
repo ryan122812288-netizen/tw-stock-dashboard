@@ -333,7 +333,37 @@ function injectKF(root,code){if(!root||!code||root.querySelector('.kf[data-kf="'
   const after=root.querySelector('.fccard')||root.querySelector('#fcBox')||root.querySelector('.qv-head');const all=[...w.children];if(after&&after.parentNode){let ref=after.nextSibling;all.forEach(x=>after.parentNode.insertBefore(x,ref))}else all.reverse().forEach(x=>root.prepend(x));
   const btn=card.querySelector('[data-ask]');if(btn)btn.onclick=()=>ask(`請看 ${nameOf(code)}（${code}）的 K 線，從技術面、K 線型態、相似型態模型、籌碼和美股連動分析，預測接下來 5 到 10 個交易日每天的走勢並畫出來。`,code)}
 function codeFromQuick(b){const h=b.querySelector('.qv-head h3');if(!h)return null;const m=h.textContent.match(/\b(\d{4,6}[A-Z]?)\b/);return m?m[1]:null}
-const mo=new MutationObserver(()=>{try{const qb=document.querySelector('.qv-wrap.on .qv-body');if(qb){const c=codeFromQuick(qb);if(c&&!qb.querySelector('.kf'))injectKF(qb,c)}
+
+/* ---------- 美股：AI 條件式作戰計畫 ---------- */
+const FXR=()=>(VIEW&&VIEW.fx)||((window.TWD||{}).usx||{}).fx||32.5;
+const usd2=v=>v==null?'—':'$'+fmt(v,2);
+const ntd=v=>v==null?'':`<span style="opacity:.7;font-size:12px">（NT$${Math.round(v*FXR()).toLocaleString('zh-TW')}）</span>`;
+function usLiveP(c){const q=window.USLIVE&&USLIVE.q&&USLIVE.q[c];return q&&q[0]?q[0]:null}
+function planRows(c,v){const p=v.plan||{},now=usLiveP(c)||v.base;const st=now&&p.buy&&p.buy.length?(now<p.buy[0]?'低於觀察區':now<=p.buy[p.buy.length-1]?'<b style="color:#ff7a00">在觀察區內</b>':'高於觀察區'):'';
+  return `<table style="font-size:14px;border-collapse:collapse;margin:6px 0"><tr><td style="padding:2px 10px 2px 0">現價</td><td><b>${usd2(now)}</b>${ntd(now)} ${st?'｜'+st:''}</td></tr>
+  <tr><td style="padding:2px 10px 2px 0">觀察買點區</td><td><b>${p.buy&&p.buy.length?p.buy.map(usd2).join(' ～ '):'—'}</b>${p.buy&&p.buy.length?ntd(p.buy[0]):''}</td></tr>
+  <tr><td style="padding:2px 10px 2px 0">停損（跌破就出場）</td><td><b class="dn">${usd2(p.stop)}</b>${ntd(p.stop)}</td></tr>
+  <tr><td style="padding:2px 10px 2px 0">目標一／目標二</td><td><b class="up">${usd2(p.t1)}</b>${ntd(p.t1)} ／ <b class="up">${usd2(p.t2)}</b>${ntd(p.t2)}</td></tr>
+  ${p.when?`<tr><td style="padding:2px 10px 2px 0">時機</td><td>${esc(p.when)}</td></tr>`:''}${p.style?`<tr><td style="padding:2px 10px 2px 0">類型</td><td>${esc(p.style)}</td></tr>`:''}</table>
+  ${p.note?`<div style="font-size:13px">💡 ${esc(p.note)}</div>`:''}`}
+function usViewHTML(c){const v=VIEW&&VIEW.us&&VIEW.us[c];if(!v)return'';
+  return `<div class="kf" data-kfus="${esc(c)}" style="border-color:#ff7a00"><h4>🧠 AI 美股作戰計畫：${esc(v.view)} <span style="color:#d97706">${'★'.repeat(v.conf)}${'☆'.repeat(5-v.conf)}</span></h4>
+  <div style="font-size:12px;opacity:.75">${esc(VIEW.made)} 後台綜合 K 線、基本面、籌碼、新聞、總經寫的｜下面是「條件」，不是買賣指令，最後由你決定</div>
+  <p style="margin:6px 0">${esc(v.summary)}</p>${planRows(c,v)}${facHTML(v.factors)}
+  ${v.reasons.length?`<ul style="margin:4px 0 6px;padding-left:20px">${v.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
+  ${v.risk?`<div style="font-size:13px">⚠ ${esc(v.risk)}</div>`:''}</div>`}
+function buildUSPlan(){const uv=$('usView');if(!uv||!VIEW||!VIEW.us||!Object.keys(VIEW.us).length)return;let sec=$('aiUSPlan');if(sec)return;
+  const hd=uv.querySelector('header');sec=document.createElement('section');sec.className='band';sec.id='aiUSPlan';sec.style.borderTop='6px solid var(--line,#111)';
+  const L=Object.entries(VIEW.us).sort((a,b)=>b[1].conf-a[1].conf);const um=VIEW.usMarket;
+  sec.innerHTML=`<div class="wrap"><h2 style="font-size:28px">🇺🇸 AI 美股作戰計畫：在哪個價位觀察、停損、目標</h2>
+  <p style="margin:6px 0 0;font-size:14px;opacity:.8">後台 ${esc(VIEW.made)} 寫的｜價格同時列台幣（匯率約 ${fmt(FXR(),2)}）｜「觀察買點區」是條件，要配合盤中走勢確認，不是叫你一定買</p>
+  ${um?`<div class="kf" style="border-color:#ff7a00;margin-top:10px"><h4>美股大盤：${esc(um.view)}</h4><p style="margin:6px 0">${esc(um.summary)}</p>${facHTML(um.factors)}</div>`:''}
+  <div class="scroll" style="margin-top:12px"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;border-bottom:2px solid var(--ink,#111)"><th>股票</th><th>看法</th><th>信心</th><th>現價</th><th>觀察買點區</th><th>停損</th><th>目標一／二</th><th>時機</th></tr></thead><tbody>
+  ${L.map(([c,v])=>{const p=v.plan||{},now=usLiveP(c)||v.base;return `<tr style="border-bottom:1px solid var(--soft,#ddd)"><td><button class="nm-btn" data-uq="${esc(c)}">${esc(v.name||c)}</button> <span style="opacity:.6">${esc(c)}</span></td><td>${esc(v.view)}</td><td style="color:#d97706">${'★'.repeat(v.conf)}</td><td>${usd2(now)}${ntd(now)}</td><td><b>${p.buy&&p.buy.length?p.buy.map(usd2).join('～'):'—'}</b></td><td class="dn">${usd2(p.stop)}</td><td class="up">${usd2(p.t1)}／${usd2(p.t2)}</td><td style="font-size:13px">${esc(p.when||'')}</td></tr>`}).join('')}</tbody></table></div>
+  <p style="font-size:13px;opacity:.75;margin-top:8px">點股票名稱可以看完整理由、各面向分析和風險。美股一般交易時間是台灣晚上 22:30～隔天 05:00（冬令），盤前盤後流動性差、價差大，條件單要設好停損。</p></div>`;
+  if(hd&&hd.nextSibling)uv.insertBefore(sec,hd.nextSibling);else uv.prepend(sec)}
+function usCodeFromQuick(b){const m=b.querySelector('.qv-head h3 .mute');const t=m&&m.textContent.trim();return t&&/^[A-Z][A-Z.\-]{0,6}$/.test(t)?t:null}
+const mo=new MutationObserver(()=>{try{const qb=document.querySelector('.qv-wrap.on .qv-body');if(qb){const c=codeFromQuick(qb);if(c&&!qb.querySelector('.kf'))injectKF(qb,c);const uc=usCodeFromQuick(qb);if(uc&&!qb.querySelector('[data-kfus]')){const h=usViewHTML(uc);if(h){const w=document.createElement('div');w.innerHTML=h;const hd=qb.querySelector('.qv-head');hd&&hd.parentNode?hd.parentNode.insertBefore(w.firstElementChild,hd.nextSibling):qb.prepend(w.firstElementChild)}}}
   const det=$('detail');if(det&&window.TWCUR&&!det.querySelector('.kf[data-kf="'+window.TWCUR+'"]')&&det.querySelector('#fcBox'))injectKF(det,window.TWCUR)}catch(e){}});
 
 /* ---------- 本週走勢區塊 ---------- */
@@ -356,10 +386,11 @@ async function boot(){buildPanel();loadLocal();renderMem();
   try{const r=await fetch('data/ai/d.json?t='+Date.now(),{cache:'no-cache'});if(r.ok)A=await r.json()}catch(e){}
   if(!A)try{const r=await fetch(RAWAI+'d.json?t='+Date.now());if(r.ok)A=await r.json()}catch(e){}
   try{const r=await fetch('data/ai/view.json?t='+Date.now(),{cache:'no-cache'});if(r.ok)VIEW=await r.json()}catch(e){}
+  if(!VIEW)try{const r=await fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/view/view.json?t='+Date.now());if(r.ok)VIEW=await r.json()}catch(e){}
   if(!window.LightweightCharts)await loadLib('https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js');
   loadLib('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js');loadLib('https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js');
   try{if(window.drawIndex)drawIndex()}catch(e){}
-  const tryWeek=()=>{try{buildWeek()}catch(e){console.warn('week',e)}};tryWeek();setTimeout(tryWeek,2500);setTimeout(tryWeek,6000);
+  const tryWeek=()=>{try{buildWeek()}catch(e){console.warn('week',e)}try{buildUSPlan()}catch(e){console.warn('usplan',e)}};tryWeek();setTimeout(tryWeek,2500);setTimeout(tryWeek,6000);
   mo.observe(document.body,{childList:true,subtree:true});loadKall();
   const hideOld=()=>{const o=$('chatBtn');if(o&&!o.dataset.ai){o.dataset.ai=1;o.style.display='none'}};hideOld();setTimeout(hideOld,3000);setTimeout(hideOld,8000);
   await dbInit();await loadChat();
