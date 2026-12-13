@@ -288,10 +288,11 @@ function renderMem(){const el=$('aiMemPane');if(!el)return;const tr=track();
   el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>forget(b.dataset.f))}
 
 /* ---------- 個股頁：K 線相似型態預測卡 ---------- */
+function facHTML(f){const e=Object.entries(f||{});return e.length?`<table style="font-size:13px;border-collapse:collapse;margin:4px 0 6px">${e.map(([k,t])=>`<tr><td style="white-space:nowrap;padding:2px 8px 2px 0;font-weight:600">${esc(k)}</td><td style="padding:2px 0">${esc(t)}</td></tr>`).join('')}</table>`:''}
 function viewHTML(code){const v=VIEW&&VIEW.stocks&&VIEW.stocks[code];if(!v)return'';const last=v.path[v.path.length-1];const ch=(last.c/v.base-1)*100;
   return `<div class="kf" style="border-color:#ff7a00"><h4>🧠 AI 後台分析師：${esc(v.view)} <span style="color:#d97706">${'★'.repeat(v.conf)}${'☆'.repeat(5-v.conf)}</span></h4>
-  <div style="font-size:12px;opacity:.75">後台每個交易日 07:47、12:47、17:47 自動看一次 K 線和資料寫預測｜這次：${esc(VIEW.made)}｜圖上<b style="color:#ff7a00">橘色粗線</b>就是它的預測</div>
-  <p style="margin:6px 0">${esc(v.summary)}</p>${v.reasons.length?`<ul style="margin:4px 0 6px;padding-left:20px">${v.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
+  <div style="font-size:12px;opacity:.75">後台每個交易日 07:47、12:47、17:47 自動綜合 K 線、基本面、籌碼、新聞寫預測（不用開 Claude）｜這次：${esc(VIEW.made)}｜圖上<b style="color:#ff7a00">橘色粗線</b>就是它的預測</div>
+  <p style="margin:6px 0">${esc(v.summary)}</p>${facHTML(v.factors)}${v.reasons.length?`<ul style="margin:4px 0 6px;padding-left:20px">${v.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
   <div style="font-size:14px">支撐 <b>${esc(v.support)}</b>｜壓力 <b>${esc(v.resistance)}</b>｜${last.d} 預估 <b style="color:#ff7a00">${fmt(last.c,pd(last.c))}</b>（<span class="${sg(ch)}">${pm(ch,1)}%</span>）</div>
   ${v.risk?`<div style="font-size:13px;margin-top:4px">⚠ ${esc(v.risk)}</div>`:''}</div>`}
 function viewTrack(){if(!VIEW||!VIEW.hist)return null;let n=0,hit=0,err=0;const L=[];for(const h of VIEW.hist){const items=Object.entries(h.s||{});if(h.m)items.push(['TAIEX',h.m]);
@@ -317,7 +318,7 @@ function buildWeek(){if(!A||$('aiWeek'))return;const tv=$('twView');const hd=tv&
   const P=weekPlan(),w=A.week||{},ai=A.anIx,V=ai&&ai.val;
   sec.style.borderTop='6px solid var(--line,#111)';sec.innerHTML=`<div class="wrap"><h2 style="font-size:28px">📈 本週大盤預測：每天會怎麼走</h2><p style="margin:6px 0 0;font-size:14px;opacity:.8">近 3 年加權指數統計＋前一晚美股＋K 線相似型態（大盤），資料 ${esc(A.built)}。上週大盤 <b class="${sg(w.last_week)}">${pm(w.last_week,1)}%</b>；近 3 年上週跌超過 3% 的 ${w.wk_after_drop3?w.wk_after_drop3[0]:0} 次，下一週上漲 ${w.wk_after_drop3?Math.round(w.wk_after_drop3[1]*100):'—'}%。</p>
    <div class="scroll" style="margin-top:12px"><table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr style="text-align:left;border-bottom:2px solid var(--ink,#111)"><th>日期</th><th>預測收盤</th><th>預測漲跌</th><th>上漲機率</th><th>可能範圍</th><th>當天要注意</th></tr></thead><tbody>${P.map((d,i)=>{const prev=i?P[i-1].中間路徑:A.ixs.close;const ch=d.中間路徑-prev;return `<tr style="border-bottom:1px solid var(--soft,#ddd)"><td><b>週${esc(d.星期)} ${esc(d.日期)}</b></td><td><b style="color:#ff7a00">${fmt(d.中間路徑,0)}</b></td><td class="${sg(ch)}">${pm(ch,0)} 點（${pm(ch/prev*100,2)}%）</td><td class="${d.上漲機率>=55?'up':d.上漲機率<=45?'dn':''}"><b>${d.上漲機率}%</b></td><td>${fmt(d.低,0)}–${fmt(d.高,0)}</td><td style="font-size:13px">${d.事件.map(esc).join('；')||'—'}</td></tr>`}).join('')}</tbody></table></div>
-   ${VIEW&&VIEW.market?`<div class="kf" style="border-color:#ff7a00"><h4>🧠 AI 後台分析師：${esc(VIEW.market.view)}</h4><div style="font-size:12px;opacity:.75">${esc(VIEW.made)} 寫的，每個交易日 07:47、12:47、17:47 自動更新</div><p style="margin:6px 0 0">${esc(VIEW.market.summary)}</p></div>`:''}
+   ${VIEW&&VIEW.market?`<div class="kf" style="border-color:#ff7a00"><h4>🧠 AI 後台分析師：${esc(VIEW.market.view)}</h4><div style="font-size:12px;opacity:.75">${esc(VIEW.made)} 寫的，每個交易日 07:47、12:47、17:47 自動更新</div><p style="margin:6px 0 0">${esc(VIEW.market.summary)}</p>${facHTML(VIEW.market.factors)}</div>`:''}
    <p style="font-size:13px;opacity:.8;margin:6px 0 0">下面圖上的<b style="color:#ff7a00">橘色粗線</b>就是本週每天的預測收盤，灰色虛線是約 2/3 機率的範圍。</p>
    <div class="wcv"></div>
    ${V?`<p style="font-size:13px;opacity:.75;margin:6px 0 0">大盤相似型態模型近一年回測：隔天方向命中 ${Math.round(V.hit1*100)}%（猜多數方向 ${Math.round(V.base1*100)}%）、5 天 ${Math.round(V.hit5*100)}%（${Math.round(V.base5*100)}%）。命中率沒有明顯高過基準時，就當參考。</p>`:''}

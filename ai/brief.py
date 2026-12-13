@@ -72,7 +72,38 @@ def stock(code):
             "最近30根收盤": c[-30:], "最近12根K棒逐根": bars,
             "相似型態": {"5天上漲機率": (p.get("pUp") or [None] * 5)[4], "5天贏大盤機率": (x.get("pUp") or [None] * 5)[4], "10天中位數%": (p.get("q50") or [None] * 10)[9]} if p else None,
             "法人張數": {"外資5日": inst[0], "外資20日": inst[1], "投信5日": inst[2], "投信20日": inst[3]} if inst else None,
-            "評價": {"殖利率": val[0], "本益比": val[1], "淨值比": val[2]} if val else None}
+            "評價": {"殖利率": val[0], "本益比": val[1], "淨值比": val[2]} if val else None,
+            **fund(code, name)}
+
+
+def fund(code, name):
+    """基本面、籌碼、事件、新聞：讓分析師不只看 K 線。"""
+    o = {"產業": (D.get("ind") or {}).get(code)}
+    rv = (D.get("rev") or {}).get(code)
+    if rv:
+        o["月營收"] = {"月份(民國)": rv[0], "營收億": rv[1], "月增%": rv[2] and round(rv[2], 1), "年增%": rv[3] and round(rv[3], 1),
+                     "累計年增%": rv[4] and round(rv[4], 1), "創近一年新高": rv[5]}
+    m = ((D.get("margin") or {}).get("s") or {}).get(code)
+    if m:
+        o["信用交易"] = {"融資餘額張": m[0], "融資增減": m[1], "融券餘額張": m[2], "融券增減": m[3], "券資比%": round(m[2] / m[0] * 100, 1) if m[0] else None}
+    b = ((D.get("sbl") or {}).get("s") or {}).get(code)
+    if b:
+        o["借券賣出"] = {"餘額": b[0], "增減": b[1]}
+    g = ((D.get("big") or {}).get("s") or {}).get(code)
+    if g:
+        o["千張大戶"] = {"持股%": g[0], "週增減百分點": g[1], "股東人數週變化%": g[2]}
+    rk = D.get("risk") or {}
+    for k, lab in (("punish", "處置股"), ("notice", "注意股")):
+        if code in (rk.get(k) or {}):
+            o[lab] = rk[k][code]
+    ex = [e for e in (D.get("exr") or []) if e[1] == code]
+    if ex:
+        o["除權息"] = [{"日": e[0], "類別": e[3], "金額": e[4]} for e in ex]
+    short = name.replace("-KY", "").replace("*", "")[:4]
+    nw = [n[:3] for n in (D.get("news") or []) if short and short in n[2]]
+    if nw:
+        o["相關新聞"] = [{"時間": n[0], "情緒": n[1], "標題": n[2]} for n in nw[:5]]
+    return o
 
 
 picks = D.get("picks") or {}
@@ -97,7 +128,8 @@ brief = {
              "趨勢": s.get("trend"), "近20日高低": [s.get("hi20"), s.get("lo20")], "每日波動%": s.get("sd20"), "最近40日收盤": [x[1] for x in (A.get("ix") or [])[-40:]],
              "大盤相似型態": {k: (A.get("anIx") or {}).get("p", {}).get(k) for k in ("pUp", "q50")},
              "前一晚美股": A.get("us"), "美股即時": A.get("uslive"), "外資期貨": A.get("fut"), "法人近10日億": A.get("mkt"), "漲跌家數": A.get("adv"),
-             "行事曆": A.get("cal"), "新聞": (A.get("news") or [])[:20], "本週交易日": [d["md"] for d in (A.get("week") or {}).get("days", []) if not d.get("past")]},
+             "行事曆": A.get("cal") or D.get("cal"), "類股漲跌": D.get("sect"), "融資融券全市場": (D.get("margin") or {}).get("mkt"),
+             "選擇權PC比近10日": (D.get("pc") or [])[-10:], "處置注意家數": {k: (D.get("risk") or {}).get(k) for k in ("nPunish", "nNoticeToday")}, "市場狀態": D.get("regime"), "新聞": [n[:3] + [n[-1]] for n in ((A.get("news") or D.get("news") or [])[:40])], "本週交易日": [d["md"] for d in (A.get("week") or {}).get("days", []) if not d.get("past")]},
     "個股": [x for x in (stock(c) for c in T) if x],
 }
 with open(dst, "w", encoding="utf-8") as f:

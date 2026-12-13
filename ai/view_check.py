@@ -29,10 +29,15 @@ def clean_path(path, base):
     return out
 
 
+def factors(v):
+    f = v.get("factors") or {}
+    return {k: str(f.get(k, ""))[:160] for k in ("K線", "基本面", "籌碼", "消息", "總經") if f.get(k)}
+
+
 view = {"made": made, "asof": B.get("asof"), "built": B.get("built"), "stocks": {}}
 m = N.get("market") or {}
 mp = clean_path(m.get("path"), last["TAIEX"])
-view["market"] = {"view": str(m.get("view", ""))[:20], "summary": str(m.get("summary", ""))[:1500], "path": mp, "base": last["TAIEX"]}
+view["market"] = {"view": str(m.get("view", ""))[:20], "summary": str(m.get("summary", ""))[:1500], "path": mp, "base": last["TAIEX"], "factors": factors(m)}
 bad = 0
 for code, v in (N.get("stocks") or {}).items():
     base = last.get(code)
@@ -42,7 +47,7 @@ for code, v in (N.get("stocks") or {}).items():
         continue
     view["stocks"][code] = {"view": str(v.get("view", ""))[:20], "conf": max(1, min(5, int(v.get("conf") or 3))), "summary": str(v.get("summary", ""))[:600],
                             "reasons": [str(x)[:160] for x in (v.get("reasons") or [])[:5]], "support": v.get("support"), "resistance": v.get("resistance"),
-                            "risk": str(v.get("risk", ""))[:200], "path": p, "base": base}
+                            "risk": str(v.get("risk", ""))[:200], "path": p, "base": base, "factors": factors(v)}
 # 歷史：保留最近 30 次的預測（每檔只留起點與路徑），用來算命中率
 hist = []
 if old_p and os.path.exists(old_p):
