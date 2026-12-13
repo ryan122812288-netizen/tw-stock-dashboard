@@ -11,7 +11,8 @@ import json, time, urllib.request
 from datetime import datetime, timedelta, timezone
 
 URL = "https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/view/view.json"
-_C = {"t": 0, "v": {}}
+_C = {"t": 0, "v": {}, "i": {}}
+IURL = "https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/indie.json"
 LAST = {}   # key -> 上一輪價格在線的哪一邊（True=上方）
 SENT = set()
 
@@ -23,6 +24,11 @@ def _view():
             _C["v"] = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
         except Exception as e:  # noqa: BLE001
             print("  ! alerts view", e)
+        try:
+            req = urllib.request.Request(IURL + "?t=" + str(int(time.time())), headers={"User-Agent": "Mozilla/5.0"})
+            _C["i"] = json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
+        except Exception as e:  # noqa: BLE001
+            print("  ! alerts indie", e)
         _C["t"] = time.time()
     return _C["v"] or {}
 
@@ -33,7 +39,7 @@ def rules(market):
     out = []
     if market == "tw":
         for c in W:
-            s = (V.get("stocks") or {}).get(c)
+            s = (V.get("stocks") or {}).get(c) or ((_C.get("i") or {}).get("stocks") or {}).get(c)
             if not s:
                 continue
             if s.get("support"):
@@ -42,7 +48,7 @@ def rules(market):
                 out.append((c, float(s["resistance"]), "above", f"突破 AI 壓力 {s['resistance']}", s.get("view") or ""))
     else:
         for c in W:
-            s = (V.get("us") or {}).get(c)
+            s = (V.get("us") or {}).get(c) or ((_C.get("i") or {}).get("us") or {}).get(c)
             if not s:
                 continue
             p = s.get("plan") or {}

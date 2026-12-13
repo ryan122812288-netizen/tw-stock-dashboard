@@ -323,7 +323,7 @@ function renderMem(){const el=$('aiMemPane');if(!el)return;const tr=track();
 
 /* ---------- 個股頁：K 線相似型態預測卡 ---------- */
 function facHTML(f){const e=Object.entries(f||{});return e.length?`<table style="font-size:13px;border-collapse:collapse;margin:4px 0 6px">${e.map(([k,t])=>`<tr><td style="white-space:nowrap;padding:2px 8px 2px 0;font-weight:600">${esc(k)}</td><td style="padding:2px 0">${esc(t)}</td></tr>`).join('')}</table>`:''}
-function viewHTML(code){const v=VIEW&&VIEW.stocks&&VIEW.stocks[code];if(!v)return'';const last=v.path[v.path.length-1];const ch=(last.c/v.base-1)*100;
+function viewHTML(code){const v=VIEW&&VIEW.stocks&&VIEW.stocks[code];if(!v||!claudeFresh(v))return indieHTML(code);const last=v.path[v.path.length-1];const ch=(last.c/v.base-1)*100;
   return `<div class="kf" style="border-color:#ff7a00"><h4>🧠 AI 後台分析師：${esc(v.view)} <span style="color:#d97706">${'★'.repeat(v.conf)}${'☆'.repeat(5-v.conf)}</span></h4>
   <div style="font-size:12px;opacity:.75">${v.src==='page'?'你打開這檔時 AI 當場綜合 K 線、籌碼、營收、新聞、公司公告寫的':'後台每個交易日 07:47、12:47、17:47、21:47 自動綜合 K 線、基本面、籌碼、新聞寫的'}｜這次：${esc(v.made||VIEW.made)}｜圖上<b style="color:#ff7a00">橘色粗線</b>就是它的預測</div>
   <p style="margin:6px 0">${esc(v.summary)}</p>${facHTML(v.factors)}${v.reasons.length?`<ul style="margin:4px 0 6px;padding-left:20px">${v.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
@@ -390,6 +390,25 @@ window.USK=window.USK||null;
 
 
 
+
+/* ---------- 📊 獨立分析師（不用 Claude，GitHub 伺服器每次更新把全部股票照規則分析） ---------- */
+let INDIE=null,indieP=null;
+function loadIndie(){return indieP||(indieP=(async()=>{for(const u of['data/indie.json','https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/indie.json']){try{const r=await fetch(u+'?t='+Math.floor(Date.now()/6e5));if(r.ok){INDIE=await r.json();return INDIE}}catch(e){}}INDIE={stocks:{},us:{}};return INDIE})())}
+function claudeFresh(v){if(!v)return false;const m=v.made||(VIEW&&VIEW.made);const t=Date.parse(String(m).replace(' ','T')+':00+08:00');return !t||Date.now()-t<30*36e5}
+function indieOf(code){return INDIE&&(isUS(code)?(INDIE.us||{})[code]:(INDIE.stocks||{})[code])}
+function indieFC(code){const v=indieOf(code);if(!v||!v.path||v.path.length<3)return null;const us=isUS(code);const rows=us?usRowsMD(code):rowsOf(code);if(!rows)return null;const p=rows[rows.length-1][4],sd=Math.max(.8,ind(rows).vol*100);const q50=[],q25=[],q75=[],pUp=[];
+  for(let i=0;i<10;i++){const pt=v.path[Math.min(i,v.path.length-1)];const m=(pt.c/p-1)*100,b=sd*Math.sqrt(i+1)*.674;q50.push(r2(m));q25.push(r2(m-b));q75.push(r2(m+b));pUp.push(Math.round(Phi(m/(sd*Math.sqrt(i+1)))*100)/100)}return{q50,q25,q75,pUp,src:'indie',made:INDIE.built,v,us}}
+const SCN=['趨勢','動能','K棒','籌碼','基本面','消息','量化','相對強弱'];
+function indieHTML(code){const v=indieOf(code);if(!v)return'';const us=isUS(code);const P=v.plan;const sc=v.scores||{};
+  const bar=(k,x)=>{const w=Math.round(Math.abs(x)*50);return `<div style="display:grid;grid-template-columns:60px 1fr 40px;gap:6px;align-items:center;font-size:12.5px"><span>${esc(k)}</span><div style="position:relative;height:8px;background:var(--soft,#ddd);border-radius:4px"><i style="position:absolute;top:0;bottom:0;${x>=0?'left:50%':'right:50%'};width:${w}%;background:${x>=0?'var(--up,#d33)':'var(--dn,#2a2)'};border-radius:4px"></i><i style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--ink,#111)"></i></div><b style="text-align:right">${x>0?'+':''}${fmt(x,1)}</b></div>`};
+  return `<div class="kf" data-indie="${esc(code)}" style="border-color:#ff7a00"><h4>📊 獨立分析師：${esc(v.view)} <span style="color:#d97706">${'★'.repeat(v.conf)}${'☆'.repeat(5-v.conf)}</span></h4>
+  <div style="font-size:12px;opacity:.75">GitHub 伺服器每次更新時，把全部股票照同一套規則逐檔分析（K 線、動能、K 棒型態、籌碼、營收、新聞、量化模型），不用 Claude｜${esc(INDIE.built||'')}｜圖上橘色線就是它的預測</div>
+  <p style="margin:6px 0">${esc(v.summary)}</p>
+  <div style="display:grid;gap:3px;max-width:460px;margin:4px 0 6px">${SCN.filter(k=>sc[k]!=null).map(k=>bar(k,sc[k])).join('')}</div>
+  ${facHTML(v.factors)}${(v.reasons||[]).length?`<ul style="margin:4px 0 6px;padding-left:20px">${v.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
+  ${us&&P?planRows(code,v):`<div style="font-size:14px">支撐 <b>${esc(v.support)}</b>｜壓力 <b>${esc(v.resistance)}</b></div>`}
+  ${v.risk?`<div style="font-size:13px;margin-top:4px">⚠ ${esc(v.risk)}</div>`:''}
+  <div style="margin-top:6px"><button class="askb" data-deeprun="${esc(code)}">🧠 想要更深入：請 Claude 讀新聞再分析（會用 Claude 額度）</button></div></div>`}
 /* ---------- 🧠 每檔都由 AI 認真分析：打開沒分析過的股票，AI 當場看 K 線、籌碼、營收、新聞、公司公告再畫 ---------- */
 const DEEP={busy:{},err:{}};let EVJ=null,DBV=null;
 async function evJson(){if(EVJ)return EVJ;try{EVJ=await fetch('data/events.json?t='+Math.floor(Date.now()/6e5)).then(r=>r.ok?r.json():{})}catch(e){EVJ={}}return EVJ||{}}
@@ -424,16 +443,16 @@ async function deepRun(code){if(DEEP.busy[code])return;if(!VIEW)VIEW={stocks:{},
 async function loadAiviews(){try{if(!DB)await dbInit();if(!DB)return;const q=await DB.collection('aiview').get();q.docs.forEach(d=>{const x=d.data();if(!x||!x.v||!VIEW)return;const tgt=x.m==='us'?(VIEW.us=VIEW.us||{}):(VIEW.stocks=VIEW.stocks||{});const cur=tgt[d.id];if(!cur||String(x.v.made||'')>String(cur.made||VIEW.made||''))tgt[d.id]=x.v})}catch(e){console.warn('aiview',e)}}
 async function rememberOpen(code){try{if(!DB)return;const us=isUS(code);const ref=DB.doc('config/recent');const sn=await ref.get();const d=sn.exists?{...sn.data()}:{tw:[],us:[]};const k=us?'us':'tw';d[k]=[code,...(d[k]||[]).filter(x=>x!==code)].slice(0,20);await ref.set(d)}catch(e){}}
 function reopen(code){try{if(isUS(code))window.USQ&&USQ(code);else window.TWQ&&TWQ(code)}catch(e){}}
-async function onOpen(qb,code){if(!qb||!code||qb.dataset.deep===code)return;qb.dataset.deep=code;rememberOpen(code);if(freshAI(code))return;
+async function onOpen(qb,code,force){if(!qb||!code||(!force&&qb.dataset.deep===code))return;qb.dataset.deep=code;rememberOpen(code);if(!force)return;
   let S0=null;try{S0=window.claude&&claude.use?await claude.use('sample'):null}catch(e){}
   const put=h=>{const old=qb.querySelector('[data-deep]');if(old)old.remove();const w=document.createElement('div');w.innerHTML=h;const hd=qb.querySelector('.qv-head');hd&&hd.parentNode?hd.parentNode.insertBefore(w.firstElementChild,hd.nextSibling):qb.prepend(w.firstElementChild)};
   if(!S0){put(deepCard(code,'need'));return}
   put(deepCard(code,'run'));if(DEEP.busy[code]){while(DEEP.busy[code])await new Promise(r=>setTimeout(r,1000));const st=document.querySelector('.qv-wrap.on .qv-body');if(freshAI(code)&&st&&st.dataset.deep===code)reopen(code);return}const r=await deepRun(code);const still=document.querySelector('.qv-wrap.on .qv-body');
   if(r==='ok'){if(still&&still.dataset.deep===code){reopen(code)}}else if(r==='err'&&still&&still.dataset.deep===code){put(deepCard(code,'err',DEEP.err[code]))}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-deeprun]');if(!b)return;const qb=b.closest('.qv-body');if(qb){delete qb.dataset.deep;onOpen(qb,b.dataset.deeprun)}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-deeprun]');if(!b)return;const qb=b.closest('.qv-body');if(qb){b.disabled=true;onOpen(qb,b.dataset.deeprun,true)}});
 
 /* ---------- 🧠 背景分析：網頁開著時，AI 自動一檔一檔把常看的股票分析好 ---------- */
-const BG={on:(()=>{try{return localStorage.getItem('bg-ai')!=='off'}catch(e){return true}})(),n:0,cur:null,cap:80,fail:{},run:false};
+const BG={on:(()=>{try{return localStorage.getItem('bg-ai')==='on'}catch(e){return false}})(),n:0,cur:null,cap:80,fail:{},run:false};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function bgQueue(){const out=[];const add=c=>{c=String(c||'').toUpperCase().trim();if(c&&!out.includes(c))out.push(c)};const d=TWD()||{};
   try{(JSON.parse(localStorage.getItem('tw-watch')||'null')||d.watch||[]).forEach(add)}catch(e){}
@@ -445,7 +464,7 @@ function bgQueue(){const out=[];const add=c=>{c=String(c||'').toUpperCase().trim
   return out.filter(c=>!freshAI(c)&&!DEEP.busy[c]&&!BG.fail[c]&&(isUS(c)?!!usRows(c):!!rowsOf(c)))}
 function bgPill(){let b=$('aiBgPill');if(!b){b=document.createElement('button');b.id='aiBgPill';b.style.cssText='position:fixed;left:12px;bottom:12px;z-index:9000;max-width:min(380px,60vw);padding:8px 12px;border-radius:99px;border:1px solid rgba(128,128,128,.5);background:var(--bg,#fff);color:var(--ink,#111);font:13px/1.3 system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.15);cursor:pointer;text-align:left';
     b.onclick=()=>{BG.on=!BG.on;try{localStorage.setItem('bg-ai',BG.on?'on':'off')}catch(e){}bgPill();if(BG.on)bgLoop()};document.body.appendChild(b)}
-  b.textContent=!BG.on?'🧠 背景 AI 分析已暫停（點一下開啟）':BG.cur?`🧠 背景 AI 分析中：${nameOf(BG.cur)} ${BG.cur}｜已完成 ${BG.n} 檔（點一下暫停）`:`🧠 背景 AI 分析：已完成 ${BG.n} 檔，常看的股票都分析好了（點一下暫停）`}
+  b.textContent=!BG.on?'🧠 Claude 背景深入分析：關閉（點一下開啟，會用 Claude 額度）':BG.cur?`🧠 背景 AI 分析中：${nameOf(BG.cur)} ${BG.cur}｜已完成 ${BG.n} 檔（點一下暫停）`:`🧠 背景 AI 分析：已完成 ${BG.n} 檔，常看的股票都分析好了（點一下暫停）`}
 async function bgLoop(){if(BG.run||!BG.on)return;let S0=null;try{S0=window.claude&&claude.use?await claude.use('sample'):null}catch(e){}if(!S0)return;BG.run=true;bgPill();
   try{await loadKall()}catch(e){}try{window.USBOOT&&await USBOOT()}catch(e){}
   while(BG.on&&BG.n<BG.cap){if(Object.keys(DEEP.busy).length){await sleep(3000);continue}const q=bgQueue();if(!q.length)break;const c=q[0];BG.cur=c;bgPill();
@@ -513,7 +532,7 @@ function planRows(c,v){const p=v.plan||{},now=usLiveP(c)||v.base;const st=now&&p
   <tr><td style="padding:2px 10px 2px 0">目標一／目標二</td><td><b class="up">${usd2(p.t1)}</b>${ntd(p.t1)} ／ <b class="up">${usd2(p.t2)}</b>${ntd(p.t2)}</td></tr>
   ${p.when?`<tr><td style="padding:2px 10px 2px 0">時機</td><td>${esc(p.when)}</td></tr>`:''}${p.style?`<tr><td style="padding:2px 10px 2px 0">類型</td><td>${esc(p.style)}</td></tr>`:''}</table>
   ${p.note?`<div style="font-size:13px">💡 ${esc(p.note)}</div>`:''}`}
-function usViewHTML(c){const v=VIEW&&VIEW.us&&VIEW.us[c];if(!v)return'';
+function usViewHTML(c){const v=VIEW&&VIEW.us&&VIEW.us[c];if(!v||!claudeFresh(v))return indieHTML(c);
   return `<div class="kf" data-kfus="${esc(c)}" style="border-color:#ff7a00"><h4>🧠 AI 美股作戰計畫：${esc(v.view)} <span style="color:#d97706">${'★'.repeat(v.conf)}${'☆'.repeat(5-v.conf)}</span></h4>
   <div style="font-size:12px;opacity:.75">${esc(VIEW.made)} 後台綜合 K 線、基本面、籌碼、新聞、總經寫的｜下面是「條件」，不是買賣指令，最後由你決定</div>
   <p style="margin:6px 0">${esc(v.summary)}</p>${planRows(c,v)}${facHTML(v.factors)}
@@ -530,7 +549,7 @@ function buildUSPlan(){const uv=$('usView');if(!uv||!VIEW||!VIEW.us||!Object.key
   <p style="font-size:13px;opacity:.75;margin-top:8px">點股票名稱可以看完整理由、各面向分析和風險。美股一般交易時間是台灣晚上 22:30～隔天 05:00（冬令），盤前盤後流動性差、價差大，條件單要設好停損。</p></div>`;
   if(hd&&hd.nextSibling)uv.insertBefore(sec,hd.nextSibling);else uv.prepend(sec)}
 function usCodeFromQuick(b){const m=b.querySelector('.qv-head h3 .mute');const t=m&&m.textContent.trim();return t&&/^[A-Z][A-Z.\-]{0,6}$/.test(t)?t:null}
-const mo=new MutationObserver(()=>{try{const qb=document.querySelector('.qv-wrap.on .qv-body');if(qb&&qb.querySelector('.qv-head')){const cc=codeFromQuick(qb)||usCodeFromQuick(qb);if(cc&&qb.dataset.deep!==cc)setTimeout(()=>onOpen(qb,cc),300)}if(qb){const c=codeFromQuick(qb);if(c&&!qb.querySelector('.kf'))injectKF(qb,c);const uc=usCodeFromQuick(qb);if(uc&&!qb.querySelector('[data-kfus2],[data-kfus]')&&!qb.dataset.usk){qb.dataset.usk=1;setTimeout(()=>{try{delete qb.dataset.usk;if(qb.querySelector('[data-kfus2],[data-kfus]'))return;const h=usKfHTML(uc);if(!h)return;const w=document.createElement('div');w.innerHTML=h;const after=qb.querySelector('.fccard')||qb.querySelector('.qv-head');const all=[...w.children];if(after&&after.parentNode){let ref=after.nextSibling;all.forEach(x=>after.parentNode.insertBefore(x,ref))}else all.reverse().forEach(x=>qb.prepend(x));const b=qb.querySelector('[data-askus]');if(b)b.onclick=()=>ask(`請看美股 ${uc} 的 K 線，用 us_stock 讀資料，從技術面、K 線型態、相似型態模型、相對 SPY 強弱和最新消息分析，預測接下來 5 到 10 個美股交易日每天的走勢並用 draw_forecast 畫出來，最後給觀察買點、停損、目標。`,uc)}catch(e){console.warn('uskf',e)}},600)}}
+const mo=new MutationObserver(()=>{try{const qb=document.querySelector('.qv-wrap.on .qv-body');if(qb&&qb.querySelector('.qv-head')){const cc=codeFromQuick(qb)||usCodeFromQuick(qb);if(cc&&qb.dataset.deep!==cc){if(!INDIE&&!qb.dataset.iw){qb.dataset.iw=1;loadIndie().then(()=>{const st=document.querySelector('.qv-wrap.on .qv-body');if(st&&(codeFromQuick(st)||usCodeFromQuick(st))===cc)reopen(cc)})}setTimeout(()=>onOpen(qb,cc),300)}}if(qb){const c=codeFromQuick(qb);if(c&&!qb.querySelector('.kf'))injectKF(qb,c);const uc=usCodeFromQuick(qb);if(uc&&!qb.querySelector('[data-kfus2],[data-kfus]')&&!qb.dataset.usk){qb.dataset.usk=1;setTimeout(()=>{try{delete qb.dataset.usk;if(qb.querySelector('[data-kfus2],[data-kfus]'))return;const h=usKfHTML(uc);if(!h)return;const w=document.createElement('div');w.innerHTML=h;const after=qb.querySelector('.fccard')||qb.querySelector('.qv-head');const all=[...w.children];if(after&&after.parentNode){let ref=after.nextSibling;all.forEach(x=>after.parentNode.insertBefore(x,ref))}else all.reverse().forEach(x=>qb.prepend(x));const b=qb.querySelector('[data-askus]');if(b)b.onclick=()=>ask(`請看美股 ${uc} 的 K 線，用 us_stock 讀資料，從技術面、K 線型態、相似型態模型、相對 SPY 強弱和最新消息分析，預測接下來 5 到 10 個美股交易日每天的走勢並用 draw_forecast 畫出來，最後給觀察買點、停損、目標。`,uc)}catch(e){console.warn('uskf',e)}},600)}}
   const det=$('detail');if(det&&window.TWCUR&&!det.querySelector('.kf[data-kf="'+window.TWCUR+'"]')&&det.querySelector('#fcBox'))injectKF(det,window.TWCUR)}catch(e){}});
 
 /* ---------- 本週走勢區塊 ---------- */
@@ -549,7 +568,7 @@ function buildWeek(){if(!A||$('aiWeek'))return;const tv=$('twView');const hd=tv&
   $('aiAskIx').onclick=()=>ask('請看加權指數的 K 線和相似型態模型，預測未來 10 個交易日每天的收盤和區間，說明理由並畫出來。','TAIEX')}
 
 /* ---------- 啟動 ---------- */
-window.AIVIEW=()=>VIEW;async function boot(){buildPanel();loadLocal();renderMem();
+window.AIVIEW=()=>VIEW;async function boot(){loadIndie();buildPanel();loadLocal();renderMem();
   try{const r=await fetch('data/ai/d.json?t='+Date.now(),{cache:'no-cache'});if(r.ok)A=await r.json()}catch(e){}
   if(!A)try{const r=await fetch(RAWAI+'d.json?t='+Date.now());if(r.ok)A=await r.json()}catch(e){}
   try{const r=await fetch('data/ai/view.json?t='+Date.now(),{cache:'no-cache'});if(r.ok)VIEW=await r.json()}catch(e){}
@@ -558,9 +577,9 @@ window.AIVIEW=()=>VIEW;async function boot(){buildPanel();loadLocal();renderMem(
   loadLib('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js');loadLib('https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js');
   try{if(window.drawIndex)drawIndex()}catch(e){}
   const tryWeek=()=>{try{buildWeek()}catch(e){console.warn('week',e)}try{buildUSPlan()}catch(e){console.warn('usplan',e)}try{buildQuick()}catch(e){console.warn('quick',e)}try{buildRank()}catch(e){console.warn('rank',e)}try{buildRegime()}catch(e){}};tryWeek();setTimeout(tryWeek,2500);setTimeout(tryWeek,6000);
-  mo.observe(document.body,{childList:true,subtree:true});loadKall();setInterval(()=>{try{buildRegime();if(window.USD&&!$('aiUSPlan'))buildUSPlan()}catch(e){}},3000);setInterval(refreshView,5*60e3);
+  mo.observe(document.body,{childList:true,subtree:true});loadKall();loadIndie();setInterval(()=>{try{buildRegime();if(window.USD&&!$('aiUSPlan'))buildUSPlan()}catch(e){}},3000);setInterval(refreshView,5*60e3);
   const hideOld=()=>{const o=$('chatBtn');if(o&&!o.dataset.ai){o.dataset.ai=1;o.style.display='none'}};hideOld();setTimeout(hideOld,3000);setTimeout(hideOld,8000);
-  await dbInit();await loadAiviews();setTimeout(bgLoop,12000);await loadChat();
+  await dbInit();await loadAiviews();setTimeout(()=>{if(window.claude&&claude.use){bgPill();bgLoop()}},12000);await loadChat();
   if(HIST.length){HIST.slice(-10).forEach(m=>{if(m.r==='user')add('ai-u',m.t);else{const b=add('ai-a');b.innerHTML='<div class="who">AI 分析師</div>';b.appendChild(mdBox(m.t))}});add('ai-sys','以上是之前的對話')}
   else add('ai-sys','嗨！問我任何股票或大盤，我會看 K 線圖、跑相似型態模型，幫你分析和畫預測。我會記得你告訴我的持股和習慣，也會記錄自己預測準不準。');
   S=await samp();if(!S)offline()}
@@ -570,7 +589,7 @@ function loadKall(){return kallP||(kallP=(async()=>{for(const u of['data/ai/kall
 window.AISTOCKSYNC=code=>{const r=rowsOf(code);return r&&code!=='TAIEX'?{n:nameOf(code),r:r.map(x=>x.slice(0,6))}:null};
 window.AISTOCK=async code=>{let s=window.AISTOCKSYNC(code);if(s)return s;await loadKall();return window.AISTOCKSYNC(code)};
 window.AIWEEK=()=>A?weekPlan():null;
-window.AIFC=(code,us)=>{try{if(us||isUS(code))return usViewFC(code)||usWiggle(code);return viewFC(code)||wiggleFC(code)}catch(e){console.warn('aifc',e);return null}};
+window.AIFC=(code,us)=>{try{if(us||isUS(code)){const cv=VIEW&&VIEW.us&&VIEW.us[code];return (claudeFresh(cv)&&usViewFC(code))||indieFC(code)||usWiggle(code)}if(code!=='TAIEX'){const cv=VIEW&&VIEW.stocks&&VIEW.stocks[code];const r=(claudeFresh(cv)&&viewFC(code))||indieFC(code);if(r)return r}return viewFC(code)||wiggleFC(code)}catch(e){console.warn('aifc',e);return null}};
 function viewFC(code){const v=VIEW&&(code==='TAIEX'?VIEW.market:VIEW.stocks&&VIEW.stocks[code]);if(!v||!v.path||v.path.length<3)return null;const rows=rowsOf(code);if(!rows)return null;
   const p=rows[rows.length-1][4],sd=Math.max(.8,ind(rows).vol*100);const q50=[],q25=[],q75=[],pUp=[];
   for(let i=0;i<10;i++){const pt=v.path[Math.min(i,v.path.length-1)];const m=(pt.c/p-1)*100,b=sd*Math.sqrt(i+1)*.674;q50.push(r2(m));q25.push(r2(m-b));q75.push(r2(m+b));pUp.push(Math.round(Phi(m/(sd*Math.sqrt(i+1)))*100)/100)}
