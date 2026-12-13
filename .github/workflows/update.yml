@@ -42,6 +42,8 @@ jobs:
           fi
           echo "mode=$MODE"
           python -u scripts/update.py "$MODE"
+          pip install --quiet numpy || true
+          python -u ai/build.py . "" "" data/ai || echo "AI 資料包失敗（不影響主資料）"
       - name: 存檔
         run: |
           git config user.name "stock-bot"
