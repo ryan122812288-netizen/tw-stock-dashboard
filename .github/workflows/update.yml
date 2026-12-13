@@ -42,8 +42,9 @@ jobs:
           fi
           echo "mode=$MODE"
           python -u scripts/update.py "$MODE"
+          python -u ai/kfull.py . || echo "全市場 K 線快取失敗（不影響主資料）"
           pip install --quiet numpy || true
-          python -u ai/build.py . "" "" data/ai || echo "AI 資料包失敗（不影響主資料）"
+          python -u ai/build.py . "" "" /tmp/aiout || echo "AI 資料包失敗（不影響主資料）"
       - name: 存檔
         run: |
           git config user.name "stock-bot"
@@ -57,3 +58,15 @@ jobs:
             git push && break
             sleep 5
           done
+      - name: AI 資料（放在 ai 分支，不塞進主分支歷史）
+        if: always()
+        run: |
+          if [ -f /tmp/aiout/d.json ]; then
+            cd /tmp/aiout
+            git init -q -b ai
+            git config user.name "stock-bot"
+            git config user.email "stock-bot@users.noreply.github.com"
+            git add .
+            git commit -qm "AI 資料 $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M')"
+            git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ai
+          fi
