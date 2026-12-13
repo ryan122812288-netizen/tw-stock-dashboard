@@ -10,7 +10,7 @@ const pm=(v,d=2)=>v==null||isNaN(v)?'—':(v>0?'+':'')+fmt(v,d);
 const sg=v=>v>0?'up':v<0?'dn':'';
 const Phi=x=>{const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p};
 const PhiInv=p=>{p=Math.min(.999,Math.max(.001,p));let lo=-6,hi=6;for(let i=0;i<60;i++){const m=(lo+hi)/2;Phi(m)<p?lo=m:hi=m}return(lo+hi)/2};
-const css=(n,f)=>getComputedStyle(document.documentElement).getPropertyValue(n).trim()||f||'#888';
+const css=(n,f)=>{try{const e=document.createElement('i');e.style.color=`var(${n},${f||'#888'})`;e.style.display='none';document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c||f||'#888'}catch(_){return f||'#888'}};
 const r2=x=>x==null||isNaN(x)?null:Math.round(x*100)/100;
 const pd=p=>p<100?2:p<1000?1:0;
 let A=null;               // data/ai/d.json
@@ -121,19 +121,22 @@ function weekPlan(){if(!A||!A.ixs)return[];const s=A.ixs,V=A.inv||{},days=(A.wee
     if(i===0&&S){const p0=1-((S[1]*S[0]+(V.pDown||.45)*10)/(S[0]+10));mu=S[2]+beta*x;p=Phi(PhiInv(p0)+beta*x/sd);why=`前一交易日 ${pm(r)}%，近3年同情況 ${S[0]} 次隔天上漲 ${Math.round((1-S[1])*100)}%；美股費半 ${pm(x)}%`}
     else{const a=d.dn[0]>=20?d.dn:d.all;p=(a[1]*a[0]+.5*20)/(a[0]+20);mu=(a[2]||0)*.5;why=`星期${d.wd}弱勢盤歷史 ${a[0]} 次上漲 ${Math.round(a[1]*100)}%`}
     if(an&&an.pUp[i]!=null){p=.7*p+.3*an.pUp[i];why+=`；K 線相似型態 ${i+1} 天後上漲 ${Math.round(an.pUp[i]*100)}%`}
+    if(i>0)mu=PhiInv(p)*sd*.3;
     cum+=mu;cumv+=sd*sd;const mid=base*(1+cum/100),band=base*Math.sqrt(cumv)/100;
     return{日期:d.md,星期:d.wd,上漲機率:Math.round(p*100),預估漲跌:r2(mu),中間路徑:Math.round(mid),低:Math.round(mid-band),高:Math.round(mid+band),依據:why,事件:(d.ev||[]).map(e=>e[1]+'：'+e[2])}})}
 
 /* ---------- 圖 ---------- */
 function drawChart(el,code,fc,opts={}){const rows=rowsOf(code);if(!rows||!window.LightweightCharts)return null;
   const ch=LightweightCharts.createChart(el,{autoSize:true,layout:{background:{color:'transparent'},textColor:css('--mute','#777')},grid:{vertLines:{visible:false},horzLines:{color:css('--soft','#ddd')}},rightPriceScale:{borderVisible:false},timeScale:{borderVisible:false},handleScroll:false,handleScale:false});
-  const use=rows.slice(code==='TAIEX'?-120:-70),T=r=>ymd(r[0]);
+  const use=rows.slice(-(opts.n||(code==='TAIEX'?60:60))),T=r=>ymd(r[0]);
   if(code==='TAIEX'){const s=ch.addLineSeries({color:css('--ink','#111'),lineWidth:2,priceLineVisible:false});s.setData(use.map(r=>({time:T(r),value:r[4]})))}
   else{const up=css('--up','#d6001c'),dn=css('--dn','#0a8a4a');const cs=ch.addCandlestickSeries({upColor:up,downColor:dn,borderUpColor:up,borderDownColor:dn,wickUpColor:up,wickDownColor:dn,priceLineVisible:false});cs.setData(use.map(r=>({time:T(r),open:r[1],high:r[2],low:r[3],close:r[4]})))}
   const c=rows.map(r=>r[4]);[[20,'#2f7de1'],[60,'#9b51e0'],[5,'#e0a800']].forEach(([n,col])=>{const m=SMA(c,n).slice(-use.length);const s=ch.addLineSeries({color:col,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});s.setData(use.map((r,i)=>m[i]==null?null:{time:T(r),value:m[i]}).filter(Boolean))});
-  if(fc&&fc.length){const last=use[use.length-1];const p0={time:T(last),value:last[4]};const acc=opts.color||css('--acc','#1f4fd8');
-    const s=ch.addLineSeries({color:acc,lineWidth:2,lineStyle:2,priceLineVisible:false});s.setData([p0,...fc.map(f=>({time:ymd(f.d),value:f.c}))]);
-    if(fc.some(f=>f.hi!=null)){['hi','lo'].forEach(k=>{const b=ch.addLineSeries({color:acc,lineWidth:1,lineStyle:3,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});b.setData([p0,...fc.filter(f=>f[k]!=null).map(f=>({time:ymd(f.d),value:f[k]}))])})}}
+  if(fc&&fc.length){const last=use[use.length-1];const p0={time:T(last),value:last[4]};const OR='#ff7a00';
+    if(fc.some(f=>f.hi!=null)){['hi','lo'].forEach(k=>{const b=ch.addLineSeries({color:'rgba(128,128,128,.6)',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});b.setData([p0,...fc.filter(f=>f[k]!=null).map(f=>({time:ymd(f.d),value:f[k]}))])})}
+    const s=ch.addLineSeries({color:OR,lineWidth:3,priceLineVisible:false,title:'預測'});s.setData([p0,...fc.map(f=>({time:ymd(f.d),value:f.c}))]);
+    const lab=new Set(fc.length<=5?[0,fc.length-1]:[0,Math.min(4,fc.length-1),fc.length-1]);const dg=last[4]<100?2:last[4]<1000?1:0;
+    s.setMarkers(fc.map((f,i)=>({time:ymd(f.d),position:f.c>=last[4]?'aboveBar':'belowBar',color:OR,shape:'circle',size:lab.has(i)?1:.5,text:lab.has(i)?f.d+' '+fmt(f.c,dg):''})))}
   ch.timeScale().fitContent();return ch}
 function analogPath(code){const a=code==='TAIEX'?(A&&A.anIx&&A.anIx.p):(combo(code)||((A&&A.an||{})[code]||{}).p);const rows=rowsOf(code);if(!a||!rows)return null;const L=rows[rows.length-1],p=L[4];const ds=nextDays(L[0],10);
   return ds.map((d,i)=>({d,c:p*(1+a.q50[i]/100),lo:p*(1+a.q25[i]/100),hi:p*(1+a.q75[i]/100)}))}
@@ -250,32 +253,30 @@ function renderMem(){const el=$('aiMemPane');if(!el)return;const tr=track();
 /* ---------- 個股頁：K 線相似型態預測卡 ---------- */
 function kfHTML(code){const a=(A&&A.an||{})[code];if(!a)return'';const P=combo(code)||a.p,V=A.anVal||{};const H=[[0,'1 天'],[2,'3 天'],[4,'5 天'],[9,'10 天']];
   const lean=P.pUp[4]>=.58?['up','偏漲']:P.pUp[4]<=.42?['dn','偏跌']:['','方向不明'];
-  return `<div class="kf" data-kf="${esc(code)}"><h4>K 線學習預測：<span class="${lean[0]}">${lean[1]}</span></h4>
-  <div style="font-size:13px;opacity:.8">在全市場約 ${fmt((V.lib||0),0)} 段過去的 20 天 K 線裡，找出跟它現在最像的 80 段，看它們之後比大盤強還是弱；再加上大盤近 3 年的相似型態預測，得到下面的機率和虛線路徑。</div>
+  return `<div class="kf" data-kf="${esc(code)}"><h4>預測依據：K 線相似型態（5 天<span class="${lean[0]}">${lean[1]}</span>）</h4>
+  <div style="font-size:13px;opacity:.8">在全市場約 ${fmt((V.lib||0),0)} 段過去的 20 天 K 線裡，找出跟它現在最像的 80 段，看它們之後比大盤強還是弱；再加上大盤近 3 年的相似型態預測，畫成上面的橘色粗線。</div>
   <div class="g">${H.map(([i,l])=>`<div><span>${l}後上漲</span><b class="${P.pUp[i]>=.55?'up':P.pUp[i]<=.45?'dn':''}">${Math.round(P.pUp[i]*100)}%</b><span>中間 ${pm(P.q50[i],1)}%</span></div>`).join('')}</div>
-  <div class="cv"></div>
-  <div class="ex">贏大盤機率（5 天）${Math.round(a.x.pUp[4]*100)}%｜最像的例子：${a.ex.slice(0,3).map(e=>esc(nameOf(e[0])+' '+e[1]+' 之後 5 天 '+pm(e[2],1)+'%')).join('、')}</div>
+  <div class="ex">上面「預測未來走勢」的<b style="color:#ff7a00">橘色粗線</b>就是用這個模型畫的。贏大盤機率（5 天）${Math.round(a.x.pUp[4]*100)}%｜最像的例子：${a.ex.slice(0,3).map(e=>esc(nameOf(e[0])+' '+e[1]+' 之後 5 天 '+pm(e[2],1)+'%')).join('、')}</div>
   <div class="ex">模型回測（只用當時已知資料）：5 天方向命中 ${Math.round((V.hit5||0)*100)}%，一律猜跌是 ${Math.round((V.alwaysDown5||0)*100)}%；比大盤強弱命中 ${Math.round((V.hitX5||0)*100)}%（基準 ${Math.round((V.baseX5||0)*100)}%）。樣本期間大盤偏空，個股絕對漲跌要打折看。</div>
   <button class="askb" data-ask="${esc(code)}">🤖 請 AI 看這檔的 K 線並預測</button></div>`}
 function injectKF(root,code){if(!root||!code||root.querySelector('.kf[data-kf="'+code+'"]'))return;const h=kfHTML(code);if(!h)return;const w=document.createElement('div');w.innerHTML=h;const card=w.firstElementChild;
   const after=root.querySelector('.fccard')||root.querySelector('#fcBox')||root.querySelector('.qv-head');if(after&&after.parentNode)after.parentNode.insertBefore(card,after.nextSibling);else root.prepend(card);
-  drawChart(card.querySelector('.cv'),code,analogPath(code));card.querySelector('[data-ask]').onclick=()=>ask(`請看 ${nameOf(code)}（${code}）的 K 線，從技術面、K 線型態、相似型態模型、籌碼和美股連動分析，預測接下來 5 到 10 個交易日每天的走勢並畫出來。`,code)}
+  card.querySelector('[data-ask]').onclick=()=>ask(`請看 ${nameOf(code)}（${code}）的 K 線，從技術面、K 線型態、相似型態模型、籌碼和美股連動分析，預測接下來 5 到 10 個交易日每天的走勢並畫出來。`,code)}
 function codeFromQuick(b){const h=b.querySelector('.qv-head h3');if(!h)return null;const m=h.textContent.match(/\b(\d{4,6}[A-Z]?)\b/);return m?m[1]:null}
 const mo=new MutationObserver(()=>{try{const qb=document.querySelector('.qv-wrap.on .qv-body');if(qb){const c=codeFromQuick(qb);if(c&&!qb.querySelector('.kf'))injectKF(qb,c)}
   const det=$('detail');if(det&&window.TWCUR&&!det.querySelector('.kf[data-kf="'+window.TWCUR+'"]')&&det.querySelector('#fcBox'))injectKF(det,window.TWCUR)}catch(e){}});
 
 /* ---------- 本週走勢區塊 ---------- */
-function buildWeek(){if(!A||$('aiWeek'))return;const anchor=$('picks');if(!anchor)return;const sec=document.createElement('section');sec.className='band';sec.id='aiWeek';
+function buildWeek(){if(!A||$('aiWeek'))return;const tv=$('twView');const hd=tv&&tv.querySelector('header');const anchor=hd?hd.nextElementSibling:$('picks');if(!anchor)return;const sec=document.createElement('section');sec.className='band';sec.id='aiWeek';
   const P=weekPlan(),w=A.week||{},ai=A.anIx,V=ai&&ai.val;
-  sec.innerHTML=`<div class="wrap"><h2>本週大盤每天怎麼走</h2><p style="margin:6px 0 0;font-size:14px;opacity:.8">近 3 年加權指數統計＋前一晚美股＋K 線相似型態（大盤），資料 ${esc(A.built)}。上週大盤 <b class="${sg(w.last_week)}">${pm(w.last_week,1)}%</b>；近 3 年上週跌超過 3% 的 ${w.wk_after_drop3?w.wk_after_drop3[0]:0} 次，下一週上漲 ${w.wk_after_drop3?Math.round(w.wk_after_drop3[1]*100):'—'}%。</p>
-   <div class="days">${P.map(d=>`<div class="day"><div style="display:flex;justify-content:space-between;gap:6px"><b>週${esc(d.星期)} ${esc(d.日期)}</b><b class="${d.上漲機率>=55?'up':d.上漲機率<=45?'dn':''}">${d.上漲機率>=55?'偏漲':d.上漲機率<=45?'偏跌':'不明'} ${d.上漲機率}%</b></div>
-     <div class="ai-pb" style="margin:6px 0"><i style="width:${d.上漲機率}%"></i></div><div class="s">預估 ${pm(d.預估漲跌)}%・中間 ${fmt(d.中間路徑,0)}・區間 ${fmt(d.低,0)}–${fmt(d.高,0)}</div>
-     ${d.事件.length?`<div class="s" style="margin-top:4px">📌 ${d.事件.map(esc).join('；')}</div>`:''}<div class="s" style="margin-top:4px;opacity:.7">${esc(d.依據)}</div></div>`).join('')}</div>
+  sec.style.borderTop='6px solid var(--line,#111)';sec.innerHTML=`<div class="wrap"><h2 style="font-size:28px">📈 本週大盤預測：每天會怎麼走</h2><p style="margin:6px 0 0;font-size:14px;opacity:.8">近 3 年加權指數統計＋前一晚美股＋K 線相似型態（大盤），資料 ${esc(A.built)}。上週大盤 <b class="${sg(w.last_week)}">${pm(w.last_week,1)}%</b>；近 3 年上週跌超過 3% 的 ${w.wk_after_drop3?w.wk_after_drop3[0]:0} 次，下一週上漲 ${w.wk_after_drop3?Math.round(w.wk_after_drop3[1]*100):'—'}%。</p>
+   <div class="scroll" style="margin-top:12px"><table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr style="text-align:left;border-bottom:2px solid var(--ink,#111)"><th>日期</th><th>預測收盤</th><th>預測漲跌</th><th>上漲機率</th><th>可能範圍</th><th>當天要注意</th></tr></thead><tbody>${P.map((d,i)=>{const prev=i?P[i-1].中間路徑:A.ixs.close;const ch=d.中間路徑-prev;return `<tr style="border-bottom:1px solid var(--soft,#ddd)"><td><b>週${esc(d.星期)} ${esc(d.日期)}</b></td><td><b style="color:#ff7a00">${fmt(d.中間路徑,0)}</b></td><td class="${sg(ch)}">${pm(ch,0)} 點（${pm(ch/prev*100,2)}%）</td><td class="${d.上漲機率>=55?'up':d.上漲機率<=45?'dn':''}"><b>${d.上漲機率}%</b></td><td>${fmt(d.低,0)}–${fmt(d.高,0)}</td><td style="font-size:13px">${d.事件.map(esc).join('；')||'—'}</td></tr>`}).join('')}</tbody></table></div>
+   <p style="font-size:13px;opacity:.8;margin:6px 0 0">下面圖上的<b style="color:#ff7a00">橘色粗線</b>就是本週每天的預測收盤，灰色虛線是約 2/3 機率的範圍。</p>
    <div class="wcv"></div>
    ${V?`<p style="font-size:13px;opacity:.75;margin:6px 0 0">大盤相似型態模型近一年回測：隔天方向命中 ${Math.round(V.hit1*100)}%（猜多數方向 ${Math.round(V.base1*100)}%）、5 天 ${Math.round(V.hit5*100)}%（${Math.round(V.base5*100)}%）。命中率沒有明顯高過基準時，就當參考。</p>`:''}
    <div class="bt"><button class="pri" id="aiAskWeek">🤖 請 AI 逐日分析本週</button><button id="aiAskIx">🤖 請 AI 預測大盤未來 10 天</button></div></div>`;
   anchor.parentNode.insertBefore(sec,anchor);
-  drawChart(sec.querySelector('.wcv'),'TAIEX',P.map(d=>({d:d.日期,c:d.中間路徑,lo:d.低,hi:d.高})));
+  drawChart(sec.querySelector('.wcv'),'TAIEX',P.map(d=>({d:d.日期,c:d.中間路徑,lo:d.低,hi:d.高})),{n:30});
   $('aiAskWeek').onclick=()=>ask('請逐日分析本週每一天大盤可能怎麼走：開高開低、盤中走法、收紅收黑機率、事件和關鍵點位，最後整週結論，並畫出本週預測走勢。','TAIEX');
   $('aiAskIx').onclick=()=>ask('請看加權指數的 K 線和相似型態模型，預測未來 10 個交易日每天的收盤和區間，說明理由並畫出來。','TAIEX')}
 
@@ -285,6 +286,7 @@ async function boot(){buildPanel();loadLocal();renderMem();
   if(!A)try{const r=await fetch('ai/d.json?t='+Date.now());if(r.ok)A=await r.json()}catch(e){}
   if(!window.LightweightCharts)await loadLib('https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js');
   loadLib('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js');loadLib('https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js');
+  try{if(window.drawIndex)drawIndex()}catch(e){}
   const tryWeek=()=>{try{buildWeek()}catch(e){console.warn('week',e)}};tryWeek();setTimeout(tryWeek,2500);setTimeout(tryWeek,6000);
   mo.observe(document.body,{childList:true,subtree:true});
   const hideOld=()=>{const o=$('chatBtn');if(o&&!o.dataset.ai){o.dataset.ai=1;o.style.display='none'}};hideOld();setTimeout(hideOld,3000);setTimeout(hideOld,8000);
@@ -294,4 +296,6 @@ async function boot(){buildPanel();loadLocal();renderMem();
   S=await samp();if(!S)offline()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 window.AIASK=ask;
+window.AIWEEK=()=>A?weekPlan():null;
+window.AIFC=code=>{try{return combo(code)}catch(e){return null}};
 })();
