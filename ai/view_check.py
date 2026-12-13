@@ -37,7 +37,7 @@ def factors(v):
 view = {"made": made, "asof": B.get("asof"), "built": B.get("built"), "stocks": {}}
 m = N.get("market") or {}
 mp = clean_path(m.get("path"), last["TAIEX"])
-view["market"] = {"view": str(m.get("view", ""))[:20], "summary": str(m.get("summary", ""))[:1500], "path": mp, "base": last["TAIEX"], "factors": factors(m)}
+view["market"] = {"view": str(m.get("view", ""))[:20], "now": str(m.get("now", ""))[:500], "summary": str(m.get("summary", ""))[:1500], "path": mp, "base": last["TAIEX"], "factors": factors(m)}
 bad = 0
 for code, v in (N.get("stocks") or {}).items():
     base = last.get(code)
@@ -77,7 +77,7 @@ for code, v in (N.get("us") or {}).items():
                                  "when": str(pl.get("when", ""))[:120], "style": str(pl.get("style", ""))[:20], "note": str(pl.get("note", ""))[:200]},
                         "path": clean_path(v.get("path"), base), "base": base}
 um = N.get("usMarket") or {}
-view["usMarket"] = {"view": str(um.get("view", ""))[:20], "summary": str(um.get("summary", ""))[:1200], "factors": factors(um)} if um else None
+view["usMarket"] = {"view": str(um.get("view", ""))[:20], "now": str(um.get("now", ""))[:500], "summary": str(um.get("summary", ""))[:1200], "factors": factors(um)} if um else None
 view["fx"] = B.get("匯率台幣")
 # 歷史：保留最近 30 次的預測（每檔只留起點與路徑），用來算命中率
 hist = []

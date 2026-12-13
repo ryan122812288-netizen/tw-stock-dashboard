@@ -23,7 +23,7 @@ def items(arr):
         if not x.get("c"):
             continue
         out.append({"c": str(x["c"])[:10], "n": str(x.get("n", ""))[:20], "act": str(x.get("act", ""))[:8],
-                    "entry": [v for v in (f(e) for e in (x.get("entry") or [])[:2]) if v], "stop": f(x.get("stop")), "target": f(x.get("target")),
+                    "entry": [v for v in (f(e) for e in (x.get("entry") or [])[:2]) if v], "stop": f(x.get("stop")), "target": f(x.get("target")), "t2": f(x.get("t2")), "exit": str(x.get("exit", ""))[:60],
                     "why": str(x.get("why", ""))[:160], "conf": max(1, min(5, int(x.get("conf") or 2)))})
     return out
 
@@ -32,10 +32,14 @@ made = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
 q = V.get("quick") or {}
 if N.get("tw"):
     t = N["tw"]
+    if t.get("now") and V.get("market") is not None:
+        V["market"]["now"] = str(t["now"])[:500]
     q["tw"] = {"made": made, "summary": str(t.get("summary", ""))[:500], "inv": str(t.get("inv", ""))[:200], "dt": items(t.get("dt")), "ov": items(t.get("ov"))}
 if N.get("us"):
     u = N["us"]
     q["us"] = {"made": made, "summary": str(u.get("summary", ""))[:500], "dt": items(u.get("dt"))}
+    if u.get("now") and V.get("usMarket") is not None:
+        V["usMarket"]["now"] = str(u["now"])[:500]
 V["quick"] = q
 with open(out_p, "w", encoding="utf-8") as fo:
     json.dump(V, fo, ensure_ascii=False, separators=(",", ":"))
