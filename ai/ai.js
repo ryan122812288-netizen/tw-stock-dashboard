@@ -396,8 +396,15 @@ let INDIE=null,indieP=null;window.AIREADY=()=>!!INDIE;
 function loadIndie(){return indieP||(indieP=(async()=>{for(const u of['data/indie.json','https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/indie.json']){try{const r=await fetch(u+'?t='+Math.floor(Date.now()/6e5));if(r.ok){INDIE=await r.json();return INDIE}}catch(e){}}INDIE={stocks:{},us:{}};return INDIE})())}
 function claudeFresh(v){if(!v)return false;const m=v.made||(VIEW&&VIEW.made);const t=Date.parse(String(m).replace(' ','T')+':00+08:00');return !t||Date.now()-t<30*36e5}
 function indieOf(code){return INDIE&&(isUS(code)?(INDIE.us||{})[code]:(INDIE.stocks||{})[code])}
-function indieFC(code){const v=indieOf(code);if(!v||!v.path||v.path.length<3)return null;const us=isUS(code);const rows=us?usRowsMD(code):rowsOf(code);if(!rows)return null;const p=rows[rows.length-1][4],sd=Math.max(.8,ind(rows).vol*100);const q50=[],q25=[],q75=[],pUp=[];
-  for(let i=0;i<10;i++){const pt=v.path[Math.min(i,v.path.length-1)];const m=(pt.c/p-1)*100,b=sd*Math.sqrt(i+1)*.674;q50.push(r2(m));q25.push(r2(m-b));q75.push(r2(m+b));pUp.push(Math.round(Phi(m/(sd*Math.sqrt(i+1)))*100)/100)}return{q50,q25,q75,pUp,src:'indie',made:INDIE.built,v,us}}
+
+/* AI 路徑是「分析當下」寫的絕對價格。盤中股價已經動了，就把已經過去的天數跳過、改用現價重新對齊，
+   保留 AI 預測的「之後幾天怎麼走」，避免出現「明天 +11%」這種用舊價格算出來的數字。 */
+function mdOf(x){x=String(x||'');if(/^\d{8}$/.test(x))return x.slice(4,6)+'/'+x.slice(6);const m=x.match(/(\d{1,2})[\/-](\d{1,2})$/);return m?m[1].padStart(2,'0')+'/'+m[2].padStart(2,'0'):x}
+function mdLE(a,b){const ma=+a.slice(0,2),mb=+b.slice(0,2);if(ma-mb>6)return true;if(mb-ma>6)return false;return a<=b}
+function anchorPath(v,rows){const p=rows[rows.length-1][4];const last=mdOf(rows[rows.length-1][0]);let k=0;while(k<v.path.length-1&&v.path[k].d&&mdLE(mdOf(v.path[k].d),last))k++;
+  const ref=k>0?+v.path[k-1].c:(+v.base||p);const shock=ref?(p/ref-1)*100:0;const rel=[];for(let i=0;i<10;i++){const pt=v.path[Math.min(k+i,v.path.length-1)];rel.push((pt.c/ref-1)*100)}return{p,rel,k,shock}}
+function indieFC(code){const v=indieOf(code);if(!v||!v.path||v.path.length<3)return null;const us=isUS(code);const rows=us?usRowsMD(code):rowsOf(code);if(!rows)return null;const AP=anchorPath(v,rows),sd=Math.max(.8,ind(rows).vol*100);const q50=[],q25=[],q75=[],pUp=[];
+  for(let i=0;i<10;i++){const m=AP.rel[i],b=sd*Math.sqrt(i+1)*.674;q50.push(r2(m));q25.push(r2(m-b));q75.push(r2(m+b));pUp.push(Math.round(Phi(m/(sd*Math.sqrt(i+1)))*100)/100)}return{q50,q25,q75,pUp,src:'indie',made:INDIE.built,v,us,shock:Math.abs(AP.shock)>=3?r2(AP.shock):0}}
 const SCN=['趨勢','動能','K棒','籌碼','基本面','消息','量化','相對強弱'];
 function indieHTML(code){const v=indieOf(code);if(!v)return'';const us=isUS(code);const P=v.plan;const sc=v.scores||{};
   const bar=(k,x)=>{const w=Math.round(Math.abs(x)*50);return `<div style="display:grid;grid-template-columns:60px 1fr 40px;gap:6px;align-items:center;font-size:12.5px"><span>${esc(k)}</span><div style="position:relative;height:8px;background:var(--soft,#ddd);border-radius:4px"><i style="position:absolute;top:0;bottom:0;${x>=0?'left:50%':'right:50%'};width:${w}%;background:${x>=0?'var(--up,#d33)':'var(--dn,#2a2)'};border-radius:4px"></i><i style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--ink,#111)"></i></div><b style="text-align:right">${x>0?'+':''}${fmt(x,1)}</b></div>`};
@@ -606,9 +613,9 @@ window.AISTOCK=async code=>{let s=window.AISTOCKSYNC(code);if(s)return s;await l
 window.AIWEEK=()=>A?weekPlan():null;
 window.AIFC=(code,us)=>{try{if(us||isUS(code)){const cv=VIEW&&VIEW.us&&VIEW.us[code];return (claudeFresh(cv)&&usViewFC(code))||indieFC(code)||usWiggle(code)}if(code!=='TAIEX'){const cv=VIEW&&VIEW.stocks&&VIEW.stocks[code];const r=(claudeFresh(cv)&&viewFC(code))||indieFC(code);if(r)return r}return viewFC(code)||wiggleFC(code)}catch(e){console.warn('aifc',e);return null}};
 function viewFC(code){const v=VIEW&&(code==='TAIEX'?VIEW.market:VIEW.stocks&&VIEW.stocks[code]);if(!v||!v.path||v.path.length<3)return null;const rows=rowsOf(code);if(!rows)return null;
-  const p=rows[rows.length-1][4],sd=Math.max(.8,ind(rows).vol*100);const q50=[],q25=[],q75=[],pUp=[];
-  for(let i=0;i<10;i++){const pt=v.path[Math.min(i,v.path.length-1)];const m=(pt.c/p-1)*100,b=sd*Math.sqrt(i+1)*.674;q50.push(r2(m));q25.push(r2(m-b));q75.push(r2(m+b));pUp.push(Math.round(Phi(m/(sd*Math.sqrt(i+1)))*100)/100)}
-  return{q50,q25,q75,pUp,src:'ai',made:VIEW.made,v}}
+  const AP=anchorPath(v,rows),sd=Math.max(.8,ind(rows).vol*100);const q50=[],q25=[],q75=[],pUp=[];
+  for(let i=0;i<10;i++){const m=AP.rel[i],b=sd*Math.sqrt(i+1)*.674;q50.push(r2(m));q25.push(r2(m-b));q75.push(r2(m+b));pUp.push(Math.round(Phi(m/(sd*Math.sqrt(i+1)))*100)/100)}
+  return{q50,q25,q75,pUp,src:'ai',made:VIEW.made,v,shock:Math.abs(AP.shock)>=3?r2(AP.shock):0}}
 function wiggleFC(code){const c=combo(code),a=anOf(code);if(!c)return null;const v=A&&A.rk&&A.rk.s&&A.rk.s[code];const adj=i=>rkOk('x5')&&v&&v[5]!=null?v[5]*Math.min(1,(i+1)/5)*.6:0;if(!a||!a.rp)return{...c,q50:c.q50.map((m,i)=>r2(m+adj(i)))};const rp=a.rp,end=rp[9];
   return{...c,q50:c.q50.map((m,i)=>r2(m+(rp[i]-end*(i+1)/10)*.6+adj(i))),src:'model',rs:a.rs}}
 })();
