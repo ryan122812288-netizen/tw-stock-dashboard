@@ -370,7 +370,7 @@ def main():
                         for x in good[:3]:
                             if topic and len(SIG.list) <= 15:
                                 X.push(topic, f"⚡ 美股當沖{'★' * x.get('q', 1)}：{x['c']} 突破開盤 30 分鐘高點",
-                                       f"{x['n']} {x['c']} 現在約 ${x['e']}（比大盤強 {x.get('rs', 0):+.1f}%）\n停損 ${x['sl']}（風險 {x['risk']}%）\n目標 ${x['tg']}；大盤跌回開盤價或 90 分鐘沒漲就賣\n"
+                                       f"{x['n']} {x['c']} 現在約 ${x['e']}（比大盤強 {x.get('rs', 0):+.1f}%）\n支撐 ${x['sl']}（5 分 K 收盤跌破就賣）｜緊停損 ${x.get('sl2', x['sl'])}（跌回突破價就賣）\n目標 ${x['tg']}；大盤跌回開盤價或 90 分鐘沒漲也賣\n"
                                        "回測這套規則扣成本後平均小賠，請用小部位、一定照停損。不是買賣指令。", tags="zap",
                                        click="https://ryan122812288-netizen.github.io/tw-stock-dashboard/#us")
                     except Exception as e:  # noqa: BLE001

@@ -2,7 +2,8 @@
   選股：平常波動大（ATR 前 1/3）、基本面不差（虧損、市值小於 20 億美元、本益比離譜、槓桿 ETF 都排除）。
   進場：美東 10:00～12:30，5 分 K 收盤第一次站上「開盤 30 分鐘最高點」，而且當下標普 500 在今天開盤價之上。
   出場（哪個先到就照哪個）：
-      1. 停損：跌破開盤 30 分鐘最低點
+      1. 停損（支撐）：5 分 K 收盤跌破「開盤 30 分鐘區間的中線」→ 賣；盤中碰到區間最低點也直接賣
+         另外算一套「緊停損」：一跌回突破價就賣（每筆賠得少，但比較常被洗掉）
       2. 目標：賺到 2 倍風險
       3. 大盤轉弱：標普 500 跌回今天開盤價之下 → 立刻賣
       4. 時間停損：進場 90 分鐘後還沒賺 → 賣
@@ -15,9 +16,11 @@ LAST_ENTRY = 36      # 12:30 以後不再發新訊號
 TIME_STOP = 18       # 進場 18 根（90 分鐘）後還沒賺就賣
 R_MULT = 2.0
 COST = 0.0016
-BT = {"days": 52, "n": 685, "win": 0.30, "avg": 0.12,
-      "note": "最近約 52 個交易日、約 220 檔美股的 5 分 K 回測，用上面整套規則（含大盤轉弱出場、90 分鐘時間停損）：685 筆，平均每筆 +0.12%（已扣來回手續費 0.16%），"
-              "勝率只有約 30%——大部分是小賠出場，靠少數幾筆大賺撐起來；前半段（11 月）平均 −0.10%、後半段 +0.21%，所以優勢很小、不穩定。"}
+BT = {"days": 52, "n": 685, "win": 0.31, "avg": 0.13, "worst10": -2.0, "win2": 0.30, "avg2": -0.16, "worst10_2": -0.9,
+      "note": "最近約 52 個交易日、約 220 檔美股的 5 分 K 回測（685 筆，已扣來回手續費 0.16%）："
+              "【標準停損：收盤跌破區間中線】平均每筆 +0.13%、勝率 31%、最慘的 1/10 交易賠 2.0% 以上；"
+              "【緊停損：跌回突破價就賣】平均每筆 −0.16%、勝率 30%、最慘的 1/10 只賠 0.9%——每筆賠得少，但常常被洗掉後又漲回去，加起來反而小賠。"
+              "11 月兩種都賠、12 月標準版賺，優勢很小、不穩定。"}
 
 
 def grade(x):
@@ -28,6 +31,48 @@ def grade(x):
     if x.get("risk", 9) <= 3 and x.get("rs", 0) >= 1.0:
         s += 1
     return s
+
+
+def _walk(s, rb, mo, mkt_c, tight):
+    """回傳 (狀態, 出場價, 出場那根)；還在場內回傳 None"""
+    slh = s.get("slh", s["sl"])
+    for b in rb:
+        k = b[0]
+        if k <= s["k"]:
+            continue
+        if tight:
+            if b[2] <= s.get("sl2", s["sl"]):
+                return "跌回突破價停損", s.get("sl2", s["sl"]), k
+        else:
+            if b[2] <= slh:
+                return "停損", slh, k
+            if b[3] < s["sl"]:
+                return "跌破支撐停損", b[3], k
+        if b[1] >= s["tg"]:
+            return "達標", s["tg"], k
+        if mo and k in mkt_c and mkt_c[k] < mo:
+            return "大盤轉弱出場", b[3], k
+        if k - s["k"] >= TIME_STOP and b[3] <= s["e"]:
+            return "90 分鐘沒漲出場", b[3], k
+    if rb and rb[-1][0] >= 77:
+        return "收盤出場", rb[-1][3], rb[-1][0]
+    return None
+
+
+def track(s, rb, p, mo, mkt_c):
+    if "sl2" not in s and s.get("orh"):  # 舊格式的訊號補上緊停損
+        s["sl2"] = round(s["orh"] * 0.999, 2)
+    for tight, st, x, r in ((False, "st", "x", "ret"), (True, "st2", "x2", "ret2")):
+        if s.get(st, "持有") != "持有":
+            continue
+        res = _walk(s, rb, mo, mkt_c, tight)
+        if res:
+            s[st], s[x] = res[0], round(res[1], 2)
+            s[r] = round((res[1] / s["e"] - 1 - COST) * 100, 2)
+        elif p:
+            s[r] = round((p / s["e"] - 1 - COST) * 100, 2)
+    if s["st"] == "持有":
+        s["now"] = p
 
 
 class Signals:
@@ -61,32 +106,9 @@ class Signals:
             rb = q.get("rb") or []
             p = q.get("p")
             for s in self.list:
-                if s["c"] != c or s["st"] != "持有":
+                if s["c"] != c:
                     continue
-                for b in rb:
-                    k = b[0]
-                    if k <= s["k"]:
-                        continue
-                    if b[2] <= s["sl"]:
-                        s.update(st="停損", x=s["sl"], xk=k)
-                        break
-                    if b[1] >= s["tg"]:
-                        s.update(st="達標", x=s["tg"], xk=k)
-                        break
-                    if mo and k in mkt_c and mkt_c[k] < mo:
-                        s.update(st="大盤轉弱出場", x=b[3], xk=k)
-                        break
-                    if k - s["k"] >= TIME_STOP and b[3] <= s["e"]:
-                        s.update(st="90 分鐘沒漲出場", x=b[3], xk=k)
-                        break
-                if s["st"] == "持有":
-                    s["now"] = p
-                    if rb and rb[-1][0] >= 77:
-                        s.update(st="收盤出場", x=rb[-1][3], xk=rb[-1][0])
-                if s.get("x"):
-                    s["ret"] = round((s["x"] / s["e"] - 1 - COST) * 100, 2)
-                elif p:
-                    s["ret"] = round((p / s["e"] - 1 - COST) * 100, 2)
+                track(s, rb, p, mo, mkt_c)
             if len(rb) <= OR_BARS or not self.eligible(c) or c in self.seen:
                 continue
             orb = [b for b in rb if b[0] < OR_BARS]
@@ -102,16 +124,18 @@ class Signals:
                     continue
                 if b[3] > orh:
                     e = b[3]
-                    risk = e - orl
+                    mid = (orh + orl) / 2
+                    risk = e - mid
                     m_ok = (bool(mo) and k in mkt_c and mkt_c[k] > mo) if mkt else spy_ok
-                    if risk <= 0 or risk / e > 0.06 or not m_ok or k < rb[-1][0] - 1:
+                    if risk <= 0 or (e - orl) / e > 0.06 or not m_ok or k < rb[-1][0] - 1:
                         self.seen.add(c)
                         fired = True
                         break
                     rs = ((e / o - 1) - ((mkt_c.get(k, mo) / mo - 1) if mo else 0)) * 100
-                    s = {"c": c, "n": names.get(c, c), "k": k, "e": round(e, 2), "sl": round(orl, 2), "tg": round(e + R_MULT * risk, 2),
+                    s = {"c": c, "n": names.get(c, c), "k": k, "e": round(e, 2), "sl": round(mid, 2), "slh": round(orl, 2), "sl2": round(orh * 0.999, 2),
+                         "tg": round(e + R_MULT * (e - orl), 2), "st2": "持有",
                          "orh": round(orh, 2), "st": "持有", "now": p, "ret": round(((p or e) / e - 1 - COST) * 100, 2),
-                         "risk": round(risk / e * 100, 2), "rs": round(rs, 2), "fund": (self.fund.get(c) or {}).get("why")}
+                         "risk": round(risk / e * 100, 2), "risk2": round((e - orh * 0.999) / e * 100, 2), "rs": round(rs, 2), "fund": (self.fund.get(c) or {}).get("why")}
                     s["q"] = grade(s)
                     self.list.append(s)
                     self.seen.add(c)
@@ -131,6 +155,8 @@ class Signals:
     def to_json(self):
         done = [s for s in self.list if s["st"] != "持有"]
         allr = [s.get("ret", 0) for s in self.list]
+        allr2 = [s.get("ret2", s.get("ret", 0)) for s in self.list]
         return {"day": self.day, "list": self.list, "watch": self.watch, "bt": BT, "rule": __doc__, "mkt_ok": self.mkt_ok,
                 "today": {"n": len(self.list), "done": len(done), "win": sum(1 for s in done if s.get("ret", 0) > 0),
-                          "sum": round(sum(allr), 2), "avg": round(sum(allr) / len(allr), 2) if allr else 0}}
+                          "sum": round(sum(allr), 2), "avg": round(sum(allr) / len(allr), 2) if allr else 0,
+                          "avg2": round(sum(allr2) / len(allr2), 2) if allr2 else 0, "win2": sum(1 for x in allr2 if x > 0)}}
