@@ -18,7 +18,7 @@ FEE = 0.0016  # 國泰複委託網路單 0.08% 一買一賣（美元交割，不
 MAX_RUN = 5 * 3600 + 40 * 60
 REPO, TOKEN = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
 OUT = os.path.join(os.path.dirname(__file__), "..", ".live-us")
-IDX = ["^GSPC", "^IXIC", "^SOX", "^VIX", "NQ=F", "ES=F", "TSM", "UMC", "ASX"]
+IDX = ["SPY", "^GSPC", "^IXIC", "^SOX", "^VIX", "NQ=F", "ES=F", "TSM", "UMC", "ASX"]
 NAMES = {"^GSPC": "標普 500", "^IXIC": "那斯達克", "^SOX": "費城半導體", "^VIX": "恐慌指數", "NQ=F": "那斯達克期貨", "ES=F": "標普期貨",
          "TSM": "台積電 ADR", "UMC": "聯電 ADR", "ASX": "日月光 ADR"}
 HIST = []
@@ -360,7 +360,7 @@ def main():
                     print("ip error", e)
                 if SIG is not None:
                     try:
-                        spy = Q.get("SPY") or {}
+                        spy = Q.get("SPY") or Q.get("^GSPC") or {}  # SPY 不在清單時用標普 500 指數
                         spy_ok = bool(spy.get("p") and spy.get("o") and spy["p"] > spy["o"])
                         newsig = SIG.update(Q, {c: (A.get(c) or {}).get("n") or c for c in Q}, t.strftime("%Y-%m-%d"), spy_ok)
                         obj["sig"] = SIG.to_json()
