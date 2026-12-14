@@ -10,8 +10,13 @@ def num(s):
     if s is None:
         return None
     s = str(s).replace("$", "").replace(",", "").strip()
+    neg = s.startswith("(") and s.endswith(")")
+    s = s.strip("()")
     m = re.match(r"^-?[\d.]+", s)
-    return float(m.group()) if m else None
+    if not m:
+        return None
+    v = float(m.group())
+    return -v if neg else v
 
 
 def get(url):
@@ -110,6 +115,29 @@ def sec_financials(syms):
     return out
 
 
+def _rows(j, key):
+    t = (((j or {}).get("data") or {}).get(key) or {})
+    return {str(r.get("value1") or "").strip().lower(): [num(r.get(f"value{i}")) for i in range(2, 6)] for r in t.get("rows") or []}
+
+
+def nasdaq_fin(sym):
+    """Nasdaq 公司財報：最近 4 季淨利合計、最近一個年度營收成長"""
+    o = {}
+    q = _rows(get(f"https://api.nasdaq.com/api/company/{sym}/financials?frequency=2"), "incomeStatementTable")
+    ni = q.get("net income") or q.get("net income applicable to common shareholders")
+    if ni and any(v is not None for v in ni):
+        vals = [v for v in ni if v is not None]
+        o["ni"] = vals[0] * 1000
+        if len(vals) >= 4:
+            o["ni4"] = sum(vals[:4]) * 1000
+    a = _rows(get(f"https://api.nasdaq.com/api/company/{sym}/financials?frequency=1"), "incomeStatementTable")
+    rv = a.get("total revenue")
+    if rv and rv[0] and rv[1]:
+        o["rev_g"] = round((rv[0] / rv[1] - 1) * 100, 1)
+    time.sleep(0.2)
+    return o
+
+
 def grade(f, name=""):
     if not f:
         return None, "沒有資料"
@@ -150,7 +178,7 @@ def main(repo, dst):
     us = json.load(open(os.path.join(repo, "data", "us.json"))).get("all") or {}
     res = {}
     try:
-        FIN = sec_financials([s for s in us if not s.startswith("^")])
+        FIN = {}  # SEC 對雲端主機回 403，改用 Nasdaq 公司財報（nasdaq_fin）
         print("sec financials", len(FIN))
     except Exception as e:  # noqa: BLE001
         print("  ! sec financials", e)
@@ -159,7 +187,7 @@ def main(repo, dst):
         if s.startswith("^"):
             continue
         f = one(s)
-        f.update(FIN.get(s) or {})
+        f.update(FIN.get(s) or nasdaq_fin(s))
         g, why = grade(f, v.get("n") or "")
         res[s] = {**f, "g": g, "why": why}
         time.sleep(0.25)
