@@ -132,18 +132,20 @@ def atr_pct(rows, n=14):
 
 def metrics(sym, d):
     r = d["rows"]
-    if len(r) < 60:
+    if len(r) < 10:  # 新上市（例如 Anthropic ANT）資料少也要能查，算不出來的欄位留空
         return None
     c = [x[4] for x in r]; v = [x[5] for x in r]
     p = c[-1]; pr = lambda k: (p / c[-1 - k] - 1) * 100 if len(c) > k else None
-    dv20 = sum(a * b for a, b in zip(c[-20:], v[-20:])) / 20
-    up = sum(v[-i] for i in range(1, 21) if c[-i] > c[-i - 1]); dn = sum(v[-i] for i in range(1, 21) if c[-i] < c[-i - 1])
+    rd = lambda v, n=1: round(v, n) if v is not None else None
+    dv20 = sum(a * b for a, b in zip(c[-20:], v[-20:])) / len(c[-20:])
+    w = min(20, len(c) - 1)
+    up = sum(v[-i] for i in range(1, w + 1) if c[-i] > c[-i - 1]); dn = sum(v[-i] for i in range(1, w + 1) if c[-i] < c[-i - 1])
     hi52, lo52 = max(x[2] for x in r), min(x[3] for x in r)
     ma20, ma50, ma200 = sma(c, 20), sma(c, 50), sma(c, 200)
-    return {"c": sym, "n": NAMES.get(sym, d["name"]), "p": round(p, 2), "ch": round(pr(1), 2), "r5": round(pr(5), 1), "r20": round(pr(20), 1),
-            "r60": round(pr(60), 1), "r120": round(pr(120), 1) if pr(120) is not None else None,
+    return {"c": sym, "n": NAMES.get(sym, d["name"]), "p": round(p, 2), "ch": rd(pr(1), 2), "r5": rd(pr(5)), "r20": rd(pr(20)),
+            "r60": rd(pr(60)), "r120": rd(pr(120)),
             "ma20": ma20, "ma50": ma50, "ma200": ma200, "rsi": round(rsi(c) or 50, 1), "atr": round(atr_pct(r) or 0, 2),
-            "vr": round(v[-1] / (sum(v[-21:-1]) / 20), 2) if sum(v[-21:-1]) else 0, "dv": round(dv20 / 1e6), "ud": round(up / dn, 2) if dn else 3,
+            "vr": round(v[-1] / (sum(v[-21:-1]) / len(v[-21:-1])), 2) if sum(v[-21:-1]) else 0, "dv": round(dv20 / 1e6), "ud": round(up / dn, 2) if dn else 3,
             "hi52": hi52, "lo52": lo52, "dh": round((p / hi52 - 1) * 100, 1), "y": round(d["div"] / p * 100, 2) if d["div"] else 0,
             "nh": round((r[-1][2] - p) / p * 100, 2), "a200": bool(ma200 and p > ma200), "a20": bool(ma20 and p > ma20), "gx": bool(ma50 and ma200 and ma50 > ma200),
             "sp": [round(x, 2) for x in c[-30:]]}
