@@ -4,7 +4,7 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fx=()=>{try{const v=window.AIVIEW&&AIVIEW();return (v&&v.fx)||32.5}catch(e){return 32.5}};
-const tight=()=>{try{return localStorage.getItem('us-stop')==='tight'}catch(e){return false}};
+const tight=()=>{try{return localStorage.getItem('us-stop')!=='std'}catch(e){return true}};
 const risk=()=>{try{return +localStorage.getItem('risk-twd')||3000}catch(e){return 3000}};
 const ntd=v=>'NT$'+Math.round(v).toLocaleString();
 const pm=v=>(v>=0?'+':'')+(+v).toFixed(2)+'%';
