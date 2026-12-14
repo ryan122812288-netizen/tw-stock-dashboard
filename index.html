@@ -373,11 +373,11 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-<script src="assets/common.js?v=20261214e"></script>
+<script src="assets/common.js?v=20261214f"></script>
 <script>if(!window.SC)document.write('<script src="assets/common.js?r='+Date.now()+'"><\/script>')</script>
-<script src="assets/extra.js?v=20261214e"></script>
+<script src="assets/extra.js?v=20261214f"></script>
 <script>if(!window.EX)document.write('<script src="assets/extra.js?r='+Date.now()+'"><\/script>')</script>
-<script src="assets/pro.js?v=20261214e"></script><script src="assets/us_live.js?v=20261214e"></script><script src="ai/ai.js?v=20261214e"></script>
+<script src="assets/pro.js?v=20261214f"></script><script src="assets/us_live.js?v=20261214f"></script><script src="ai/ai.js?v=20261214f"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -612,7 +612,7 @@ let FUT=[];function mkFut(){const a=D.asof.split('-').map(Number);let dt=new Dat
 function vol(rows,closeIdx){const out=[];for(let i=rows.length-30;i<rows.length;i++){if(i<1)continue;if(rows[i][0]==='11/24'||rows[i-1][0]==='11/24')continue;const a=rows[i-1][closeIdx],b=rows[i][closeIdx];if(a>0&&b>0)out.push(Math.log(b/a))}
   const m=out.reduce((s,x)=>s+x,0)/out.length;return Math.sqrt(out.reduce((s,x)=>s+(x-m)**2,0)/(out.length-1))}
 function cone(p,sd){return FUT.map((d,i)=>{const k=Math.sqrt(i+1);return{d,u1:p*Math.exp(sd*k),l1:p*Math.exp(-sd*k),u2:p*Math.exp(2*sd*k),l2:p*Math.exp(-2*sd*k)}})}
-window.drawIndex=drawIndex;window.__twRefresh=()=>{try{renderWL();renderDetail()}catch(e){}};
+window.drawIndex=drawIndex;window.__twRefresh=()=>{try{renderWL();renderDetail()}catch(e){}try{renderPicks()}catch(e){}};
 function drawCone(ch,lastT,p,cn){
   const mkL=(key)=>{const s=ch.addLineSeries({color:'rgba(128,128,128,.6)',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});s.setData([{time:lastT,value:p},...cn.map(x=>({time:T(x.d),value:x[key]}))])};
   mkL('u1');mkL('l1');
@@ -738,7 +738,7 @@ const PKC={
 };
 const px=p=>fmt(p,p<100?2:p<1000?1:0);
 const STARS=x=>x.st?`<div class="s" style="white-space:nowrap"><span style="color:#d97706;letter-spacing:-1px">${'★'.repeat(x.st)}${'☆'.repeat(5-x.st)}</span> ${x.ok?'<span class="xt g">符合條件</span>':'<span class="xt">接近條件</span>'}${x.lu?' <span class="xt r">漲停</span>':''}${x.av?' <span class="xt r">⚠ 要避開</span>':''}</div>${window.EX&&EX.btHTML?EX.btHTML(x,pk==='dt'?'dt':'ov'):''}`:'';
-const nm=x=>`<td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${window.EX?EX.tag(x.c):''}${STARS(x)}</td><td>${SC.spark((D.spark||{})[x.c])}</td>`;
+const nm=x=>`<td><button class="nm-btn" data-q="${esc(x.c)}">${esc(x.n)}</button> <span class="mute">${esc(x.c)}</span>${window.EX?EX.tag(x.c):''}${STARS(x)}${window.EX&&EX.fcChip?EX.fcChip(x.c,pk):''}</td><td>${SC.spark((D.spark||{})[x.c])}</td>`;
 const addB=x=>{const inW=watch.includes(x.c);return `<td><button class="addb" data-add="${esc(x.c)}" ${inW?'disabled':''} aria-label="把 ${esc(x.n)} 加入自選股">${inW?'✓':'＋'}</button></td>`};
 function renderPicks(){const P=D.picks;if(!P){$('picks').hidden=true;return}const C=PKC[pk],list=(window.EX&&EX.adjust?EX.adjust(P[pk]):P[pk])||[],tot=P['n'+pk];
   const yNote=pk==='ov'?`<div class="note" style="margin:0 0 6px;padding:6px 8px;background:var(--panel);border-left:3px solid #d97706"><b>注意：這份是 ${D.asof} 收盤後算的，是給「${D.asof} 收盤買、下一個交易日開高賣」用的。</b>今天要買哪些，看上面「作戰計畫」（盤中每 1.5 分鐘更新）。</div>`:pk==='dt'?`<div class="note" style="margin:0 0 6px">這份是 ${D.asof} 收盤後依「平常波動和成交量」排的；今天盤中要做哪檔，看上面「今天的作戰計畫」。</div>`:'';
@@ -883,8 +883,8 @@ new MutationObserver(()=>D&&ixChart()).observe(document.documentElement,{attribu
 }
 
 </script>
-<script src="assets/us_watch.js?v=20261214e"></script>
-<script src="assets/tools.js?v=20261214e"></script>
+<script src="assets/us_watch.js?v=20261214f"></script>
+<script src="assets/tools.js?v=20261214f"></script>
 <script>
 {
 const views={tw:document.getElementById('twView'),us:document.getElementById('usView')};

@@ -407,6 +407,14 @@ function drawFC(ch,f){if(!ch||!ch.addLineSeries||!f)return;const st=(col,w,s,lv)
     // 放大到最近約 3 個月＋未來預測，橘線才看得清楚（滑鼠滾輪／手指縮放可以看更久以前）
     setTimeout(()=>{try{const ts=ch.timeScale();ts.fitContent();const r=ts.getVisibleLogicalRange();if(r&&r.to-r.from>90)ts.setVisibleLogicalRange({from:r.to-75,to:r.to+2})}catch(e){}},60)}catch(e){console.warn('fc draw',e)}}
 async function addFC(box,c,r,ch,anchorT,us){try{if(window.AIREADY&&!AIREADY()){box.querySelector('.fccard')?.remove();const at0=box.querySelector('.lvcard');const h0='<div class="fccard"><h4 style="font-size:18px">⏳ 分析資料載入中…</h4><p style="margin:4px 0 0;font-size:14px">全部股票的分析還在下載，載完會自動畫上這檔的橘色預測線（通常幾秒）。</p></div>';if(at0)at0.insertAdjacentHTML('afterend',h0);else box.insertAdjacentHTML('beforeend',h0);return}const f=forecast(c,r,{us});f.anchor=anchorT;try{const a=window.AIFC&&AIFC(c,us);if(a){const p=f.p;let lastM=p;f.path.forEach((x,i)=>{if(i<10){x.m=p*(1+a.q50[i]/100);x.u1=p*(1+a.q75[i]/100);x.l1=p*(1+a.q25[i]/100);x.pu=a.pUp[i];lastM=x.m}else{const g=Math.log(lastM/p)/10,k=f.sd*Math.sqrt(i+1);x.m=p*Math.exp(g*(i+1));x.u1=x.m*Math.exp(k);x.l1=x.m*Math.exp(-k);x.pu=Phi(g*(i+1)/k)}x.u2=x.m+(x.u1-x.m)*1.8;x.l2=x.m-(x.m-x.l1)*1.8});f.ai=a}}catch(e){console.warn('aifc',e)}drawFC(ch,f);let E={};try{E=await loadEvents()}catch(e){}box.querySelector('.fccard')?.remove();const at=box.querySelector('.lvcard');const h=fcHTML(f,E);if(at)at.insertAdjacentHTML('afterend',h);else box.insertAdjacentHTML('beforeend',h)}catch(e){console.warn('forecast',e)}}
+
+/* 條件選股旁邊的 AI 預測：明天＋10 天，方向相反時直接標出來 */
+EX.fcChip=(c,kind)=>{try{const f=window.AIFC&&AIFC(c,false);if(!f||!f.q50||!f.q50.length)return '';const d1=f.q50[0],d10=f.q50[f.q50.length-1],p1=Math.round(((f.pUp||[])[0]||0)*100);
+  const s=v=>(v>=0?'+':'')+v.toFixed(1)+'%';const cl=v=>v>=0?'#dc2626':'#16a34a';
+  let note='';
+  if(kind==='ov'||kind==='dt'){if(d1<0||p1<50)note='<span class="xt r">⚠ AI 看明天偏跌，跟名單相反，先別碰</span>';else if(d10<0)note='<span class="xt m">短線可沖、波段偏空：隔天就走，不要抱</span>';else note='<span class="xt g">明天、10 天都偏漲</span>'}
+  else{if(d10<0)note='<span class="xt r">⚠ AI 看 10 天偏跌，跟名單相反</span>';else note='<span class="xt g">AI 也看漲</span>'}
+  return `<div class="s" style="font-size:12px;white-space:nowrap">AI 預測 明天 <b style="color:${cl(d1)}">${s(d1)}</b>（漲機率 ${p1}%）｜10 天 <b style="color:${cl(d10)}">${s(d10)}</b> ${note}</div>`}catch(e){return ''}};
 EX.forecast=forecast;EX._addFC=addFC;
 
 /* ---------- 統一結論：規則判斷＋Claude 研判，只給一個答案 ---------- */
