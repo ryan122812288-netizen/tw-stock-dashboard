@@ -50,8 +50,14 @@ def quote(sym):
         xp = xt = None
         if allc and re_ and (allc[-1][0] >= re_ or allc[-1][0] < (rs or 0)):
             xt, xp = allc[-1]
+        rb = []
+        if rs:
+            for i in rix:
+                h_, l_, c_ = (q.get("high") or [None] * len(ts))[i], (q.get("low") or [None] * len(ts))[i], (q.get("close") or [None] * len(ts))[i]
+                if c_ is not None and h_ is not None and l_ is not None:
+                    rb.append([int((ts[i] - rs) // 300), round(h_, 4), round(l_, 4), round(c_, 4)])
         return {"p": round(p, 2), "y": round(y, 2), "o": round(op[0], 2) if op else round(p, 2), "h": round(max(hi + [p]), 2), "l": round(min(lo + [p]), 2),
-                "v": vol, "xp": round(xp, 2) if xp else None, "xt": xt}
+                "v": vol, "xp": round(xp, 2) if xp else None, "xt": xt, "rb": rb}
     except Exception:  # noqa: BLE001
         return None
 
@@ -269,6 +275,28 @@ def main():
     setup_branch()
     start, first = time.time(), True
     restore_pushed(et_now())
+    SIG = None
+    try:  # 即時當沖訊號（開盤 30 分鐘區間突破）
+        import us_signals, numpy as np
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "ai"))
+        import ipath as IPm
+        lib = IPm.load_lib("us")
+        rank = {}
+        if lib is not None:
+            last = {}
+            for sname, a_ in zip(lib["sym"].tolist(), lib["atr"].tolist()):
+                last[sname] = a_
+            vals = sorted(last.values())
+            rank = {k: (sum(1 for x in vals if x <= v) / len(vals)) for k, v in last.items()}
+        SIG = us_signals.Signals(rank)
+        try:
+            j = U.get(f"https://raw.githubusercontent.com/{REPO}/live-us/us_live.json", tries=1)
+            SIG.restore((j or {}).get("sig"), et_now().strftime("%Y-%m-%d"))
+        except Exception:  # noqa: BLE001
+            pass
+        print("signals ready", len(rank))
+    except Exception as e:  # noqa: BLE001
+        print("signals fail", e)
     try:  # 盤中 K 線預測（背景）：自選股＋當沖候選＋漲跌最大的
         import ip_live
         def movers():
@@ -293,6 +321,22 @@ def main():
                 allq = {c: [v["p"], round((v["p"] / v["y"] - 1) * 100, 2), v["o"], v["h"], v["l"], v["v"], v.get("xp")] for c, v in Q.items() if v.get("y")}
                 obj = {"t": datetime.now(TW).strftime("%Y-%m-%d %H:%M:%S"), "et": t.strftime("%Y-%m-%d %H:%M"), "day": t.strftime("%Y-%m-%d"),
                        "intra": I, "q": allq, "pushed": PUSHED}
+                if SIG is not None:
+                    try:
+                        spy = Q.get("SPY") or {}
+                        spy_ok = bool(spy.get("p") and spy.get("o") and spy["p"] > spy["o"])
+                        newsig = SIG.update(Q, {c: (A.get(c) or {}).get("n") or c for c in Q}, t.strftime("%Y-%m-%d"), spy_ok)
+                        obj["sig"] = SIG.to_json()
+                        obj["sig"]["spy_ok"] = spy_ok
+                        topic = (U.CFG or {}).get("ntfy")
+                        for x in newsig[:3]:
+                            if topic and len(SIG.list) <= 10:
+                                X.push(topic, f"⚡ 美股當沖訊號：{x['c']} 突破開盤 30 分鐘高點",
+                                       f"{x['n']} {x['c']} 現在約 ${x['e']}\n停損 ${x['sl']}（風險 {x['risk']}%）\n目標 ${x['tg']}（2 倍風險），沒到就收盤前賣\n"
+                                       "回測這套規則扣成本後平均小賠，請用小部位、一定照停損。不是買賣指令。", tags="zap",
+                                       click="https://ryan122812288-netizen.github.io/tw-stock-dashboard/#us")
+                    except Exception as e:  # noqa: BLE001
+                        print("signals error", e)
                 HIST.append((time.time(), {c: (v["p"], v["v"]) for c, v in Q.items()}, {s: Q[s]["p"] for s in IDX if Q.get(s)}))
                 del HIST[:-3]
                 publish(obj, first)
