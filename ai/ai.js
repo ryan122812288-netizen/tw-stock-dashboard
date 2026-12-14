@@ -592,7 +592,7 @@ window.AIVIEW=()=>VIEW;async function boot(){loadIndie().then(()=>{try{window.__
   loadLib('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js');loadLib('https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js');
   try{if(window.drawIndex)drawIndex()}catch(e){}
   const tryWeek=()=>{try{buildWeek()}catch(e){console.warn('week',e)}try{buildUSPlan()}catch(e){console.warn('usplan',e)}try{buildQuick()}catch(e){console.warn('quick',e)}try{buildRank()}catch(e){console.warn('rank',e)}try{buildSurge()}catch(e){}try{buildRegime()}catch(e){}};tryWeek();setTimeout(tryWeek,2500);setTimeout(tryWeek,6000);
-  mo.observe(document.body,{childList:true,subtree:true});loadKall();loadIndie();setInterval(()=>{try{buildRegime();if(window.USD&&!$('aiUSPlan'))buildUSPlan()}catch(e){}},3000);setInterval(refreshView,5*60e3);
+  mo.observe(document.body,{childList:true,subtree:true});loadKall();loadIndie();loadSurge();setInterval(()=>{try{buildRegime();if(window.USD&&!$('aiUSPlan'))buildUSPlan()}catch(e){}},3000);setInterval(refreshView,5*60e3);
   const hideOld=()=>{const o=$('chatBtn');if(o&&!o.dataset.ai){o.dataset.ai=1;o.style.display='none'}};hideOld();setTimeout(hideOld,3000);setTimeout(hideOld,8000);
   await dbInit();await loadAiviews();setTimeout(()=>{if(window.claude&&claude.use){bgPill();bgLoop()}},12000);await loadChat();
   if(HIST.length){HIST.slice(-10).forEach(m=>{if(m.r==='user')add('ai-u',m.t);else{const b=add('ai-a');b.innerHTML='<div class="who">AI 分析師</div>';b.appendChild(mdBox(m.t))}});add('ai-sys','以上是之前的對話')}
