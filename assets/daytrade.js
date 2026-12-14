@@ -1,0 +1,61 @@
+/* 📅 今天的走勢（當沖用）：用 data/daytrade.json 的模型，依「今天實際跳空多少」算出今天可能的最高、最低、收盤，
+   再對照現價，告訴你還剩多少空間。另外列出台股、美股「今天振幅最大、最適合當沖」的候選。
+   誠實說明：回測顯示「振幅」預測得很準，「漲或跌」幾乎猜不準，所以方向要等開盤後的實際走勢確認。 */
+(function(){
+let DT=null,dtP=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pf=(v,d=1)=>(v>=0?'+':'')+(+v).toFixed(d)+'%';
+const px=p=>p==null||!isFinite(p)?'—':(+p).toFixed(p<10?2:p<100?2:p<1000?1:0);
+const isUS=c=>/^[A-Z^]/.test(c);
+function load(){return dtP||(dtP=(async()=>{for(const u of['data/daytrade.json','https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/daytrade.json']){try{const r=await fetch(u+'?t='+Math.floor(Date.now()/6e5));if(r.ok){DT=await r.json();window.DT=DT;return DT}}catch(e){}}return null})())}
+function lerp(G,arr,g){g=Math.max(G[0],Math.min(G[G.length-1],g));for(let i=0;i<G.length-1;i++){if(g<=G[i+1]){const t=(g-G[i])/(G[i+1]-G[i]);return arr[i]+(arr[i+1]-arr[i])*t}}return arr[arr.length-1]}
+function usQ(c){const j=window.USLIVE;const q=j&&j.q&&j.q[c];if(!q)return null;const p=q[0],ch=q[1],y=ch!=null?p/(1+ch/100):null;return{p,y,o:q[2],h:q[3],l:q[4],xp:q[6],phase:(j.intra||{}).phase||''}}
+/* 回傳今天的預測；沒有今天的開盤價時，美股用盤前價、台股假設平盤 */
+function get(c){if(!DT)return null;const us=isUS(c);const M=us?DT.us:DT.tw;if(!M||!M.s||!M.s[c])return null;const [n,close,P,E,U,Dn]=M.s[c];const G=DT.grid;
+  const nx=(()=>{if(us)return '';const t=new Date(Date.now()+8*36e5);const hm=t.getUTCHours()*60+t.getUTCMinutes();return hm>=810||t.getUTCDay()===0||t.getUTCDay()===6?'下一個交易日':''})();let gap=0,src=(nx?nx+'還沒開盤':'還沒開盤')+'，先假設平盤開',open=null,live=null,hi=null,lo=null,y=close;
+  try{if(us){const q=usQ(c);if(q){y=q.y||close;const ph=q.phase;if(/盤中|收盤/.test(ph)&&q.o){open=q.o;live=q.p;hi=q.h;lo=q.l;gap=(open/y-1)*100;src='今天實際開盤'}else if(q.xp||q.p){const pre=q.xp||q.p;gap=(pre/y-1)*100;src='用盤前價估計開盤';open=null;live=pre}}}
+    else{const q=window.EX&&EX.liveQ&&EX.liveQ(c);if(q&&q.o){y=q.y||close;open=q.o;live=q.p;hi=q.h;lo=q.l;gap=(open/y-1)*100;src='今天實際開盤'}}}catch(e){}
+  const pUp=lerp(G,P,gap),oc=lerp(G,E,gap),up=Math.max(.2,lerp(G,U,gap)),dn=Math.min(-.2,lerp(G,Dn,gap));
+  const o=open||y*(1+gap/100);
+  return{c,n,us,nx:typeof nx==='string'?nx:'',gap,src,y,open:o,openReal:!!open,live,hi,lo,pUp,oc,up,dn,pH:o*(1+up/100),pL:o*(1+dn/100),pC:o*(1+oc/100),bt:M.bt,asof:M.asof,cost:M.cost}}
+function lean(x){if(x.pUp>=65)return['up','略偏收紅（參考）'];if(x.pUp<=35)return['dn','略偏收黑（參考）'];return['','方向沒有優勢（接近五五波）']}
+function plan(x){const tgt=x.open*(1+x.up*.7/100),stp=x.open*(1+Math.max(x.dn*1.2,-8)/100);
+  let state='';
+  if(x.live!=null&&x.openReal){const usedUp=(x.hi!=null?(x.hi/x.open-1)*100:0),now=(x.live/x.open-1)*100;
+    if(now>=x.up*.7)state=`<b class="dn">現價已經漲到預測高點的 ${Math.round(now/x.up*100)}%，剩下空間很少，不建議追。</b>`;
+    else if(now<=x.dn*.8)state=`<b>現價已經跌到預測低點附近（${pf(now)}），再往下空間有限，但要等止跌、站回才考慮。</b>`;
+    else state=`現價離開盤 ${pf(now)}；往上到預測高點還有約 <b>${pf(x.up-now)}</b>，往下到預測低點約 <b>${pf(x.dn-now)}</b>。${usedUp>=x.up*.9?'今天最高已經碰過預測高點，後面再創高的機會變小。':''}`}
+  return{tgt,stp,state}}
+function svg(x){const lo=Math.min(x.pL,x.lo||x.pL,x.live||x.pL),hi=Math.max(x.pH,x.hi||x.pH,x.live||x.pH);const pad=(hi-lo)*.08||1;const a=lo-pad,b=hi+pad;const W=320,X=v=>8+(v-a)/(b-a)*(W-16);
+  const mk=(v,c,t,y)=>v==null?'':`<line x1="${X(v)}" x2="${X(v)}" y1="18" y2="42" stroke="${c}" stroke-width="2"/><text x="${X(v)}" y="${y}" fill="${c}" font-size="11" text-anchor="middle">${t}</text>`;
+  return `<svg viewBox="0 0 ${W} 60" style="width:100%;max-width:520px;display:block;margin:6px 0"><rect x="${X(x.pL)}" y="24" width="${Math.max(2,X(x.pH)-X(x.pL))}" height="12" rx="3" fill="rgba(255,122,0,.25)" stroke="#ff7a00"/>
+  ${x.lo!=null&&x.hi!=null?`<rect x="${X(x.lo)}" y="27" width="${Math.max(2,X(x.hi)-X(x.lo))}" height="6" fill="#888"/>`:''}
+  ${mk(x.pL,'#16a34a','低 '+px(x.pL),56)}${mk(x.pH,'#dc2626','高 '+px(x.pH),56)}${mk(x.open,'#999','開 '+px(x.open),12)}${x.live!=null?mk(x.live,'#2563eb','現 '+px(x.live),12):''}</svg>`}
+function html(c){const x=get(c);if(!x)return '';const L=lean(x),P=plan(x),B=x.bt||{};const $$=x.us?'$':'';
+  const dir=B.dir_acc!=null?`方向準確率 ${Math.round(B.dir_acc*100)}%（跟丟銅板差不多）`:'';
+  return `<div class="fccard dtcard" style="border-left:4px solid #ff7a00"><h4 style="font-size:20px">📅 ${x.nx?'下一個交易日':'今天'}的走勢（當沖參考）<span class="xt ${L[0]==='up'?'g':L[0]==='dn'?'r':''}" style="margin-left:6px">${L[1]}</span></h4>
+  <p style="margin:4px 0;font-size:14px">${esc(x.src)}：跳空 <b>${pf(x.gap)}</b>，開盤 ${$$}${px(x.open)}。模型估今天：<b>最高約 ${$$}${px(x.pH)}（${pf(x.up)}）</b>、<b>最低約 ${$$}${px(x.pL)}（${pf(x.dn)}）</b>、收盤中間值 ${$$}${px(x.pC)}（${pf(x.oc,2)}，從開盤算）；收紅機率 ${Math.round(x.pUp)}%。</p>
+  ${svg(x)}<p class="s" style="margin:0">橘色框＝今天大概的高低範圍（一半的日子會在框內，波動大的日子會超出）${x.lo!=null?'；灰色＝今天已經走過的高低':''}。</p>
+  ${P.state?`<p style="margin:6px 0;font-size:14px">${P.state}</p>`:''}
+  <p style="margin:6px 0;font-size:14px"><b>當沖做法（條件，不是指令）：</b>${x.us?'美股開盤（台灣 22:30）':'台股開盤（9:00）'}後先看 15 分鐘；往上突破這 15 分鐘的高點才買，停損放在 15 分鐘低點或 ${$$}${px(P.stp)}（取比較近的），目標 ${$$}${px(P.tgt)}（預測高點的 7 成），沒到就收盤前出場。跌破 15 分鐘低點、方向看錯就不做。來回成本約 ${x.cost}%，預測振幅小於 1.5% 的不值得沖。</p>
+  <p class="s" style="margin:4px 0 0">誠實說明：用最近 ${B.n||0} 天回測，「今天振幅多大」預測得很準（相關係數 ${B.rng_ic!=null?B.rng_ic.toFixed(2):'—'}），但「今天收紅還是收黑」幾乎猜不準（${dir}），所以方向一定要等開盤後的實際走勢確認。資料到 ${esc(x.asof)}。</p></div>`}
+/* 候選榜：今天振幅最大、值得沖的 */
+function list(us){if(!DT)return[];const M=us?DT.us:DT.tw;if(!M)return[];return Object.keys(M.s).map(get).filter(Boolean).filter(x=>!us||!/^\^/.test(x.c)).map(x=>({...x,rng:x.up-x.dn})).sort((a,b)=>b.rng-a.rng)}
+function row(x,i){const P=plan(x),L=lean(x),$$=x.us?'$':'';const lev=/倍/.test(x.n);
+  return `<tr style="border-bottom:1px solid var(--soft,#ddd)"><td>${i+1}</td><td><button class="nm-btn" data-q="${esc(x.c)}">${x.us?'<b>'+esc(x.c)+'</b> '+esc(x.n):esc(x.n)+' <span style="opacity:.6">'+esc(x.c)+'</span>'}</button>${lev?' <span class="xt r">槓桿 ETF</span>':''}</td><td><b>${x.rng.toFixed(1)}%</b></td><td>${$$}${px(x.open)}<div class="s">${x.openReal?'實際':'估計'} ${pf(x.gap)}</div></td><td class="up">${$$}${px(x.pH)}</td><td class="dn">${$$}${px(x.pL)}</td><td>${$$}${px(P.tgt)}</td><td>${$$}${px(P.stp)}</td><td class="${L[0]}">${Math.round(x.pUp)}%</td><td>${x.live!=null&&x.openReal?pf((x.live/x.open-1)*100):'—'}</td></tr>`}
+function section(){const tv=$('twView'),uv=$('usView')||document.querySelector('[data-view="us"]');
+  const head=`<thead><tr style="text-align:left;border-bottom:2px solid var(--ink,#111)"><th>#</th><th>股票</th><th>預測振幅</th><th>開盤</th><th>可能最高</th><th>可能最低</th><th>目標（高點 7 成）</th><th>停損</th><th>收紅機率</th><th>開盤到現在</th></tr></thead>`;
+  const note=(M,us)=>`<p style="margin:6px 0;font-size:14px">依今天${us?'盤前／實際開盤':'實際開盤'}的跳空，挑出<b>今天上下振幅最大</b>的股票（振幅大才有當沖的空間）。<b>只告訴你「會動多大」，不告訴你往哪邊</b>：回測振幅相關 ${M.bt.rng_ic!=null?M.bt.rng_ic.toFixed(2):'—'}（很準），方向準確率 ${M.bt.dir_acc!=null?Math.round(M.bt.dir_acc*100):'—'}%（接近丟銅板）。所以做法是：開盤後 15 分鐘，往哪邊突破就跟哪邊，碰停損就走；收紅機率 65% 以上或 35% 以下才算有一點方向參考。點股票名稱看完整「今天走勢」。來回成本約 ${M.cost}%。</p>`;
+  if(DT.us&&!$('dtUS')){const L=list(true).slice(0,15);const sec=document.createElement('section');sec.className='band';sec.id='dtUS';sec.style.borderTop='6px solid #ff7a00';
+    sec.innerHTML=`<div class="wrap"><h2 style="font-size:26px">🇺🇸 今天當沖候選：振幅最大的美股</h2>${note(DT.us,true)}<div class="scroll"><table style="width:100%;border-collapse:collapse;font-size:14px">${head}<tbody>${L.map(row).join('')}</tbody></table></div></div>`;
+    const a=$('aiUSPlan');if(a&&a.parentNode)a.parentNode.insertBefore(sec,a.nextSibling);else if(uv)uv.prepend(sec)}
+  if(DT.tw&&!$('dtTW')&&tv){const L=list(false).slice(0,15);const sec=document.createElement('section');sec.className='band';sec.id='dtTW';sec.style.borderTop='6px solid #ff7a00';
+    sec.innerHTML=`<div class="wrap"><h2 style="font-size:26px">⚡ 今天當沖候選：振幅最大的台股</h2>${note(DT.tw,false)}<div class="scroll"><table style="width:100%;border-collapse:collapse;font-size:14px">${head}<tbody>${L.map(row).join('')}</tbody></table></div></div>`;
+    const a=$('aiSurge')||$('aiRank');if(a&&a.parentNode)a.parentNode.insertBefore(sec,a.nextSibling);else tv.appendChild(sec)}}
+function refresh(){['dtUS','dtTW'].forEach(id=>{const e=$(id);if(e)e.remove()});try{section()}catch(e){console.warn('dt',e)}
+  document.querySelectorAll('.dtcard[data-c]').forEach(el=>{const h=html(el.dataset.c);if(h){el.outerHTML=h.replace('class="fccard dtcard"',`class="fccard dtcard" data-c="${esc(el.dataset.c)}"`)}})}
+window.DTHTML=c=>{const h=html(c);return h?h.replace('class="fccard dtcard"',`class="fccard dtcard" data-c="${esc(c)}"`):''};
+window.DTLOAD=load;
+load().then(()=>{refresh();setTimeout(refresh,4000);setInterval(()=>{if(!document.hidden)refresh()},120000)});
+})();
