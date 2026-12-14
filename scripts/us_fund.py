@@ -50,6 +50,66 @@ def one(sym):
     return out
 
 
+SEC_UA = {"User-Agent": "tw-stock-dashboard research bot (github.com/ryan122812288-netizen/tw-stock-dashboard) admin@ryan122812288-netizen.github.io",
+          "Accept": "application/json"}
+
+
+def sec_get(url):
+    for i in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=SEC_UA), timeout=40) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(2 * (i + 1))
+    print("  ! sec", url, last)
+    return None
+
+
+def sec_financials(syms):
+    """SEC XBRL frames：一次拿全部美國公司的單季淨利、營收 → {代號: {ni: 最近一季淨利, ni4: 最近四季合計, rev_g: 營收年增%}}"""
+    tk = sec_get("https://www.sec.gov/files/company_tickers.json") or {}
+    cik = {}
+    for v in tk.values():
+        cik[str(v.get("ticker", "")).upper().replace(".", "-")] = int(v["cik_str"])
+    want = {cik[s]: s for s in syms if s in cik}
+    from datetime import date
+    y, q = date.today().year, (date.today().month - 1) // 3 + 1
+    quarters = []
+    for _ in range(9):
+        q -= 1
+        if q == 0:
+            y, q = y - 1, 4
+        quarters.append(f"CY{y}Q{q}")
+    def frame(tag, qq):
+        j = sec_get(f"https://data.sec.gov/api/xbrl/frames/us-gaap/{tag}/USD/{qq}.json")
+        return {d["cik"]: d["val"] for d in (j or {}).get("data") or [] if d.get("cik") in want}
+    NI, REV = {}, {}
+    for qq in quarters:
+        NI[qq] = frame("NetIncomeLoss", qq)
+        r = frame("Revenues", qq)
+        r2 = frame("RevenueFromContractWithCustomerExcludingAssessedTax", qq)
+        for k, v in r2.items():
+            r.setdefault(k, v)
+        REV[qq] = r
+        time.sleep(0.3)
+    out = {}
+    for c, s in want.items():
+        nq = [(qq, NI[qq][c]) for qq in quarters if c in NI[qq]]
+        if not nq:
+            continue
+        o = {"ni": nq[0][1], "ni_q": nq[0][0], "ni4": sum(v for _, v in nq[:4]) if len(nq) >= 4 else None}
+        rq = [qq for qq in quarters if c in REV[qq]]
+        if rq:
+            q0 = rq[0]
+            yy, qn = int(q0[2:6]), q0[-1]
+            prev = f"CY{yy - 1}Q{qn}"
+            if c in REV.get(prev, {}) and REV[prev][c]:
+                o["rev_g"] = round((REV[q0][c] / REV[prev][c] - 1) * 100, 1)
+        out[s] = o
+    return out
+
+
 def grade(f, name=""):
     if not f:
         return None, "沒有資料"
@@ -59,15 +119,24 @@ def grade(f, name=""):
     why = []
     if eps is not None and eps <= 0:
         why.append("虧損（EPS ≤ 0）")
+    ni4, ni = f.get("ni4"), f.get("ni")
+    if ni4 is not None and ni4 <= 0:
+        why.append(f"最近四季合計虧損 {abs(ni4) / 1e8:,.1f} 億美元")
+    elif ni4 is None and ni is not None and ni <= 0:
+        why.append("最近一季虧損")
     if mc is not None and mc < 2e9:
         why.append("市值小於 20 億美元")
     if fpe is not None and fpe > 80:
         why.append(f"預估本益比 {fpe:.0f} 倍太高")
     if why:
         return "bad", "、".join(why)
-    if eps is None and mc is None:
+    if eps is None and mc is None and ni is None:
         return None, "沒有資料"
     ok = []
+    if ni4 is not None:
+        ok.append(f"近四季淨利 {ni4 / 1e8:,.0f} 億美元")
+    if f.get("rev_g") is not None:
+        ok.append(f"營收年增 {f['rev_g']:+.0f}%")
     if eps is not None:
         ok.append(f"有獲利（EPS {eps:.2f}）")
     if mc:
@@ -80,10 +149,17 @@ def grade(f, name=""):
 def main(repo, dst):
     us = json.load(open(os.path.join(repo, "data", "us.json"))).get("all") or {}
     res = {}
+    try:
+        FIN = sec_financials([s for s in us if not s.startswith("^")])
+        print("sec financials", len(FIN))
+    except Exception as e:  # noqa: BLE001
+        print("  ! sec financials", e)
+        FIN = {}
     for s, v in us.items():
         if s.startswith("^"):
             continue
         f = one(s)
+        f.update(FIN.get(s) or {})
         g, why = grade(f, v.get("n") or "")
         res[s] = {**f, "g": g, "why": why}
         time.sleep(0.25)
