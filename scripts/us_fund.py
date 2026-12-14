@@ -30,9 +30,22 @@ def one(sym):
         j = get(f"https://api.nasdaq.com/api/quote/{sym}/summary?assetclass={cls}")
         d = ((j or {}).get("data") or {}).get("summaryData") or {}
         if d:
-            g = lambda k: (d.get(k) or {}).get("value")
-            out = {"cls": cls, "pe": num(g("PERatio")), "fpe": num(g("ForwardPE1Yr")), "eps": num(g("EarningsPerShare")),
-                   "mcap": num(g("MarketCap")), "y": num(g("Yield")), "sector": g("Sector"), "ind": g("Industry")}
+            def g(*keys, label=None):
+                for k in keys:
+                    v = (d.get(k) or {}).get("value")
+                    if v not in (None, "", "N/A"):
+                        return v
+                if label:  # 用欄位的中文以外標題找（Nasdaq 偶爾改欄位代號）
+                    for k, v in d.items():
+                        lb = str((v or {}).get("label") or "").lower()
+                        if all(w in lb for w in label) and (v or {}).get("value") not in (None, "", "N/A"):
+                            return v["value"]
+                return None
+            out = {"cls": cls, "pe": num(g("PERatio", "PeRatio", label=["p/e", "ratio"])),
+                   "fpe": num(g("ForwardPE1Yr", "ForwardPe1Yr", label=["forward"])),
+                   "eps": num(g("EarningsPerShare", "EPS", label=["earnings per share"])),
+                   "mcap": num(g("MarketCap", label=["market cap"])), "y": num(g("Yield", label=["yield"])),
+                   "sector": g("Sector"), "ind": g("Industry"), "keys": sorted(d)[:30] if sym in ("NVDA", "AAPL") else None}
             break
     return out
 
