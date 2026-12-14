@@ -23,6 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: pip install -q numpy
       - name: 盤中每 90 秒更新
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

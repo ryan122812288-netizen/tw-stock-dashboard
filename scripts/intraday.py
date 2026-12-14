@@ -320,6 +320,8 @@ def publish(obj, first):
         print("（沒有 GITHUB_TOKEN，只寫本機）")
         return
     git("add", "live.json")
+    if os.path.exists(os.path.join(OUT, "tw_ip.json")):
+        git("add", "tw_ip.json")
     if first:
         git("commit", "-q", "-m", "live")
     else:
@@ -357,11 +359,22 @@ def main():
     if ext:
         import threading
         threading.Thread(target=ext_loop, daemon=True).start()
+    LQ = {}
+    try:  # 盤中 K 線預測（背景）：自選股＋當沖候選＋漲跌最大的
+        import ip_live
+        def movers():
+            r = sorted(((abs(v["p"] / v["y"] - 1), c) for c, v in LQ.items() if v.get("p") and v.get("y") and len(c) == 4 and not c.startswith("00")), reverse=True)
+            return [c for _, c in r[:15]]
+        ip_live.IPLive("tw", OUT, os.path.join(os.path.dirname(__file__), ".."), lambda: {c: (v.get("p"), v.get("x")) for c, v in LQ.items()}, movers, every=180, cap=50).start()
+    except Exception as e:  # noqa: BLE001
+        print("  ! ip start", e, file=sys.stderr)
     while True:
         t0 = time.time()
         try:
             Q = quotes(codes)
             if Q:
+                LQ.clear()
+                LQ.update(Q)
                 ix = Q.get("t00") or {}
                 if ix.get("p") and ix.get("y"):
                     last_ix = ix

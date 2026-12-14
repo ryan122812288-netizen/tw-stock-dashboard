@@ -23,6 +23,7 @@ NAMES = {"^GSPC": "標普 500", "^IXIC": "那斯達克", "^SOX": "費城半導�
          "TSM": "台積電 ADR", "UMC": "聯電 ADR", "ASX": "日月光 ADR"}
 HIST = []
 PUSHED = {"sum": [], "drop": []}
+LASTQ = {}
 
 
 def et_now():
@@ -222,6 +223,8 @@ def publish(obj, first):
         print("（沒有 GITHUB_TOKEN，只寫本機）")
         return
     git("add", "us_live.json")
+    if os.path.exists(os.path.join(OUT, "us_ip.json")):
+        git("add", "us_ip.json")
     git("commit", "-q", *([] if first else ["--amend"]), "-m", "us live")
     r = git("push", "-q", "-f", "origin", "live-us")
     print("push", "ok" if r.returncode == 0 else r.stderr[-200:])
@@ -266,6 +269,14 @@ def main():
     setup_branch()
     start, first = time.time(), True
     restore_pushed(et_now())
+    try:  # 盤中 K 線預測（背景）：自選股＋當沖候選＋漲跌最大的
+        import ip_live
+        def movers():
+            r = sorted(((abs(v["p"] / v["y"] - 1), c) for c, v in LASTQ.items() if v.get("y") and c not in IDX), reverse=True)
+            return [c for _, c in r[:15]]
+        ip_live.IPLive("us", OUT, os.path.join(os.path.dirname(__file__), ".."), lambda: {c: (v["p"], None) for c, v in LASTQ.items()}, movers, every=150).start()
+    except Exception as e:  # noqa: BLE001
+        print("ip start fail", e)
     while True:
         t0 = time.time()
         t = et_now()
@@ -276,6 +287,8 @@ def main():
                 if q:
                     Q[s] = q
             if Q:
+                LASTQ.clear()
+                LASTQ.update(Q)
                 I = compute(A, Q, t)
                 allq = {c: [v["p"], round((v["p"] / v["y"] - 1) * 100, 2), v["o"], v["h"], v["l"], v["v"], v.get("xp")] for c, v in Q.items() if v.get("y")}
                 obj = {"t": datetime.now(TW).strftime("%Y-%m-%d %H:%M:%S"), "et": t.strftime("%Y-%m-%d %H:%M"), "day": t.strftime("%Y-%m-%d"),
