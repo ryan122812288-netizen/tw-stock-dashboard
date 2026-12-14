@@ -36,7 +36,7 @@ class IPLive:
         """live_px()：{代號: (現價, 交易所)}；movers()：目前漲跌最大的代號清單"""
         self.m, self.out, self.repo, self.live_px, self.movers, self.every, self.cap = market, out_dir, repo, live_px, movers, every, cap
         self.watch = watch_list(market)
-        self.dt = daytrade_top(repo, market)
+        self.dt = daytrade_top(repo, market, n=400)
         bt = _get(RAW + "ipath/ipath_bt.json") or {}
         self.bt = (bt.get(market) or {}).get("bt") or {}
         self.built = bt.get("built")
@@ -72,7 +72,7 @@ class IPLive:
         now = datetime.now(IP.TZ[self.m])
         oh, om = IP.OPEN[self.m]
         mins = (now.hour * 60 + now.minute) - (oh * 60 + om)
-        if now.weekday() >= 5 or not 5 <= mins <= IP.NB[self.m] * 5 + 5:
+        if now.weekday() >= 5 or not 5 <= mins <= IP.NB[self.m] * 5 + 150:
             return
         today = now.strftime("%Y-%m-%d")
         px = self.live_px() or {}

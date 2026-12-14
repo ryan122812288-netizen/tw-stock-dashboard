@@ -1,5 +1,5 @@
 """美股即時當沖訊號（開盤 30 分鐘區間突破）：
-  - 只看「平常波動大」的股票（ATR 前 1/3，波動小的扣掉手續費沒得賺）。
+  - 只看「平常波動大」的股票（ATR 前 1/3，波動小的扣掉手續費沒得賺），而且基本面不能太差（虧損、市值太小、本益比離譜的排除，槓桿 ETF 也排除）。
   - 標普 500 ETF（SPY）現價要在今天開盤價之上（大盤往下時不追多）。
   - 開盤後 30 分鐘（美東 10:00）以後、到 12:30 前，5 分 K 收盤第一次站上「開盤 30 分鐘最高點」就發訊號：
       買進價＝那根 K 收盤，停損＝開盤 30 分鐘最低點，目標＝買進價＋2 倍風險；沒碰到就收盤前賣。
@@ -19,11 +19,12 @@ def ema(a):
 
 
 class Signals:
-    def __init__(self, atr_rank=None):
+    def __init__(self, atr_rank=None, fund=None):
         self.day = None
         self.list = []
         self.seen = set()
         self.atr_rank = atr_rank or {}  # 代號 → ATR 百分位（0~1）
+        self.fund = fund or {}  # 代號 → {g: ok/bad/etf/lev, why}
 
     def restore(self, j, day):
         if j and j.get("day") == day and j.get("list") is not None:
@@ -67,7 +68,7 @@ class Signals:
                     s["ret"] = round((s["x"] / s["e"] - 1 - COST) * 100, 2)
                 elif p:
                     s["ret"] = round((p / s["e"] - 1 - COST) * 100, 2)
-            if c in self.seen or self.atr_rank.get(c, 0) < 0.66 or not spy_ok:
+            if c in self.seen or self.atr_rank.get(c, 0) < 0.66 or not spy_ok or (self.fund.get(c) or {}).get("g") in ("bad", "lev"):
                 continue
             for b in rb:
                 k = b[0]
@@ -84,7 +85,7 @@ class Signals:
                         break
                     s = {"c": c, "n": names.get(c, c), "k": k, "e": round(e, 2), "sl": round(orl, 2), "tg": round(e + R_MULT * risk, 2),
                          "orh": round(orh, 2), "st": "持有", "now": p, "ret": round(((p or e) / e - 1 - COST) * 100, 2),
-                         "risk": round(risk / e * 100, 2)}
+                         "risk": round(risk / e * 100, 2), "fund": (self.fund.get(c) or {}).get("why")}
                     self.list.append(s)
                     self.seen.add(c)
                     new.append(s)

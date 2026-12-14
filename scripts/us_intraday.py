@@ -55,7 +55,8 @@ def quote(sym):
             for i in rix:
                 h_, l_, c_ = (q.get("high") or [None] * len(ts))[i], (q.get("low") or [None] * len(ts))[i], (q.get("close") or [None] * len(ts))[i]
                 if c_ is not None and h_ is not None and l_ is not None:
-                    rb.append([int((ts[i] - rs) // 300), round(h_, 4), round(l_, 4), round(c_, 4)])
+                    o_ = (q.get("open") or [None] * len(ts))[i]
+                    rb.append([int((ts[i] - rs) // 300), round(h_, 4), round(l_, 4), round(c_, 4), round(o_ if o_ is not None else c_, 4)])
         return {"p": round(p, 2), "y": round(y, 2), "o": round(op[0], 2) if op else round(p, 2), "h": round(max(hi + [p]), 2), "l": round(min(lo + [p]), 2),
                 "v": vol, "xp": round(xp, 2) if xp else None, "xt": xt, "rb": rb}
     except Exception:  # noqa: BLE001
@@ -266,6 +267,37 @@ def active(t):
     return t.weekday() < 5 and 235 <= m <= 1205  # 美東 03:55–20:05：盤前、正常盤、盤後
 
 
+def ip_all(Q, t):
+    """全部美股：今天的 5 分 K＋到收盤的相似型態預測，寫成 us_ip.json（跟 us_live.json 一起推）"""
+    import numpy as np
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "ai"))
+    import ipath as IPm
+    m = (t.hour * 60 + t.minute) - 570
+    if t.weekday() >= 5 or not 5 <= m <= 390 + 240:
+        return
+    if not hasattr(ip_all, "bt"):
+        j = U.get(f"https://raw.githubusercontent.com/{REPO}/ipath/ipath_bt.json", tries=1) or {}
+        ip_all.bt, ip_all.built = (j.get("us") or {}).get("bt") or {}, j.get("built")
+    today = t.strftime("%Y-%m-%d")
+    out = {}
+    for c, q in Q.items():
+        rb = q.get("rb") or []
+        if c in IDX or len(rb) < 2:
+            continue
+        bars = np.full((IPm.NB["us"], 5), np.nan)
+        for b in rb:
+            if 0 <= b[0] < IPm.NB["us"]:
+                bars[b[0]] = [b[4], b[1], b[2], b[3], 0]
+        f = IPm.live_forecast("us", bars, q.get("y"), sym=c, today=today)
+        if f:
+            f["y"] = q.get("y")
+            out[c] = f
+    obj = {"t": t.strftime("%Y-%m-%d %H:%M") + " 美東", "day": today, "built": ip_all.built, "bt": ip_all.bt, "s": out}
+    with open(os.path.join(OUT, "us_ip.json"), "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
+    print("ip all", len(out))
+
+
 def main():
     once = len(sys.argv) > 1 and sys.argv[1] == "once"
     US = U.load(os.path.join(U.DATA, "us.json"), {})
@@ -288,7 +320,8 @@ def main():
                 last[sname] = a_
             vals = sorted(last.values())
             rank = {k: (sum(1 for x in vals if x <= v) / len(vals)) for k, v in last.items()}
-        SIG = us_signals.Signals(rank)
+        fund = (U.get(f"https://raw.githubusercontent.com/{REPO}/ipath/us_fund.json", tries=1) or {}).get("s") or {}
+        SIG = us_signals.Signals(rank, fund)
         try:
             j = U.get(f"https://raw.githubusercontent.com/{REPO}/live-us/us_live.json", tries=1)
             SIG.restore((j or {}).get("sig"), et_now().strftime("%Y-%m-%d"))
@@ -302,7 +335,7 @@ def main():
         def movers():
             r = sorted(((abs(v["p"] / v["y"] - 1), c) for c, v in LASTQ.items() if v.get("y") and c not in IDX), reverse=True)
             return [c for _, c in r[:15]]
-        ip_live.IPLive("us", OUT, os.path.join(os.path.dirname(__file__), ".."), lambda: {c: (v["p"], None) for c, v in LASTQ.items()}, movers, every=150).start()
+        pass  # 美股盤中 K 線預測改在主迴圈裡對全部股票算（下面 ip_all）
     except Exception as e:  # noqa: BLE001
         print("ip start fail", e)
     while True:
@@ -321,6 +354,10 @@ def main():
                 allq = {c: [v["p"], round((v["p"] / v["y"] - 1) * 100, 2), v["o"], v["h"], v["l"], v["v"], v.get("xp")] for c, v in Q.items() if v.get("y")}
                 obj = {"t": datetime.now(TW).strftime("%Y-%m-%d %H:%M:%S"), "et": t.strftime("%Y-%m-%d %H:%M"), "day": t.strftime("%Y-%m-%d"),
                        "intra": I, "q": allq, "pushed": PUSHED}
+                try:
+                    ip_all(Q, t)
+                except Exception as e:  # noqa: BLE001
+                    print("ip error", e)
                 if SIG is not None:
                     try:
                         spy = Q.get("SPY") or {}

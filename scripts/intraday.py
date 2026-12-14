@@ -365,7 +365,7 @@ def main():
         def movers():
             r = sorted(((abs(v["p"] / v["y"] - 1), c) for c, v in LQ.items() if v.get("p") and v.get("y") and len(c) == 4 and not c.startswith("00")), reverse=True)
             return [c for _, c in r[:15]]
-        ip_live.IPLive("tw", OUT, os.path.join(os.path.dirname(__file__), ".."), lambda: {c: (v.get("p"), v.get("x")) for c, v in LQ.items()}, movers, every=180, cap=50).start()
+        ip_live.IPLive("tw", OUT, os.path.join(os.path.dirname(__file__), ".."), lambda: {c: (v.get("p"), v.get("x")) for c, v in LQ.items()}, movers, every=180, cap=320).start()
     except Exception as e:  # noqa: BLE001
         print("  ! ip start", e, file=sys.stderr)
     while True:

@@ -276,15 +276,16 @@ def live_forecast(market, bars, prev_close, sym=None, today=None):
     atr = float(lib["atr"][ii[-1]]) if len(ii) else float(np.median(lib["atr"]))
     pz = np.log(b[:, 3] / o) / atr
     gz = float(np.log(o / prev_close) / atr) if prev_close else 0.0
-    if k >= NB[market]:
-        return None
+    dg = 2 if o >= 1 else 4
+    if k >= NB[market]:  # 已經收盤：只回今天實際的 K 線
+        return {"k": k, "o": round(float(o), dg), "done": True, "bars": [[round(float(x), dg) for x in r[:4]] for r in b]}
     p = predict(lib, pz, gz, k, exclude_date=today)
     if p is None:
         return None
-    toP = lambda z: [round(float(o * math.exp(v * atr)), 4) for v in z]
-    return {"k": k, "o": round(float(o), 4), "m": toP(p["q50"][1:]), "a": toP(p["q25"][1:]), "b": toP(p["q75"][1:]),
+    toP = lambda z: [round(float(o * math.exp(v * atr)), dg) for v in z]
+    return {"k": k, "o": round(float(o), dg), "m": toP(p["q50"][1:]), "a": toP(p["q25"][1:]), "b": toP(p["q75"][1:]),
             "hi": toP([p["hi"]])[0], "lo": toP([p["lo"]])[0], "pUp": round(p["pUp"], 2),
-            "bars": [[round(float(x), 4) for x in r[:4]] + [int(r[4])] for r in b]}
+            "bars": [[round(float(x), dg) for x in r[:4]] for r in b]}
 
 
 if __name__ == "__main__":

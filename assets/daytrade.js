@@ -2,13 +2,13 @@
    再對照現價，告訴你還剩多少空間。另外列出台股、美股「今天振幅最大、最適合當沖」的候選。
    誠實說明：回測顯示「振幅」預測得很準，「漲或跌」幾乎猜不準，所以方向要等開盤後的實際走勢確認。 */
 (function(){
-let DT=null,dtP=null;
+let DT=null,dtP=null,FUND=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pf=(v,d=1)=>(v>=0?'+':'')+(+v).toFixed(d)+'%';
 const px=p=>p==null||!isFinite(p)?'—':(+p).toFixed(p<10?2:p<100?2:p<1000?1:0);
 const isUS=c=>/^[A-Z^]/.test(c);
-function load(){return dtP||(dtP=(async()=>{for(const u of['data/daytrade.json','https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/daytrade.json']){try{const r=await fetch(u+'?t='+Math.floor(Date.now()/6e5));if(r.ok){DT=await r.json();window.DT=DT;return DT}}catch(e){}}return null})())}
+function load(){return dtP||(dtP=(async()=>{try{const r=await fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/ipath/us_fund.json?t='+Math.floor(Date.now()/36e5));if(r.ok){FUND=(await r.json()).s;window.USFUND=FUND}}catch(e){}for(const u of['data/daytrade.json','https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/daytrade.json']){try{const r=await fetch(u+'?t='+Math.floor(Date.now()/6e5));if(r.ok){DT=await r.json();window.DT=DT;return DT}}catch(e){}}return null})())}
 function lerp(G,arr,g){g=Math.max(G[0],Math.min(G[G.length-1],g));for(let i=0;i<G.length-1;i++){if(g<=G[i+1]){const t=(g-G[i])/(G[i+1]-G[i]);return arr[i]+(arr[i+1]-arr[i])*t}}return arr[arr.length-1]}
 function usQ(c){const j=window.USLIVE;const q=j&&j.q&&j.q[c];if(!q)return null;const p=q[0],ch=q[1],y=ch!=null?p/(1+ch/100):null;return{p,y,o:q[2],h:q[3],l:q[4],xp:q[6],phase:(j.intra||{}).phase||''}}
 /* 回傳今天的預測；沒有今天的開盤價時，美股用盤前價、台股假設平盤 */
@@ -41,12 +41,13 @@ function html(c){const x=get(c);if(!x)return '';const L=lean(x),P=plan(x),B=x.bt
   <p style="margin:6px 0;font-size:14px"><b>當沖做法（條件，不是指令）：</b>${x.us?'美股開盤（台灣 22:30）':'台股開盤（9:00）'}後先看 15 分鐘；往上突破這 15 分鐘的高點才買，停損放在 15 分鐘低點或 ${$$}${px(P.stp)}（取比較近的），目標 ${$$}${px(P.tgt)}（預測高點的 7 成），沒到就收盤前出場。跌破 15 分鐘低點、方向看錯就不做。來回成本約 ${x.cost}%，預測振幅小於 1.5% 的不值得沖。</p>
   <p class="s" style="margin:4px 0 0">誠實說明：用最近 ${B.n||0} 天回測，「今天振幅多大」預測得很準（相關係數 ${B.rng_ic!=null?B.rng_ic.toFixed(2):'—'}），但「今天收紅還是收黑」幾乎猜不準（${dir}），所以方向一定要等開盤後的實際走勢確認。資料到 ${esc(x.asof)}。</p></div>`}
 /* 候選榜：今天振幅最大、值得沖的 */
-function list(us){if(!DT)return[];const M=us?DT.us:DT.tw;if(!M)return[];return Object.keys(M.s).map(get).filter(Boolean).filter(x=>!us||!/^\^/.test(x.c)).map(x=>({...x,rng:x.up-x.dn})).sort((a,b)=>b.rng-a.rng)}
+const fundOk=c=>{if(!FUND)return true;const f=FUND[c];return !f||!f.g||f.g==='ok'||f.g==='etf'};
+function list(us){if(!DT)return[];const M=us?DT.us:DT.tw;if(!M)return[];return Object.keys(M.s).map(get).filter(Boolean).filter(x=>!us||(!/^\^/.test(x.c)&&fundOk(x.c)&&!/倍/.test(x.n))).map(x=>({...x,rng:x.up-x.dn})).sort((a,b)=>b.rng-a.rng)}
 function row(x,i){const P=plan(x),L=lean(x),$$=x.us?'$':'';const lev=/倍/.test(x.n);
-  return `<tr style="border-bottom:1px solid var(--soft,#ddd)"><td>${i+1}</td><td><button class="nm-btn" data-q="${esc(x.c)}">${x.us?'<b>'+esc(x.c)+'</b> '+esc(x.n):esc(x.n)+' <span style="opacity:.6">'+esc(x.c)+'</span>'}</button>${lev?' <span class="xt r">槓桿 ETF</span>':''}</td><td><b>${x.rng.toFixed(1)}%</b></td><td>${$$}${px(x.open)}<div class="s">${x.openReal?'實際':'估計'} ${pf(x.gap)}</div></td><td class="up">${$$}${px(x.pH)}</td><td class="dn">${$$}${px(x.pL)}</td><td>${$$}${px(P.tgt)}</td><td>${$$}${px(P.stp)}</td><td class="${L[0]}">${Math.round(x.pUp)}%</td><td>${x.live!=null&&x.openReal?pf((x.live/x.open-1)*100):'—'}</td></tr>`}
+  return `<tr style="border-bottom:1px solid var(--soft,#ddd)"><td>${i+1}</td><td><button class="nm-btn" data-q="${esc(x.c)}">${x.us?'<b>'+esc(x.c)+'</b> '+esc(x.n):esc(x.n)+' <span style="opacity:.6">'+esc(x.c)+'</span>'}</button>${lev?' <span class="xt r">槓桿 ETF</span>':''}${x.us&&FUND&&FUND[x.c]&&FUND[x.c].why?`<div class="s">${FUND[x.c].g==='ok'?'✅ ':''}${esc(FUND[x.c].why)}</div>`:''}</td><td><b>${x.rng.toFixed(1)}%</b></td><td>${$$}${px(x.open)}<div class="s">${x.openReal?'實際':'估計'} ${pf(x.gap)}</div></td><td class="up">${$$}${px(x.pH)}</td><td class="dn">${$$}${px(x.pL)}</td><td>${$$}${px(P.tgt)}</td><td>${$$}${px(P.stp)}</td><td class="${L[0]}">${Math.round(x.pUp)}%</td><td>${x.live!=null&&x.openReal?pf((x.live/x.open-1)*100):'—'}</td></tr>`}
 function section(){const tv=$('twView'),uv=$('usView')||document.querySelector('[data-view="us"]');
   const head=`<thead><tr style="text-align:left;border-bottom:2px solid var(--ink,#111)"><th>#</th><th>股票</th><th>預測振幅</th><th>開盤</th><th>可能最高</th><th>可能最低</th><th>目標（高點 7 成）</th><th>停損</th><th>收紅機率</th><th>開盤到現在</th></tr></thead>`;
-  const note=(M,us)=>`<p style="margin:6px 0;font-size:14px">依今天${us?'盤前／實際開盤':'實際開盤'}的跳空，挑出<b>今天上下振幅最大</b>的股票（振幅大才有當沖的空間）。<b>只告訴你「會動多大」，不告訴你往哪邊</b>：回測振幅相關 ${M.bt.rng_ic!=null?M.bt.rng_ic.toFixed(2):'—'}（很準），方向準確率 ${M.bt.dir_acc!=null?Math.round(M.bt.dir_acc*100):'—'}%（接近丟銅板）。所以做法是：開盤後 15 分鐘，往哪邊突破就跟哪邊，碰停損就走；收紅機率 65% 以上或 35% 以下才算有一點方向參考。點股票名稱看完整「今天走勢」。來回成本約 ${M.cost}%。</p>`;
+  const note=(M,us)=>`<p style="margin:6px 0;font-size:14px">依今天${us?'盤前／實際開盤':'實際開盤'}的跳空，挑出<b>今天上下振幅最大</b>的股票（振幅大才有當沖的空間）。<b>只告訴你「會動多大」，不告訴你往哪邊</b>：回測振幅相關 ${M.bt.rng_ic!=null?M.bt.rng_ic.toFixed(2):'—'}（很準），方向準確率 ${M.bt.dir_acc!=null?Math.round(M.bt.dir_acc*100):'—'}%（接近丟銅板）。所以做法是：開盤後 15 分鐘，往哪邊突破就跟哪邊，碰停損就走；收紅機率 65% 以上或 35% 以下才算有一點方向參考。點股票名稱看完整「今天走勢」。來回成本約 ${M.cost}%。${us?(FUND?'<b>美股已排除基本面太差的</b>（虧損、市值小於 20 億美元、預估本益比超過 80 倍）和槓桿 ETF。':'（基本面資料還沒抓到，暫時沒有篩選）'):''}</p>`;
   if(DT.us&&!$('dtUS')){const L=list(true).slice(0,15);const sec=document.createElement('section');sec.className='band';sec.id='dtUS';sec.style.borderTop='6px solid #ff7a00';
     sec.innerHTML=`<div class="wrap"><h2 style="font-size:26px">🇺🇸 今天當沖候選：振幅最大的美股</h2>${note(DT.us,true)}<div class="scroll"><table style="width:100%;border-collapse:collapse;font-size:14px">${head}<tbody>${L.map(row).join('')}</tbody></table></div></div>`;
     const a=$('aiUSPlan');if(a&&a.parentNode)a.parentNode.insertBefore(sec,a.nextSibling);else if(uv)uv.prepend(sec)}

@@ -27,6 +27,8 @@ jobs:
       - run: pip install numpy
       - name: 建資料庫＋回測
         run: python -u ai/ipath.py build /tmp/ipath
+      - name: 美股基本面快篩
+        run: python -u scripts/us_fund.py . /tmp/ipath/us_fund.json || echo "基本面抓取失敗"
       - name: 放到 ipath 分支
         run: |
           cd /tmp/ipath
