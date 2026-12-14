@@ -176,6 +176,36 @@ def backtest(lib, market, test_dates):
     return out
 
 
+BUCKETS = {"us": [("開盤 30 分鐘（22:30–23:00）", 0, 6), ("上午（23:00–01:00）", 6, 30), ("午盤（01:00–03:00）", 30, 54), ("尾盤最後 2 小時（03:00–05:00）", 54, 78)],
+           "tw": [("開盤 30 分鐘（9:00–9:30）", 0, 6), ("早盤（9:30–11:00）", 6, 24), ("午盤（11:00–12:30）", 24, 42), ("尾盤（12:30–13:30）", 42, 54)]}
+
+
+def pre_forecast(lib, market):
+    """開盤前：每檔用「自己最近 50 天」每個時間點的中間值，畫整天的參考走法（% 從開盤算），
+    再統計這檔過去 60 天「最高點、最低點最常出現在哪個時段」。"""
+    out = {}
+    syms = sorted(set(lib["sym"].tolist()))
+    n = NB[market]
+    for s in syms:
+        ii = np.where(lib["sym"] == s)[0]
+        if len(ii) < 10:
+            continue
+        atr = float(lib["atr"][ii[-1]])
+        Zs = lib["Z"][ii[-50:]]  # 這檔自己最近 50 天的走法（除以 ATR）
+        q25, q50, q75 = np.percentile(Zs, [25, 50, 75], axis=0)
+        p = {"q25": q25, "q50": q50, "q75": q75}
+        pct = lambda z: [round(float((math.exp(v * atr) - 1) * 100), 2) for v in z]
+        hk = np.argmax(lib["HI"][ii], axis=1)
+        lk = np.argmin(lib["LO"][ii], axis=1)
+        bt = []
+        for name, a, b in BUCKETS[market]:
+            bt.append([name, round(float(((hk >= a) & (hk < b)).mean()), 2), round(float(((lk >= a) & (lk < b)).mean()), 2)])
+        oc = np.exp((lib["Z"][ii, -1]) * lib["atr"][ii]) - 1
+        out[s] = {"m": pct(p["q50"]), "a": pct(p["q25"]), "b": pct(p["q75"]), "atr": round(atr * 100, 2), "tb": bt,
+                  "up": round(float((oc > 0).mean()), 2), "n": int(len(ii))}
+    return out
+
+
 def universe(repo):
     us = json.load(open(os.path.join(repo, "data", "us.json"))).get("all") or {}
     us_syms = [s for s in us if not s.startswith("^")]
@@ -235,6 +265,11 @@ def main_build(repo, outdir):
         np.savez_compressed(os.path.join(outdir, f"lib_{market}.npz"), **lib)
         dates = sorted(set(lib["date"].tolist()))
         bt = backtest(lib, market, dates[-8:]) if len(dates) > 20 else {}
+        try:
+            with open(os.path.join(outdir, f"pre_{market}.json"), "w", encoding="utf-8") as fh:
+                json.dump({"built": res["built"], "s": pre_forecast(lib, market)}, fh, ensure_ascii=False, separators=(",", ":"))
+        except Exception as e:  # noqa: BLE001
+            print("pre forecast fail", market, e)
         res[market] = {"syms": len(series), "samples": int(len(lib["Z"])), "days": len(dates), "from": dates[0] if dates else None,
                        "to": dates[-1] if dates else None, "bt": bt}
         print(market, res[market]["syms"], res[market]["samples"], json.dumps(bt, ensure_ascii=False), f"{time.time() - t0:.0f}s", flush=True)

@@ -58,6 +58,6 @@ function section(){const tv=$('twView'),uv=$('usView')||document.querySelector('
 function refresh(){['dtUS','dtTW'].forEach(id=>{const e=$(id);if(e)e.remove()});try{section()}catch(e){console.warn('dt',e)}
   document.querySelectorAll('.dtcard[data-c]').forEach(el=>{const h=html(el.dataset.c);if(h){el.outerHTML=h.replace('class="fccard dtcard"',`class="fccard dtcard" data-c="${esc(el.dataset.c)}"`)}})}
 window.DTHTML=c=>{const h=html(c);return h?h.replace('class="fccard dtcard"',`class="fccard dtcard" data-c="${esc(c)}"`):''};
-window.DTLOAD=load;
+window.DTLOAD=load;window.DTGET=c=>{try{return get(c)}catch(e){return null}};
 load().then(()=>{refresh();setTimeout(refresh,4000);setInterval(()=>{if(!document.hidden)refresh()},120000)});
 })();
