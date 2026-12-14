@@ -321,7 +321,7 @@ def main():
             vals = sorted(last.values())
             rank = {k: (sum(1 for x in vals if x <= v) / len(vals)) for k, v in last.items()}
         fund = (U.get(f"https://raw.githubusercontent.com/{REPO}/ipath/us_fund.json", tries=1) or {}).get("s") or {}
-        SIG = us_signals.Signals(rank, fund)
+        SIG = us_signals.Signals(rank, fund, last if lib is not None else {})
         try:
             j = U.get(f"https://raw.githubusercontent.com/{REPO}/live-us/us_live.json", tries=1)
             SIG.restore((j or {}).get("sig"), et_now().strftime("%Y-%m-%d"))

@@ -2,7 +2,10 @@
   選股：平常波動大（ATR 前 1/3）、基本面不差（虧損、市值小於 20 億美元、本益比離譜、槓桿 ETF 都排除）。
   進場（看 K 線）：美東 10:00～12:30，5 分 K 收盤站上「開盤 30 分鐘最高點」＝突破；但不追第一根，
       要等之後 30 分鐘內「拉回碰到突破價、守住、收紅 K」才買（回測不破才進場，假突破直接放棄）。
-      當下標普 500 要在今天開盤價之上。
+      另外三個條件（回測找出來、前後兩段都有效）：
+        ・標普 500 要比今天開盤價高 0.3% 以上（大盤只是持平時，突破常常失敗）
+        ・這檔股票從開盤到買點漲幅不超過 3.2%（漲太多的不追）
+        ・開盤 30 分鐘的區間不能太窄（至少平常一天波動的 0.43 倍，太窄的突破容易是雜訊）
   出場（哪個先到就照哪個）：
       1. 停損（支撐）：5 分 K 收盤跌破「開盤 30 分鐘區間的中線」→ 賣；盤中碰到區間最低點也直接賣
          另外算一套「緊停損」：一跌回突破價就賣（每筆賠得少，但比較常被洗掉）
@@ -18,11 +21,12 @@ LAST_ENTRY = 36      # 12:30 以後不再發新訊號
 TIME_STOP = 18       # 進場 18 根（90 分鐘）後還沒賺就賣
 R_MULT = 2.0
 COST = 0.0016
-BT = {"days": 52, "n": 361, "win": 0.30, "avg": 0.14, "worst10": -1.7, "win2": 0.21, "avg2": 0.0, "worst10_2": -1.0,
-      "note": "最近約 52 個交易日、約 220 檔美股的 5 分 K 回測（已扣來回手續費 0.16%）。看 K 線改成「突破後等拉回守住、收紅 K 才買」後，"
-              "訊號從 685 筆減到 361 筆（過濾掉很多假突破）：【緊停損】平均每筆從 −0.10% 改善到約 0%（打平）、最慘的 1/10 約賠 1.0%；"
-              "【標準停損】平均每筆 +0.14%、勝率 30%、最慘的 1/10 從賠 2.0% 改善到 1.7%。"
-              "也測過「突破那根要是強紅 K」「出現吞噬黑 K、長上影線就賣」，都沒有比較好，所以只當提醒、不自動賣。11 月仍然小賠、12 月小賺，優勢很小。"}
+BT = {"days": 52, "n": 90, "win": 0.30, "avg": 0.30, "worst10": -2.2, "win2": 0.23, "avg2": 0.40, "worst10_2": -0.84,
+      "note": "最近約 52 個交易日、約 220 檔美股的 5 分 K 回測（已扣來回手續費 0.16%）。現在的完整規則（突破後拉回守住收紅 K＋大盤至少漲 0.3%＋不追漲超過 3.2%＋開盤區間夠寬）："
+              "【緊停損，預設】90 筆、平均每筆 +0.40%、最慘的 1/10 約賠 0.84%；前半段（11 月）+0.22%、後半段（12 月）+0.49%，兩段都是正的。"
+              "【標準停損】平均 +0.30%，但 11 月是賠的。"
+              "注意：①勝率只有約 23%，大部分是小賠出場、靠少數大賺撐起來，常會連續賠好幾筆；②平均一天不到 2 筆訊號；"
+              "③這三個條件是看過這段資料才挑出來的，未來效果可能打折，網站每天記錄真實成績來驗證。"}
 
 
 def grade(x):
@@ -95,13 +99,15 @@ def track(s, rb, p, mo, mkt_c):
 
 
 class Signals:
-    def __init__(self, atr_rank=None, fund=None):
+    def __init__(self, atr_rank=None, fund=None, atr=None):
         self.day = None
         self.list = []
         self.seen = set()
         self.watch = []
+        self.skip = {}
         self.mkt_ok = None
         self.atr_rank = atr_rank or {}
+        self.atr = atr or {}  # 代號 → 平常一天的波動（比例）
         self.fund = fund or {}
 
     def restore(self, j, day):
@@ -116,7 +122,7 @@ class Signals:
     def update(self, Q, names, day, spy_ok, mkt=None):
         """Q：{代號: {"p":現價, "rb":[[slot,h,l,c,o],...]}}；mkt：標普 500 的 rb。回傳新訊號（推播用）"""
         if self.day != day:
-            self.day, self.list, self.seen = day, [], set()
+            self.day, self.list, self.seen, self.skip = day, [], set(), {}
         mo = mkt[0][4] if mkt else None
         mkt_c = {b[0]: b[3] for b in (mkt or [])}
         new, watch = [], []
@@ -153,6 +159,19 @@ class Signals:
                 bo = b[4] if len(b) > 4 else b[3]
                 if b[2] <= orh * 1.002 and b[3] > orh and b[3] > bo:  # 拉回碰突破價、守住、收紅 K
                     e = b[3]
+                    a_ = self.atr.get(c)
+                    why = []
+                    if mo and k in mkt_c and mkt_c[k] / mo - 1 < 0.003:
+                        why.append("大盤漲不到 0.3%")
+                    if e / o - 1 > 0.032:
+                        why.append("從開盤已漲超過 3.2%，不追")
+                    if a_ and (orh - orl) / orh / a_ < 0.43:
+                        why.append("開盤區間太窄")
+                    if why:
+                        self.skip[c] = "、".join(why)
+                        self.seen.add(c)
+                        fired = True
+                        break
                     mid = (orh + orl) / 2
                     risk = e - mid
                     m_ok = (bool(mo) and k in mkt_c and mkt_c[k] > mo) if mkt else spy_ok
@@ -185,7 +204,7 @@ class Signals:
         done = [s for s in self.list if s["st"] != "持有"]
         allr = [s.get("ret", 0) for s in self.list]
         allr2 = [s.get("ret2", s.get("ret", 0)) for s in self.list]
-        return {"day": self.day, "list": self.list, "watch": self.watch, "bt": BT, "rule": __doc__, "mkt_ok": self.mkt_ok,
+        return {"day": self.day, "list": self.list, "watch": self.watch, "skip": self.skip, "bt": BT, "rule": __doc__, "mkt_ok": self.mkt_ok,
                 "today": {"n": len(self.list), "done": len(done), "win": sum(1 for s in done if s.get("ret", 0) > 0),
                           "sum": round(sum(allr), 2), "avg": round(sum(allr) / len(allr), 2) if allr else 0,
                           "avg2": round(sum(allr2) / len(allr2), 2) if allr2 else 0, "win2": sum(1 for x in allr2 if x > 0)}}
