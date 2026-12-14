@@ -211,7 +211,7 @@ function chartCard(code,fc,title){const c=document.createElement('div');c.classN
 function findCodes(t){const out=[];(t.match(/\b\d{4,6}[A-Z]?\b/g)||[]).forEach(x=>{if(rowsOf(x)&&!out.includes(x))out.push(x)});
   if(out.length<2){const names=Object.assign({},KALL?Object.fromEntries(Object.entries(KALL).map(([c,v])=>[c,v[0]])):{},(A&&A.names)||{},TWD().names||{});const ent=Object.entries(names).filter(([c,n])=>n&&n.length>=2&&t.includes(n)&&rowsOf(c)).sort((a,b)=>b[1].length-a[1].length);for(const[c]of ent){if(!out.includes(c))out.push(c);if(out.length>=2)break}}
   if(/大盤|加權|指數/.test(t)&&rowsOf('TAIEX'))out.push('TAIEX');return out.slice(0,2)}
-async function shot(ch){try{const cv=ch.takeScreenshot();return await new Promise(r=>cv.toBlob(b=>r(b),'image/png'))}catch(e){return null}}
+window.AIFIND=t=>findCodes(t);async function shot(ch){try{const cv=ch.takeScreenshot();return await new Promise(r=>cv.toBlob(b=>r(b),'image/png'))}catch(e){return null}}
 const TOOLS=[
  {name:'find_stock',description:'用代號或名稱找台股，回傳代號、名稱、有沒有 K 線。',inputSchema:{type:'object',properties:{q:{type:'string'}},required:['q']},
   execute:async({q})=>{await loadKall();const names=Object.assign({},KALL?Object.fromEntries(Object.entries(KALL).map(([c,v])=>[c,v[0]])):{},(A&&A.names)||{},TWD().names||{});return Object.entries(names).filter(([c,n])=>c.startsWith(q)||(n||'').includes(q)).slice(0,8).map(([c,n])=>({代號:c,名稱:n,有K線:!!rowsOf(c)}))}},
@@ -250,7 +250,8 @@ function sysText(){const n=new Date();const tr=track();
 5. 預測未來時給每天的價位和區間，並呼叫 draw_forecast 畫出來（會存進成績單之後驗證）。
 6. 使用者提到持股、成本、習慣、偏好等之後用得到的事，呼叫 remember 記下來。
 7. 不下買賣命令，用「如果…可以考慮…，停損…」的條件說法，附風險提醒。資料不是最新的時候要提醒。`}
-async function ask(text,ctxCode){text=(text||'').trim();if(!text||busy)return;openPanel('chat');S=S||await samp();if(!S){offline();return}
+async function ask(text,ctxCode){text=(text||'').trim();if(!text||busy)return;openPanel('chat');S=S||await samp();
+  if(!S){if(window.LOCALAI){busy=true;try{$('aiOff').hidden=true}catch(e){}add('ai-u',text);try{await loadIndie();await loadKall()}catch(e){}const b=add('ai-a');try{b.innerHTML=await LOCALAI(text,ctxCode)}catch(e){b.textContent='分析時出錯：'+e.message}busy=false;return}offline();return}
   await loadKall();
   busy=true;$('aiSend').disabled=true;add('ai-u',text);const codes=ctxCode?[ctxCode]:findCodes(text);const imgs=[];let canImg=false;try{canImg=!!(await S.limits()).images}catch(e){}
   for(const c of codes){const ch=chartCard(c,null);if(canImg&&ch){await new Promise(r=>setTimeout(r,300));const b=await shot(ch);if(b)imgs.push(b)}}
@@ -266,7 +267,7 @@ async function saveChat(){HIST=HIST.slice(-40);try{localStorage.setItem('ai-chat
   if(DB)try{await DB.doc('data/users/'+UID+'/lists/chat/main').set({h:HIST.map(m=>({r:m.r,t:m.t.slice(0,6000)})),ts:Date.now()})}catch(e){}}
 async function loadChat(){try{HIST=JSON.parse(localStorage.getItem('ai-chat-v2')||'[]')}catch(e){}
   if(DB)try{const s=await DB.doc('data/users/'+UID+'/lists/chat/main').get();if(s.exists&&!s.metadata?.fromCache){const h=s.data().h||[];if(h.length>=HIST.length)HIST=h.map(x=>({...x}))}}catch(e){}}
-function offline(){$('aiOff').hidden=false;$('aiOff').innerHTML=`要和 AI 對話，請在 Claude 裡打開這個網站：<a href="${ART}" target="_blank" rel="noopener">在 Claude 打開 AI 分析師 ↗</a>。這裡還是可以看 K 線相似型態預測和本週走勢。`}
+function offline(){$('aiOff').hidden=false;if(window.LOCALAI){$('aiOff').innerHTML='🤖 這裡由<b>網站內建分析師</b>回答，不用 Claude、不耗用量、隨時可用：直接打「聯電怎麼看」「NVDA 可以買嗎」「現在美股當沖買哪個」「大盤怎樣」。想要更深入的文字分析，可以<a href="'+ART+'" target="_blank" rel="noopener">在 Claude 打開</a>。';return}$('aiOff').innerHTML=`要和 AI 對話，請在 Claude 裡打開這個網站：<a href="${ART}" target="_blank" rel="noopener">在 Claude 打開 AI 分析師 ↗</a>。這裡還是可以看 K 線相似型態預測和本週走勢。`}
 
 /* ---------- 面板 ---------- */
 
@@ -395,7 +396,7 @@ window.USK=window.USK||null;
 let INDIE=null,indieP=null;window.AIREADY=()=>!!INDIE;
 function loadIndie(){return indieP||(indieP=(async()=>{for(const u of['data/indie.json','https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/indie.json']){try{const r=await fetch(u+'?t='+Math.floor(Date.now()/6e5));if(r.ok){INDIE=await r.json();return INDIE}}catch(e){}}INDIE={stocks:{},us:{}};return INDIE})())}
 function claudeFresh(v){if(!v)return false;const m=v.made||(VIEW&&VIEW.made);const t=Date.parse(String(m).replace(' ','T')+':00+08:00');return !t||Date.now()-t<30*36e5}
-function indieOf(code){return INDIE&&(isUS(code)?(INDIE.us||{})[code]:(INDIE.stocks||{})[code])}
+function indieOf(code){return INDIE&&(isUS(code)?(INDIE.us||{})[code]:(INDIE.stocks||{})[code])}window.AIINDIE=indieOf;
 
 /* AI 路徑是「分析當下」寫的絕對價格。盤中股價已經動了，就把已經過去的天數跳過、改用現價重新對齊，
    保留 AI 預測的「之後幾天怎麼走」，避免出現「明天 +11%」這種用舊價格算出來的數字。 */

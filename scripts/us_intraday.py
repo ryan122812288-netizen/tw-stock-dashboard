@@ -362,14 +362,15 @@ def main():
                     try:
                         spy = Q.get("SPY") or Q.get("^GSPC") or {}  # SPY 不在清單時用標普 500 指數
                         spy_ok = bool(spy.get("p") and spy.get("o") and spy["p"] > spy["o"])
-                        newsig = SIG.update(Q, {c: (A.get(c) or {}).get("n") or c for c in Q}, t.strftime("%Y-%m-%d"), spy_ok)
+                        newsig = SIG.update(Q, {c: (A.get(c) or {}).get("n") or c for c in Q}, t.strftime("%Y-%m-%d"), spy_ok, mkt=(Q.get("^GSPC") or Q.get("SPY") or {}).get("rb"))
                         obj["sig"] = SIG.to_json()
-                        obj["sig"]["spy_ok"] = spy_ok
+                        obj["sig"]["spy_ok"] = SIG.mkt_ok if SIG.mkt_ok is not None else spy_ok
                         topic = (U.CFG or {}).get("ntfy")
-                        for x in newsig[:3]:
-                            if topic and len(SIG.list) <= 10:
-                                X.push(topic, f"⚡ 美股當沖訊號：{x['c']} 突破開盤 30 分鐘高點",
-                                       f"{x['n']} {x['c']} 現在約 ${x['e']}\n停損 ${x['sl']}（風險 {x['risk']}%）\n目標 ${x['tg']}（2 倍風險），沒到就收盤前賣\n"
+                        good = sorted([x for x in newsig if x.get("q", 1) >= 2], key=lambda x: -x.get("q", 1))
+                        for x in good[:3]:
+                            if topic and len(SIG.list) <= 15:
+                                X.push(topic, f"⚡ 美股當沖{'★' * x.get('q', 1)}：{x['c']} 突破開盤 30 分鐘高點",
+                                       f"{x['n']} {x['c']} 現在約 ${x['e']}（比大盤強 {x.get('rs', 0):+.1f}%）\n停損 ${x['sl']}（風險 {x['risk']}%）\n目標 ${x['tg']}；大盤跌回開盤價或 90 分鐘沒漲就賣\n"
                                        "回測這套規則扣成本後平均小賠，請用小部位、一定照停損。不是買賣指令。", tags="zap",
                                        click="https://ryan122812288-netizen.github.io/tw-stock-dashboard/#us")
                     except Exception as e:  # noqa: BLE001
