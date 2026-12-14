@@ -150,8 +150,7 @@ def grade(f, name=""):
     ni4, ni = f.get("ni4"), f.get("ni")
     if ni4 is not None and ni4 <= 0:
         why.append(f"最近四季合計虧損 {abs(ni4) / 1e8:,.1f} 億美元")
-    elif ni4 is None and ni is not None and ni <= 0:
-        why.append("最近一季虧損")
+    # 只有一季資料（多半是外國公司，幣別或期間不一致）不拿來判定虧損
     if mc is not None and mc < 2e9:
         why.append("市值小於 20 億美元")
     if fpe is not None and fpe > 80:
