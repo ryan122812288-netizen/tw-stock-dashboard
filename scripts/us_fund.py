@@ -167,7 +167,7 @@ def grade(f, name=""):
     if eps is not None:
         ok.append(f"有獲利（EPS {eps:.2f}）")
     if mc:
-        ok.append(f"市值 {mc / 1e9:.0f} 億美元" if mc < 1e11 else f"市值 {mc / 1e12:.2f} 兆美元")
+        ok.append(f"市值 {mc / 1e8:,.0f} 億美元" if mc < 1e12 else f"市值 {mc / 1e12:.2f} 兆美元")
     if f.get("pe"):
         ok.append(f"本益比 {f['pe']:.0f} 倍")
     return "ok", "、".join(ok)
