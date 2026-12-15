@@ -41,6 +41,8 @@ class IPLive:
         self.bt = (bt.get(market) or {}).get("bt") or {}
         self.built = bt.get("built")
         self.ready = False
+        self.own = {}  # 自己用即時報價累積的 5 分 K：{代號: {slot: [o,h,l,c]}}（Yahoo 台股 5 分 K 會延遲約 20 分鐘）
+        self.own_day = None
 
     def syms(self):
         s = list(dict.fromkeys(self.watch + self.dt + list(self.movers() or [])))
@@ -68,6 +70,51 @@ class IPLive:
         bars[k, 2] = min(bars[k, 2], p)
         return bars
 
+    def sample(self):
+        now = datetime.now(IP.TZ[self.m])
+        day = now.strftime("%Y-%m-%d")
+        if self.own_day != day:
+            self.own, self.own_day = {}, day
+        oh, om = IP.OPEN[self.m]
+        k = ((now.hour * 60 + now.minute) - (oh * 60 + om)) // 5
+        if not 0 <= k < IP.NB[self.m]:
+            return
+        for c, v in (self.live_px() or {}).items():
+            p = v[0] if v else None
+            if not p:
+                continue
+            d = self.own.setdefault(c, {})
+            if not d and len(v) > 2 and v[2]:
+                d[0] = [v[2], max(v[2], p), min(v[2], p), p]  # 用開盤價補第一根
+            b = d.get(k)
+            if b is None:
+                prev = d[max(d)][3] if d else p
+                d[k] = [prev, max(prev, p), min(prev, p), p]
+            else:
+                b[1], b[2], b[3] = max(b[1], p), min(b[2], p), p
+
+    def own_bars(self, c):
+        d = self.own.get(c)
+        if not d:
+            return None
+        bars = np.full((IP.NB[self.m], 5), np.nan)
+        last = None
+        for k in range(max(d) + 1):
+            if k in d:
+                last = d[k]
+                bars[k] = d[k] + [0]
+            elif last is not None:
+                bars[k] = [last[3]] * 4 + [0]
+        return bars
+
+    def sample_loop(self):
+        while True:
+            try:
+                self.sample()
+            except Exception as e:  # noqa: BLE001
+                print("  ! ip sample", e)
+            time.sleep(30)
+
     def once(self):
         now = datetime.now(IP.TZ[self.m])
         oh, om = IP.OPEN[self.m]
@@ -78,11 +125,27 @@ class IPLive:
         px = self.live_px() or {}
         out = {}
         for c in self.syms():
-            p, ex = px.get(c, (None, None))
+            v = px.get(c) or (None, None)
+            p, ex = v[0], v[1]
             days, prev = IP.fetch(self.ysym(c, ex), self.m, rng="1d")
-            if not days or today not in days:
+            yb = days.get(today) if days else None
+            ob = self.own_bars(c)
+            if yb is None and ob is None:
                 continue
-            bars = self.merge_live(days[today].copy(), p, now)
+            if yb is None:
+                bars = ob
+            else:
+                bars = yb.copy()
+                if ob is not None:  # Yahoo 還沒到的時段用自己累積的補上
+                    for k in range(len(bars)):
+                        if not np.isfinite(bars[k, 3]) and np.isfinite(ob[k, 3]):
+                            bars[k] = ob[k]
+                bars = self.merge_live(bars, p, now)
+            if not prev:
+                try:
+                    prev = (self.live_px().get(c) or [None, None, None, None])[3]
+                except Exception:  # noqa: BLE001
+                    prev = None
             try:
                 f = IP.live_forecast(self.m, bars, prev, sym=c, today=today)
             except Exception as e:  # noqa: BLE001
@@ -109,3 +172,4 @@ class IPLive:
 
     def start(self):
         threading.Thread(target=self.loop, daemon=True).start()
+        threading.Thread(target=self.sample_loop, daemon=True).start()
