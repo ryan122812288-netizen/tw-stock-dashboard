@@ -21,12 +21,14 @@ LAST_ENTRY = 36      # 12:30 以後不再發新訊號
 TIME_STOP = 18       # 進場 18 根（90 分鐘）後還沒賺就賣
 R_MULT = 2.0
 COST = 0.0016
-BT = {"days": 52, "n": 90, "win": 0.30, "avg": 0.30, "worst10": -2.2, "win2": 0.23, "avg2": 0.40, "worst10_2": -0.84,
+BT = {"days": 52, "n": 90, "win": 0.30, "avg": 0.30, "worst10": -2.2, "win2": 0.23, "avg2": 0.40, "worst10_2": -0.84, "win3": 0.51, "avg3": 0.08,
       "note": "最近約 52 個交易日、約 220 檔美股的 5 分 K 回測（已扣來回手續費 0.16%）。現在的完整規則（突破後拉回守住收紅 K＋大盤至少漲 0.3%＋不追漲超過 3.2%＋開盤區間夠寬）："
               "【緊停損，預設】90 筆、平均每筆 +0.40%、最慘的 1/10 約賠 0.84%；前半段（11 月）+0.22%、後半段（12 月）+0.49%，兩段都是正的。"
               "【標準停損】平均 +0.30%，但 11 月是賠的。"
               "注意：①勝率只有約 23%，大部分是小賠出場、靠少數大賺撐起來，常會連續賠好幾筆；②平均一天不到 2 筆訊號；"
-              "③這三個條件是看過這段資料才挑出來的，未來效果可能打折，網站每天記錄真實成績來驗證。"}
+              "③這三個條件是看過這段資料才挑出來的，未來效果可能打折，網站每天記錄真實成績來驗證。"
+              "【高勝率：小賺就跑】目標改成只賺平常一天波動的 0.15 倍（約 +0.5%～+0.8%）、停損一樣跌回突破價：勝率約 51%、平均每筆 +0.08%，11 月、12 月都是正的。"
+              "也試過勝率 80% 的做法（目標更小、停損放寬），但每筆平均 −0.1%～−0.3%，賺的次數多、賠一次就吃掉好幾次，所以不採用。"}
 
 
 def grade(x):
@@ -39,7 +41,7 @@ def grade(x):
     return s
 
 
-def _walk(s, rb, mo, mkt_c, tight):
+def _walk(s, rb, mo, mkt_c, tight, quick=False):
     """回傳 (狀態, 出場價, 出場那根)；還在場內回傳 None"""
     slh = s.get("slh", s["sl"])
     for b in rb:
@@ -54,8 +56,9 @@ def _walk(s, rb, mo, mkt_c, tight):
                 return "停損", slh, k
             if b[3] < s["sl"]:
                 return "跌破支撐停損", b[3], k
-        if b[1] >= s["tg"]:
-            return "達標", s["tg"], k
+        tg = s.get("tg3", s["tg"]) if quick else s["tg"]
+        if b[1] >= tg:
+            return ("小賺出場" if quick else "達標"), tg, k
         if mo and k in mkt_c and mkt_c[k] < mo:
             return "大盤轉弱出場", b[3], k
         if k - s["k"] >= TIME_STOP and b[3] <= s["e"]:
@@ -84,10 +87,12 @@ def candle_note(rb, s):
 def track(s, rb, p, mo, mkt_c):
     if "sl2" not in s and s.get("orh"):  # 舊格式的訊號補上緊停損
         s["sl2"] = round(s["orh"] * 0.999, 2)
-    for tight, st, x, r in ((False, "st", "x", "ret"), (True, "st2", "x2", "ret2")):
+    for tight, quick, st, x, r in ((False, False, "st", "x", "ret"), (True, False, "st2", "x2", "ret2"), (True, True, "st3", "x3", "ret3")):
         if s.get(st, "持有") != "持有":
             continue
-        res = _walk(s, rb, mo, mkt_c, tight)
+        if quick and "tg3" not in s:
+            s["tg3"] = round(s["e"] * 1.006, 2)
+        res = _walk(s, rb, mo, mkt_c, tight, quick)
         if res:
             s[st], s[x] = res[0], round(res[1], 2)
             s[r] = round((res[1] / s["e"] - 1 - COST) * 100, 2)
@@ -181,7 +186,8 @@ class Signals:
                         break
                     rs = ((e / o - 1) - ((mkt_c.get(k, mo) / mo - 1) if mo else 0)) * 100
                     s = {"c": c, "n": names.get(c, c), "k": k, "e": round(e, 2), "sl": round(mid, 2), "slh": round(orl, 2), "sl2": round(orh * 0.999, 2),
-                         "tg": round(e + R_MULT * (e - orl), 2), "st2": "持有",
+                         "tg": round(e + R_MULT * (e - orl), 2), "st2": "持有", "st3": "持有",
+                         "tg3": round(e * (1 + 0.15 * (self.atr.get(c) or 0.04)), 2),
                          "orh": round(orh, 2), "st": "持有", "now": p, "ret": round(((p or e) / e - 1 - COST) * 100, 2),
                          "risk": round(risk / e * 100, 2), "risk2": round((e - orh * 0.999) / e * 100, 2), "rs": round(rs, 2), "fund": (self.fund.get(c) or {}).get("why")}
                     s["q"] = grade(s)
@@ -204,7 +210,9 @@ class Signals:
         done = [s for s in self.list if s["st"] != "持有"]
         allr = [s.get("ret", 0) for s in self.list]
         allr2 = [s.get("ret2", s.get("ret", 0)) for s in self.list]
+        allr3 = [s.get("ret3", s.get("ret2", 0)) for s in self.list]
         return {"day": self.day, "list": self.list, "watch": self.watch, "skip": self.skip, "bt": BT, "rule": __doc__, "mkt_ok": self.mkt_ok,
                 "today": {"n": len(self.list), "done": len(done), "win": sum(1 for s in done if s.get("ret", 0) > 0),
                           "sum": round(sum(allr), 2), "avg": round(sum(allr) / len(allr), 2) if allr else 0,
-                          "avg2": round(sum(allr2) / len(allr2), 2) if allr2 else 0, "win2": sum(1 for x in allr2 if x > 0)}}
+                          "avg2": round(sum(allr2) / len(allr2), 2) if allr2 else 0, "win2": sum(1 for x in allr2 if x > 0),
+                          "avg3": round(sum(allr3) / len(allr3), 2) if allr3 else 0, "win3": sum(1 for x in allr3 if x > 0)}}
