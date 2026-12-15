@@ -29,6 +29,12 @@ E = LL(os.path.join(repo, "data", "events.json"), {})
 A = LL(os.path.join(outdir, "d.json"), {})
 KA = LL(os.path.join(outdir, "kall.json"), {})
 U = LL(os.path.join(repo, "data", "us.json"), {})
+UN = (LL(os.path.join(repo, "data", "us_news.json"), {}) or {}).get("s") or {}  # 美股個股英文新聞（scripts/us_news.py）
+try:  # 美股基本面快篩（ipath 分支 us_fund.json）
+    import urllib.request as _ur
+    UF = (json.loads(_ur.urlopen("https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/ipath/us_fund.json", timeout=20).read()).get("s")) or {}
+except Exception:  # noqa: BLE001
+    UF = {}
 UK = LL(os.path.join(repo, "data", "us_k.json"), {})
 CP = A.get("cp") or {}
 RK = A.get("rk") or {}
@@ -295,8 +301,19 @@ def analyze_us(code):
     F["相對強弱"] = clamp(rs / 0.1)
     items = [n for n in (U.get("news") or []) if code in n[2] or (len(str(name)) >= 2 and str(name)[:4] in n[2])][:10]
     pos, neg = sum(1 for n in items if n[1] == "利多"), sum(1 for n in items if n[1] == "利空")
+    en = UN.get(code) or []
+    pos += sum(1 for n in en if n[2] > 0)
+    neg += sum(1 for n in en if n[2] < 0)
+    ntop = [n[0] for n in en if n[2] != 0][:2] or [n[0] for n in en][:1]
     F["消息"] = clamp((pos - neg) / 3)
-    S = F["趨勢"] * .3 + F["動能"] * .2 + F["K棒"] * .15 + F["相對強弱"] * .25 + F["消息"] * .1
+    fd = UF.get(code) or {}
+    fs = 0.0
+    if fd.get("g") == "bad":
+        fs = -0.6
+    elif fd.get("g") == "ok":
+        fs = 0.2 + (0.3 if (fd.get("rev_g") or 0) >= 20 else 0.1 if (fd.get("rev_g") or 0) >= 5 else -0.2 if (fd.get("rev_g") or 0) < 0 else 0)
+    F["基本面"] = clamp(fs)
+    S = F["趨勢"] * .27 + F["動能"] * .17 + F["K棒"] * .13 + F["相對強弱"] * .2 + F["消息"] * .13 + F["基本面"] * .1
     agree = sum(1 for k in ("趨勢", "相對強弱", "K棒") if F[k] * S > 0.05)
     conf = 1 if abs(S) < 0.1 else 2 if abs(S) < 0.3 or agree < 2 else 3
     sup, res = levels(R, T)
@@ -317,13 +334,17 @@ def analyze_us(code):
         why.append(f"{R[-1][0]} K 棒：{'、'.join(cn)}")
     why.append(f"近 20 天比 SPY {'強' if rs > 0 else '弱'} {abs(rs) * 100:.1f}%")
     if pos or neg:
-        why.append(f"近期消息利多 {pos}、利空 {neg}")
+        why.append(f"近期消息利多 {pos}、利空 {neg}" + (f"（{ntop[0][:60]}）" if ntop else ""))
+    if fd.get("why"):
+        why.append(f"基本面：{fd['why']}")
     summary = (f"收盤 ${p:g}，{'站上' if p > T['m20'] else '跌破'} 20 日線（${T['m20']:.4g}），RSI {T['rsi']:.0f}，近 20 天比 SPY {'強' if rs > 0 else '弱'} {abs(rs) * 100:.1f}%。"
                f"綜合分數 {S:+.2f}（{v}）。支撐約 ${sup:.4g}、壓力約 ${res:.4g}，平均一天波動約 ${atr:.2f}。")
     return {"name": name, "view": v, "conf": conf, "score": round(S, 3), "summary": summary,
             "factors": {"K線": f"{'站上' if p > T['m20'] else '跌破'} 20 日線" + (f"；最新 K 棒 {'、'.join(cn)}" if cn else ""), "籌碼": f"近 20 天相對 SPY {rs * 100:+.1f}%、今日量比 {T['vr']:.1f}",
-                        "消息": f"利多 {pos}、利空 {neg}" if (pos or neg) else "近期沒有重大消息"},
-            "scores": {k: round(x, 2) for k, x in F.items()}, "reasons": why[:5], "risk": f"跌破停損 ${stop} 就照計畫出場",
+                        "消息": (f"利多 {pos}、利空 {neg}" + (f"：{ntop[0][:80]}" if ntop else "")) if (pos or neg or ntop) else "近期沒有重大消息",
+                        "基本面": fd.get("why") or "沒有資料"},
+            "news": [[n[0], n[1], n[2]] for n in en[:5]],
+            "scores": {k: round(x, 2) for k, x in F.items()}, "reasons": why[:6], "risk": f"跌破停損 ${stop} 就照計畫出場",
             "plan": {"buy": buy, "stop": stop, "t1": t1, "t2": t2, "when": when, "style": style, "note": note},
             "path": path, "base": p, "src": "indie"}
 

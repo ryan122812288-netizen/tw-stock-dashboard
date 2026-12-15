@@ -46,6 +46,7 @@ jobs:
           pip install --quiet numpy scikit-learn || true
           python -u ai/rank.py . data/rank.json || echo "量化排名模型失敗（不影響主資料）"
           python -u ai/surge.py . data/surge.json || echo "爆發候選模型失敗（不影響主資料）"
+          python -u scripts/us_news.py . data/us_news.json || echo "美股新聞失敗（不影響主資料）"
           python -u ai/surge_us.py . data/surge_us.json || echo "美股爆發候選失敗（不影響主資料）"
           python -u ai/daytrade.py . data/daytrade.json || echo "當天走勢模型失敗（不影響主資料）"
           python -u ai/build.py . "" "" /tmp/aiout || echo "AI 資料包失敗（不影響主資料）"
