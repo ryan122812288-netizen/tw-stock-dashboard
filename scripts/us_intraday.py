@@ -232,6 +232,8 @@ def publish(obj, first):
     git("add", "us_live.json")
     if os.path.exists(os.path.join(OUT, "us_ip.json")):
         git("add", "us_ip.json")
+    if os.path.exists(os.path.join(OUT, "us_sig_hist.json")):
+        git("add", "us_sig_hist.json")
     git("commit", "-q", *([] if first else ["--amend"]), "-m", "us live")
     r = git("push", "-q", "-f", "origin", "live-us")
     print("push", "ok" if r.returncode == 0 else r.stderr[-200:])
@@ -265,6 +267,21 @@ def relay():
 def active(t):
     m = t.hour * 60 + t.minute
     return t.weekday() < 5 and 235 <= m <= 1205  # 美東 03:55–20:05：盤前、正常盤、盤後
+
+
+def save_hist(SIG):
+    """把今天的訊號存進歷史（保留最近 60 個交易日）"""
+    H = getattr(SIG, "hist", None)
+    if H is None:
+        return
+    if SIG.day and SIG.list:
+        j = SIG.to_json()
+        H["days"][SIG.day] = {"list": j["list"], "today": j["today"], "skip": j.get("skip")}
+    for d in sorted(H["days"])[:-60]:
+        H["days"].pop(d, None)
+    H["t"] = datetime.now(TW).strftime("%Y-%m-%d %H:%M")
+    with open(os.path.join(OUT, "us_sig_hist.json"), "w", encoding="utf-8") as fh:
+        json.dump(H, fh, ensure_ascii=False, separators=(",", ":"))
 
 
 def ip_all(Q, t):
@@ -325,6 +342,14 @@ def main():
         try:
             j = U.get(f"https://raw.githubusercontent.com/{REPO}/live-us/us_live.json", tries=1)
             SIG.restore((j or {}).get("sig"), et_now().strftime("%Y-%m-%d"))
+            # 當沖歷史：讀回之前存的，再把「上一個交易日」的訊號補進去
+            H = U.get(f"https://raw.githubusercontent.com/{REPO}/live-us/us_sig_hist.json", tries=1) or {}
+            H = H if isinstance(H, dict) and isinstance(H.get("days"), dict) else {"days": {}}
+            old = (j or {}).get("sig") or {}
+            if old.get("day") and old.get("list") is not None and old["day"] != et_now().strftime("%Y-%m-%d"):
+                H["days"][old["day"]] = {"list": old["list"], "today": old.get("today"), "skip": old.get("skip")}
+            SIG.hist = H
+            save_hist(SIG)
         except Exception:  # noqa: BLE001
             pass
         print("signals ready", len(rank))
@@ -364,6 +389,7 @@ def main():
                         spy_ok = bool(spy.get("p") and spy.get("o") and spy["p"] > spy["o"])
                         newsig = SIG.update(Q, {c: (A.get(c) or {}).get("n") or c for c in Q}, t.strftime("%Y-%m-%d"), spy_ok, mkt=(Q.get("^GSPC") or Q.get("SPY") or {}).get("rb"))
                         obj["sig"] = SIG.to_json()
+                        save_hist(SIG)
                         obj["sig"]["spy_ok"] = SIG.mkt_ok if SIG.mkt_ok is not None else spy_ok
                         topic = (U.CFG or {}).get("ntfy")
                         good = sorted([x for x in newsig if x.get("q", 1) >= 2], key=lambda x: -x.get("q", 1))

@@ -40,7 +40,25 @@ function render(){const uv=$('usView');if(!uv)return;const J=window.USLIVE;const
   ${K<36&&W.length?`<h3 style="margin:12px 0 4px">👀 觀察名單：還沒突破，<b>站上「突破價」才買</b>（${W.length}）</h3><p class="s" style="margin:0 0 4px">最上面「✅ 已突破」的，只差最後一步：拉回碰到突破價、沒跌破、收一根紅 K 就是買點，會移到「持有中」並推播。不追突破第一根，是因為回測發現很多是假突破。</p><div class="scroll"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;border-bottom:2px solid var(--ink,#111)"><th>股票</th><th>現價</th><th>突破價（突破後拉回守住才買）</th><th>支撐（跌破就賣）</th><th>買多少</th><th>今天比大盤</th></tr></thead><tbody>${W.map(wrow).join('')}</tbody></table></div>`:''}
   ${S&&S.skip&&Object.keys(S.skip).length?`<p class="s" style="margin:10px 0 4px">🚫 今天有突破、但不符條件所以<b>沒有發買進</b>：${Object.entries(S.skip).slice(0,15).map(([c,w])=>`<b>${esc(c)}</b>（${esc(w)}）`).join('、')}</p>`:''}
   ${done.length?`<h3 style="margin:12px 0 4px">已結束（${done.length}）— 今天報過的，<span style="color:#dc2626">不要再買</span></h3><div class="scroll"><table style="width:100%;border-collapse:collapse;font-size:14px">${head}<tbody>${done.map(x=>row(x,false)).join('')}</tbody></table></div>`:''}
-  ${!open.length&&!done.length&&!(K<36&&W.length)?'<p class="s">目前沒有訊號。</p>':''}</div>`}
+  ${!open.length&&!done.length&&!(K<36&&W.length)?'<p class="s">目前沒有訊號。</p>':''}
+  <details class="sigHist" style="margin-top:14px" ${window.__histOpen?'open':''}><summary style="cursor:pointer;font-weight:700">📜 當沖歷史紀錄（點開看之前每天的訊號和成績）</summary><div class="sigHistBody"><p class="s">載入中…</p></div></details></div>`;
+  if(window.__histOpen)loadHist(sec)}
+let HIST=null,histT=0;
+async function loadHist(sec){const body=sec.querySelector('.sigHistBody');if(!body)return;
+  if(!HIST||Date.now()-histT>300000){histT=Date.now();const api='https://api.github.com/repos/ryan122812288-netizen/tw-stock-dashboard/contents/us_sig_hist.json?ref=live-us';
+    try{HIST=window.GHFETCH?await GHFETCH(api):null}catch(e){}
+    if(!HIST){try{HIST=await fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/live-us/us_sig_hist.json?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}}
+  const D=(HIST&&HIST.days)||{};const days=Object.keys(D).sort().reverse();
+  if(!days.length){body.innerHTML='<p class="s">還沒有歷史紀錄（從 12/14 開始累積，每天美股收盤後存一筆）。</p>';return}
+  const M=MODE();const pick=x=>M==='quick'?[x.st3||x.st2||x.st,x.ret3!=null?x.ret3:x.ret2]:M==='tight'?[x.st2||x.st,x.ret2!=null?x.ret2:x.ret]:[x.st,x.ret];
+  let tot=[],rows='';
+  for(const d of days){const L=D[d].list||[];const rs=L.map(x=>pick(x)[1]||0);tot=tot.concat(rs);const w=rs.filter(v=>v>0).length;const avg=rs.length?rs.reduce((a,b)=>a+b,0)/rs.length:0;
+    rows+=`<tr style="border-top:2px solid var(--ink,#111)"><td colspan="5"><b>${esc(d)}（美東）</b>：${L.length} 筆，賺 ${w} 筆，平均每筆 <b class="${avg>=0?'up':'dn'}">${pm(avg)}</b></td></tr>`+
+      L.map(x=>{const [st,r]=pick(x);return `<tr style="border-bottom:1px solid var(--soft,#ddd)"><td>${esc(x.c)} <span class="s">${esc(x.n||'')}</span></td><td>$${x.e}</td><td>${twTime(x.k)}</td><td>${esc(st||'')}</td><td class="${(r||0)>=0?'up':'dn'}">${pm(r||0)}</td></tr>`}).join('')}
+  const tw=tot.filter(v=>v>0).length,ta=tot.length?tot.reduce((a,b)=>a+b,0)/tot.length:0;
+  body.innerHTML=`<p style="margin:6px 0;font-size:14px">照你選的賣法（${M==='quick'?'🎯 高勝率':M==='tight'?'讓它跑':'標準'}）計算：累計 <b>${days.length}</b> 天、<b>${tot.length}</b> 筆，賺 ${tw} 筆（勝率 ${tot.length?Math.round(tw/tot.length*100):0}%），平均每筆 <b class="${ta>=0?'up':'dn'}">${pm(ta)}</b>（已扣手續費）。<br><span class="s">註：12/14 那天還是舊規則（一突破就追、沒有三個條件），12/15 起才是新規則。</span></p>
+  <div class="scroll"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left"><th>股票</th><th>買進價</th><th>觸發（台灣）</th><th>結果</th><th>損益</th></tr></thead><tbody>${rows}</tbody></table></div>`}
+document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('sigHist')){window.__histOpen=d.open;if(d.open)loadHist(d.closest('#usSig'))}},true);
 window.USSIG=render;
 setInterval(()=>{if(!document.hidden)try{render()}catch(e){console.warn('ussig',e)}},30000);
 setTimeout(()=>{try{render()}catch(e){}},3000);
