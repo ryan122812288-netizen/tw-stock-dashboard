@@ -15,7 +15,7 @@ function etNow(){const s=new Date().toLocaleString('en-US',{timeZone:'America/Ne
 window.USTRYAPPLY=tryApply;function tryApply(){const j=window.USLIVE,s0=session();if(j&&(s0==='live'||s0==='post')&&window.USAPPLY&&window.USD&&j.q&&(Date.now()-Date.parse(j.t.replace(' ','T')+'+08:00'))<20*60e3){try{USAPPLY(j)}catch(e){console.warn(e)}}}
 function session(){const e=etNow();const wk=e.wd>=1&&e.wd<=5;if(!wk)return'off';return e.hm<240?'night':e.hm<570?'pre':e.hm<960?'live':e.hm<1200?'post':'night'}
 window.USPULL=()=>pull();async function pull(){let j=null;
-  if(Date.now()>apiOff){try{const r=await fetch(API,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-cache'});if(r.ok)j=await r.json();else if(r.status===403||r.status===429)apiOff=Date.now()+900000}catch(e){}}
+  if(Date.now()>apiOff){try{j=window.GHFETCH?await GHFETCH(API):null;if(!window.GHFETCH){const r=await fetch(API,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-cache'});if(r.ok)j=await r.json()}}catch(e){if(e.rate)apiOff=Date.now()+900000}}
   if(!j){try{j=await fetch(RAW+'?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}
   if(!j){try{j=await fetch('data/us_live.json?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}
   if(j&&j.intra){L=j;window.USLIVE=j}tryApply();try{window.EX&&EX.nightBoard&&EX.nightBoard()}catch(e){}render();strip();window.EX&&EX.sysStatus&&EX.sysStatus()}
@@ -67,5 +67,5 @@ function strip(){const top=document.querySelector('#twView .band.top .wrap');if(
   const sox=(ix['^SOX']||{}).ch;const tw=sox==null?'':sox>=1?'→ 台股容易開高':sox<=-1?'→ 台股容易開低':'→ 對台股影響不大';
   el.innerHTML=`<b>🇺🇸 美股${ph}</b> <span class="mute">${esc(L.t.slice(11,16))} 更新${fresh&&ss!=='off'?'・每 2 分鐘自動更新':''}</span>　${['^GSPC','^IXIC','^SOX','TSM','NQ=F'].map(item).filter(Boolean).join('　')}　<b>${tw}</b>${(I.dt||[]).filter(x=>x.st>=3).length?`　｜ 當沖推薦 ${(I.dt||[]).filter(x=>x.st>=3).length} 檔`:''} <span class="mute">（點這裡看美股）</span>`}
 window.USLIVESET=j=>{L=j;window.USLIVE=j;render();strip()};
-window.USLIVEINIT=function(){if(window.__usli)return;window.__usli=1;pull();setInterval(()=>{if(document.hidden)return;const ss=session();if(ss==='live'||ss==='pre'||ss==='post'||!L)pull();else render()},120000)};
+window.USLIVEINIT=function(){if(window.__usli)return;window.__usli=1;pull();setInterval(()=>{if(document.hidden)return;const ss=session();if(ss==='live'||ss==='pre'||ss==='post'||!L)pull();else render()},ss_iv())};const ss_iv=()=>20000;
 })();

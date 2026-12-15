@@ -397,7 +397,7 @@ def main():
             relay()
             break
         m = t.hour * 60 + t.minute
-        iv = 120 if 570 <= m < 960 else 150
+        iv = 60 if 570 <= m < 960 else 150  # 正常盤每分鐘一次
         time.sleep(max(10, iv - (time.time() - t0)))
 
 

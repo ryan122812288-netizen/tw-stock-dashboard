@@ -27,5 +27,5 @@ jobs:
       - name: 盤中每 90 秒更新
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LIVE_INTERVAL: "90"
+          LIVE_INTERVAL: "60"
         run: python -u scripts/intraday.py

@@ -377,7 +377,7 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <script>if(!window.SC)document.write('<script src="assets/common.js?r='+Date.now()+'"><\/script>')</script>
 <script src="assets/extra.js?v=20261214i"></script>
 <script>if(!window.EX)document.write('<script src="assets/extra.js?r='+Date.now()+'"><\/script>')</script>
-<script src="assets/pro.js?v=20261214i"></script><script src="assets/us_live.js?v=20261214i"></script><script src="ai/ai.js?v=20261215a"></script>
+<script src="assets/pro.js?v=20261214i"></script><script src="assets/us_live.js?v=20261215g"></script><script src="ai/ai.js?v=20261215a"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -718,15 +718,18 @@ async function loadExtra(){const miss=watch.filter(c=>!D.stocks[c]);
   for(const c of miss){const s=await twseStock(c);if(s){D.stocks[c]=s;D.inst[c]=D.inst[c]||[]}}}
 let LIVE=null;
 function tradingNow(){const t=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*60000);const w=t.getDay(),m=t.getHours()*60+t.getMinutes();return w>0&&w<6&&m>=540&&m<=820}
-async function pullLive(){try{let j=null;if(!window.__apiOff){try{const r=await fetch('https://api.github.com/repos/ryan122812288-netizen/tw-stock-dashboard/contents/live.json?ref=live',{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-cache'});if(r.ok)j=await r.json();else if(r.status===403||r.status===429){window.__apiOff=Date.now();setTimeout(()=>{window.__apiOff=0},900000)}}catch(e){}}
+/* GitHub API 加 ETag：資料沒變時回 304，不算進每小時 60 次的上限，所以可以 20 秒問一次 */
+window.GHFETCH=async function(url){const C=window.__ghc||(window.__ghc={});const c=C[url];const h={Accept:'application/vnd.github.raw+json'};if(c&&c.et)h['If-None-Match']=c.et;
+  const r=await fetch(url,{headers:h,cache:'no-store'});if(r.status===304&&c)return c.j;if(r.ok){const j=await r.json();C[url]={et:r.headers.get('ETag'),j};return j}if(r.status===403||r.status===429)throw Object.assign(new Error('rate'),{rate:1});return null};
+async function pullLive(){try{let j=null;if(!window.__apiOff){try{j=await GHFETCH('https://api.github.com/repos/ryan122812288-netizen/tw-stock-dashboard/contents/live.json?ref=live')}catch(e){if(e.rate){window.__apiOff=Date.now();setTimeout(()=>{window.__apiOff=0},900000)}}}
   if(!j||!j.q){try{j=await fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/live/live.json?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}if(!j||!j.q)j=await fetch('data/live.json?t='+Date.now()).then(r=>r.ok?r.json():null);if(!j||!j.q)return;LIVE=j;window.TWLIVE=j;try{window.EX&&EX.onLive&&EX.onLive(j)}catch(e){}
   const ix=j.q['t00'];const box=$('liveBox');
-  if(ix&&ix.p){box.hidden=false;const ch=ix.p-ix.y;const lab=tradingNow()?'盤中':'最新報價';box.innerHTML=`<b class="${sg(ch)}">${lab} ${fmt(ix.p,2)}　${pm(ch,2)}（${pm(ch/ix.y*100,2)}%）</b><span>報價時間 ${esc(ix.tm||'')}，${tradingNow()?'GitHub 約每 1.5 分鐘抓一次，網頁每分鐘自動刷新':'已收盤，開盤時間會每分鐘自動刷新'}</span>`}
+  if(ix&&ix.p){box.hidden=false;const ch=ix.p-ix.y;const lab=tradingNow()?'盤中':'最新報價';box.innerHTML=`<b class="${sg(ch)}">${lab} ${fmt(ix.p,2)}　${pm(ch,2)}（${pm(ch/ix.y*100,2)}%）</b><span>報價時間 ${esc(ix.tm||'')}，${tradingNow()?'後台約每 1 分鐘抓一次，網頁每 20 秒檢查':'已收盤，開盤時間會每分鐘自動刷新'}</span>`}
   document.querySelectorAll('.wl li').forEach(li=>{const b=li.querySelector('.pick');if(!b)return;const q=(window.EX&&EX.liveQ&&EX.liveQ(b.dataset.c))||j.q[b.dataset.c];if(!q||!q.p||!q.y)return;const pc=(q.p/q.y-1)*100;
     const px=b.querySelector('.px'),pcs=b.querySelector('.pc');if(px)px.textContent=fmt(q.p,q.p<100?2:q.p<1000?1:0);if(pcs){pcs.className='pc '+sg(pc);pcs.textContent=pm(pc,2)+'%'+(tradingNow()?' 盤中':'')}});
   try{const lq=cur&&window.EX&&EX.liveQ&&EX.liveQ(cur);const det=$('detail');const busy=det&&det.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(lq&&det&&!busy&&window.__detP!==cur+':'+lq.p){window.__detP=cur+':'+lq.p;const y=scrollY;renderDetail();scrollTo(0,y)}}catch(e){}
 }catch(e){}}
-function startLive(){pullLive();setInterval(()=>{if(tradingNow())pullLive()},60000);}
+function startLive(){pullLive();setInterval(()=>{if(tradingNow()&&!document.hidden)pullLive()},20000);}
 
 
 /* ---------- picks ---------- */
