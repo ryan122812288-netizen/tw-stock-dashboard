@@ -5,10 +5,10 @@ import xml.etree.ElementTree as ET
 
 POS = ["beat", "beats", "surge", "soar", "jump", "rally", "record", "upgrade", "raises guidance", "raised guidance", "raises outlook", "strong demand",
        "buyback", "partnership", "wins", "approval", "approved", "outperform", "price target raised", "raises price target", "all-time high", "expands",
-       "deal with", "contract", "profit rises", "revenue rises", "tops estimates", "above estimates", "bullish", "breakout", "rebound", "gains"]
+       "deal with", "contract", "profit rises", "revenue rises", "tops estimates", "above estimates", "bullish", "breakout", "rebound", "gains", "target raised", "targets raised", "highest", "record high", "beats estimates"]
 NEG = ["miss", "misses", "plunge", "tumble", "slump", "sink", "downgrade", "cut guidance", "cuts guidance", "lowers guidance", "lawsuit", "probe",
        "investigation", "recall", "layoff", "layoffs", "fraud", "sec charges", "warning", "warns", "below estimates", "falls short", "selloff", "sell-off",
-       "bearish", "export ban", "export controls", "antitrust", "fine", "short seller", "price target cut", "cuts price target", "drops", "slides", "loses"]
+       "bearish", "export ban", "export controls", "antitrust", "fine", "short seller", "price target cut", "cuts price target", "drops", "slides", "loses", "target cut", "targets cut", "concerns", "scrutiny", "lowest", "plummet", "crash"]
 
 
 def score(t):
