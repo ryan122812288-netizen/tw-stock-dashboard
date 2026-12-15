@@ -127,9 +127,13 @@ class IPLive:
         for c in self.syms():
             v = px.get(c) or (None, None)
             p, ex = v[0], v[1]
-            days, prev = IP.fetch(self.ysym(c, ex), self.m, rng="1d")
-            yb = days.get(today) if days else None
             ob = self.own_bars(c)
+            if self.m == "tw":
+                # 台股：Yahoo 5 分 K 延遲又常被限流，直接用自己每 30 秒累積的即時 5 分 K
+                days, prev = None, None
+            else:
+                days, prev = IP.fetch(self.ysym(c, ex), self.m, rng="1d")
+            yb = days.get(today) if days else None
             if yb is None and ob is None:
                 continue
             if yb is None:
@@ -154,7 +158,8 @@ class IPLive:
             if f:
                 f["y"] = prev
                 out[c] = f
-            time.sleep(0.05)
+            if self.m != "tw":
+                time.sleep(0.05)
         obj = {"t": now.strftime("%Y-%m-%d %H:%M"), "day": today, "built": self.built, "bt": self.bt, "s": out}
         with open(os.path.join(self.out, f"{self.m}_ip.json"), "w", encoding="utf-8") as fh:
             json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
