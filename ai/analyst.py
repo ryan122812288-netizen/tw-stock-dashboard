@@ -283,11 +283,15 @@ def analyze_tw(code):
 
 def analyze_us(code):
     rows = ((U.get("stocks") or {}).get(code) or {}).get("r") or (U.get("ohlc") or {}).get(code) or (UK.get(code) or [None, None])[1]
-    if not rows or len(rows) < 40:
+    if not rows or len(rows) < 15:  # 新上市（例如 Anthropic ANT）資料少也分析，長期指標算不出來的會略過
         return None
     R = [[str(r[0])[5:].replace("-", "/"), r[1], r[2], r[3], r[4], r[5]] for r in rows]
     name = ((U.get("all") or {}).get(code) or {}).get("n") or (UK.get(code) or [code])[0]
     T = tech(R)
+    cl_ = [r[4] for r in R]
+    for k_ in ("m5", "m20", "lo20", "hi20", "lo60", "hi60"):  # 新上市股資料不足時用現有的資料代替
+        if T.get(k_) is None:
+            T[k_] = (min(r[3] for r in R) if k_.startswith("lo") else max(r[2] for r in R) if k_.startswith("hi") else sum(cl_[-int(k_[1:]):]) / len(cl_[-int(k_[1:]):]))
     p = T["p"]
     F, why = {}, []
     tr = (0.35 if p > T["m20"] else -0.35) + ((0.25 if p > T["m60"] else -0.25) if T["m60"] else 0) + ((0.2 if T["m20"] > T["m20p"] else -0.2) if T["m20p"] else 0) + (0.2 if T["m5"] > T["m20"] else -0.2)
@@ -297,7 +301,8 @@ def analyze_us(code):
     cs, cn = candle_score(R)
     F["K棒"] = cs
     spy = ((U.get("stocks") or {}).get("SPY") or {}).get("r") or []
-    rs = (rows[-1][4] / rows[-21][4] - spy[-1][4] / spy[-21][4]) if len(spy) > 21 else 0
+    nn_ = min(21, len(rows), len(spy))
+    rs = (rows[-1][4] / rows[-nn_][4] - spy[-1][4] / spy[-nn_][4]) if nn_ > 5 else 0
     F["相對強弱"] = clamp(rs / 0.1)
     items = [n for n in (U.get("news") or []) if code in n[2] or (len(str(name)) >= 2 and str(name)[:4] in n[2])][:10]
     pos, neg = sum(1 for n in items if n[1] == "利多"), sum(1 for n in items if n[1] == "利空")
