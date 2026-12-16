@@ -19,7 +19,7 @@ GRID = [-5, -4, -3, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 3, 4, 5]
 COST = {"tw": 0.35, "us": 0.2}  # 來回成本 %（台股：手續費打折＋當沖證交稅 0.15%；美股複委託約 0.1%×2）
 
 
-def panel(series, min_len=60):
+def panel(series, min_len=10):  # 新上市股（10 天以上）也算
     days = sorted({r[0] for v in series.values() for r in v[1]})
     di = {d: i for i, d in enumerate(days)}
     codes = [c for c, v in series.items() if len(v[1]) >= min_len]
@@ -149,6 +149,9 @@ def run(series, market, bench=None, liq=None, top_filter=None, max_rows=200000):
     last = T - 1
     base = np.stack([F[k][last] for k in F], -1)
     good = np.isfinite(base).all(-1)
+    # 新上市股（例如 ANT 只有十幾天）：長天期特徵（例如 20 日漲幅）算不出來，模型可以處理缺值，只要有 10 天以上資料、缺的特徵不超過 2 個就照算
+    nd = np.isfinite(P["C"][max(0, last - 19):last + 1]).sum(0)
+    good |= np.isfinite(P["C"][last]) & (nd >= 10) & (np.isfinite(base).sum(-1) >= base.shape[-1] - 2)
     if top_filter is not None:
         good &= top_filter
     out = {}
