@@ -22,16 +22,16 @@ function live(c){const q=window.USLIVE&&USLIVE.q&&USLIVE.q[c];return q&&q[0]?{p:
 function sma(a,n,i){if(i<n-1)return null;let s=0;for(let k=i-n+1;k<=i;k++)s+=a[k];return s/n}
 function rsi(cl){let g=0,l=0;const n=14;if(cl.length<n+1)return null;for(let i=cl.length-n;i<cl.length;i++){const d=cl[i]-cl[i-1];if(d>0)g+=d;else l-=d}return l===0?100:100-100/(1+g/l)}
 /* 技術面 8 項打分：每項 +1／-1，換成 0–100 */
-function tech(r){const cl=r.map(x=>x[4]),v=r.map(x=>x[5]),L=cl.length-1,p=cl[L];const m5=sma(cl,5,L),m20=sma(cl,20,L),m50=sma(cl,50,L),m20p=sma(cl,20,L-5);
+function tech(r){const cl=r.map(x=>x[4]),v=r.map(x=>x[5]),L=cl.length-1,p=cl[L];const m5=sma(cl,5,L),m20=sma(cl,Math.min(20,cl.length),L),m50=sma(cl,50,L),m20p=sma(cl,20,L-5);
   const items=[['站上 20 日線',p>m20],['站上 50 日線',m50!=null&&p>m50],['20 日線往上',m20p!=null&&m20>m20p],['5 日線在 20 日線上',m5>m20],
-    ['近 20 日上漲',p>cl[L-20]],['RSI 在 45～70 健康區',(()=>{const x=rsi(cl);return x!=null&&x>=45&&x<=70})()],
-    ['上漲日量大於下跌日量',(()=>{let u=0,d=0;for(let i=L-19;i<=L;i++){if(cl[i]>cl[i-1])u+=v[i];else d+=v[i]}return u>d})()],['離 60 日高點 10% 內',p>=Math.max(...cl.slice(-60))*0.9]];
+    ['近 20 日上漲',p>cl[Math.max(0,L-20)]],['RSI 在 45～70 健康區',(()=>{const x=rsi(cl);return x!=null&&x>=45&&x<=70})()],
+    ['上漲日量大於下跌日量',(()=>{let u=0,d=0;for(let i=Math.max(1,L-19);i<=L;i++){if(cl[i]>cl[i-1])u+=v[i];else d+=v[i]}return u>d})()],['離 60 日高點 10% 內',p>=Math.max(...cl.slice(-60))*0.9]];
   const ok=items.filter(x=>x[1]).length;return{score:Math.round(ok/items.length*100),items,rsi:rsi(cl)}}
 function rs20(r){const spy=rowsOf('SPY');if(!r||!spy||r.length<21||spy.length<21)return null;const a=r[r.length-1][4]/r[r.length-21][4],b=spy[spy.length-1][4]/spy[spy.length-21][4];return (a/b-1)*100}
 function bar(lab,v){const w=Math.max(0,Math.min(100,v||0));return `<div style="display:grid;grid-template-columns:44px 1fr 30px;gap:6px;align-items:center;font-size:12px"><span>${lab}</span><div style="height:7px;background:var(--soft,#ddd);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${w}%;background:${w>=60?'var(--up,#d33)':w<=40?'var(--dn,#2a2)':'var(--mute,#888)'}"></i></div><b style="text-align:right">${v==null?'—':Math.round(v)}</b></div>`}
 function spark(cl){if(!cl||cl.length<2)return'';const W_=200,H=36,mn=Math.min(...cl),mx=Math.max(...cl),s=mx-mn||1;const pts=cl.map((y,i)=>`${(i/(cl.length-1)*W_).toFixed(1)},${(H-(y-mn)/s*H).toFixed(1)}`).join(' ');return `<svg width="100%" height="${H}" viewBox="0 0 ${W_} ${H}" preserveAspectRatio="none" style="display:block"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${pts}"/></svg>`}
 function card(c){const d=D()||{};const a=(d.all||{})[c]||{};const sc=((d.screen||{}).w||{})[c];const r=rowsOf(c);
-  if(!r||r.length<25)return `<div class="uwc"><div class="uwh"><b>${esc(nameOf(c))}</b> <span class="mute">${esc(c)}</span><button class="uwx" data-uwx="${esc(c)}" aria-label="刪除 ${esc(c)}">×</button></div><p class="mute" style="font-size:13px">資料載入中…（如果一直沒有，代表這檔不在資料庫）</p></div>`;
+  if(!r||r.length<5)return `<div class="uwc"><div class="uwh"><b>${esc(nameOf(c))}</b> <span class="mute">${esc(c)}</span><button class="uwx" data-uwx="${esc(c)}" aria-label="刪除 ${esc(c)}">×</button></div><p class="mute" style="font-size:13px">資料載入中…（如果一直沒有，代表這檔不在資料庫）</p></div>`;
   const cl=r.map(x=>x[4]),L=cl.length-1;const lv=live(c);const p=lv?lv.p:cl[L],ch=lv?lv.ch:(cl[L]/cl[L-1]-1)*100;
   const T=tech(r),rs=rs20(r);const sys=sc?sc[0]:null;const ai=window.AIVIEW&&AIVIEW();const v=ai&&ai.us&&ai.us[c];
   const total=Math.round([sys,T.score,v?v.conf*20*(/空|弱|避/.test(v.view)?0.4:1):null].filter(x=>x!=null).reduce((s,x,i,arr)=>s+x/arr.length,0));
@@ -39,7 +39,7 @@ function card(c){const d=D()||{};const a=(d.all||{})[c]||{};const sc=((d.screen|
   let plan='';if(v&&v.plan){const P=v.plan;const st=P.buy&&P.buy.length?(p<P.buy[0]?'低於買點區':p<=P.buy[P.buy.length-1]?'在買點區內':'高於買點區'):'';plan=`<div style="font-size:12.5px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--soft,#ccc)">🧠 AI：<b>${esc(v.view)}</b> <span style="color:#d97706">${'★'.repeat(v.conf)}</span><br>買點 ${P.buy&&P.buy.length?P.buy.map(x=>'$'+f(x)).join('～'):'—'}${st?'（<b>'+st+'</b>）':''}｜停損 <span class="dn">$${f(P.stop)}</span>｜目標 <span class="up">$${f(P.t1)}</span></div>`}
   return `<div class="uwc" data-uq="${esc(c)}" role="button" tabindex="0"><div class="uwh"><b>${esc(nameOf(c))}</b> <span class="mute">${esc(c)}</span>${lv?'<span class="xt m" style="font-size:11px;margin-left:4px">即時</span>':''}<button class="uwx" data-uwx="${esc(c)}" aria-label="刪除 ${esc(c)}">×</button></div>
    <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-size:22px;font-weight:800" class="${sg(ch)}">$${f(p)}</span><span class="${sg(ch)}">${pm(ch)}%</span><span class="mute" style="font-size:12px">NT$${Math.round(p*FX()).toLocaleString('zh-TW')}</span></div>
-   <div class="${sg(cl[L]-cl[Math.max(0,L-29)])}">${spark(cl.slice(-30))}</div>
+   ${r.length<30?`<div class="mute" style="font-size:12px">⚠️ 新上市，只有 ${r.length} 天資料，評分準度較低</div>`:''}<div class="${sg(cl[L]-cl[Math.max(0,L-29)])}">${spark(cl.slice(-30))}</div>
    <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0"><span>綜合評分 <b style="font-size:20px">${isNaN(total)?'—':total}</b>/100</span><b class="${verdict[1]}">${verdict[0]}</b></div>
    ${bar('系統',sys)}${sc?bar('趨勢',sc[1])+bar('資金',sc[2])+bar('穩定',sc[3])+bar('動能',sc[4]):''}${bar('技術',T.score)}
    <div class="mute" style="font-size:12px;margin-top:4px">RSI ${f(T.rsi,0)}｜相對 SPY 20 日 <span class="${sg(rs)}">${pm(rs,1)}%</span>${a.dh!=null?'｜距 52 週高 '+pm(a.dh,1)+'%':''}${sc?'｜排名 '+sc[5]+'/'+(d.screen||{}).n:''}</div>
