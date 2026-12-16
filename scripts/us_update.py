@@ -37,7 +37,13 @@ def big_universe():
     except Exception:  # noqa: BLE001
         pass
     syms = []
-    for url in ("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "https://en.wikipedia.org/wiki/Nasdaq-100"):
+    csv_ = U.get("https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv", as_json=False, tries=2) or ""
+    for line in csv_.splitlines()[1:]:
+        t = line.split(",")[0].strip().upper().replace(".", "-")
+        if _re.fullmatch(r"[A-Z][A-Z\-]{0,5}", t):
+            syms.append(t)
+    print("  S&P 500 清單", len(syms))
+    for url in ("https://en.wikipedia.org/wiki/Nasdaq-100",):
         html = U.get(url, as_json=False, tries=2) or ""
         m = _re.search(r'<table[^>]*id="constituents".*?</table>', html, _re.S)
         if not m:
