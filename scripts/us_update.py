@@ -24,6 +24,47 @@ UNIVERSE = CFG.get("us_universe") or (
     "COHR LITE CIEN ON NXPI MCHP STX WDC HPE NTAP TER MPWR GFS UMC ASX AMKR NVO AZN MRNA DXCM CVS CI SCHW C USB AXP COF KKR BX "
     "LMT NOC GD AVAV KTOS OXY SLB COP EOG FCX NEM AA NUE F GM TM RACE HLT MAR CCL RCL DAL UAL LULU "
     "GLD SLV TLT SMH SOXX IWM DIA ARKK TQQQ SQQQ SOXL TSLL NVDL").split()
+
+
+def big_universe():
+    """美股股票池擴大：標普 500 ＋ 那斯達克 100（從維基百科成分股表抓，存 data/us_universe.json，7 天更新一次），再加上上面的熱門清單"""
+    import re as _re
+    path = os.path.join(U.DATA, "us_universe.json")
+    try:
+        j = json.load(open(path))
+        if time.time() - j.get("ts", 0) < 7 * 86400 and len(j.get("syms", [])) > 400:
+            return j["syms"]
+    except Exception:  # noqa: BLE001
+        pass
+    syms = []
+    for url in ("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", "https://en.wikipedia.org/wiki/Nasdaq-100"):
+        html = U.get(url, as_json=False, tries=2) or ""
+        m = _re.search(r'<table[^>]*id="constituents".*?</table>', html, _re.S)
+        if not m:
+            continue
+        for row in _re.findall(r"<tr>(.*?)</tr>", m.group(0), _re.S):
+            cells = _re.findall(r"<td[^>]*>(.*?)</td>", row, _re.S)
+            for cell in cells[:2]:
+                t = _re.sub(r"<[^>]+>", "", cell).strip().upper().replace(".", "-")
+                if _re.fullmatch(r"[A-Z][A-Z\-]{0,5}", t):
+                    syms.append(t)
+                    break
+    syms = sorted(set(syms))
+    if len(syms) > 400:
+        with open(path, "w") as fh:
+            json.dump({"ts": time.time(), "syms": syms}, fh)
+        return syms
+    try:
+        return json.load(open(path)).get("syms", [])
+    except Exception:  # noqa: BLE001
+        return []
+
+
+try:
+    UNIVERSE = list(dict.fromkeys(UNIVERSE + big_universe()))
+except Exception as _e:  # noqa: BLE001
+    print("  ! big universe", _e)
+
 WATCH = CFG.get("us_watch", ["NVDA", "AAPL", "MSFT", "TSM", "AMD", "AVGO", "MU", "GOOGL", "META", "AMZN", "TSLA", "SPY", "QQQ"])
 INDEX = [["^GSPC", "標普 500"], ["^IXIC", "那斯達克"], ["^DJI", "道瓊工業"], ["^SOX", "費城半導體"], ["^RUT", "羅素 2000"],
          ["^VIX", "VIX 恐慌指數"], ["^TNX", "美債 10 年殖利率"], ["DX-Y.NYB", "美元指數"], ["GC=F", "黃金"], ["CL=F", "原油"], ["BTC-USD", "比特幣"]]
@@ -255,8 +296,12 @@ def main():
     Ulist = []
     global RAW
     RAW = {}
-    for s in sorted(set(UNIVERSE + [w for w in WATCH if w not in ("SPY", "QQQ")])):
-        d = full.get(s) or chart(s, "1y", div=True)
+    from concurrent.futures import ThreadPoolExecutor
+    todo = sorted(set(UNIVERSE + [w for w in WATCH if w not in ("SPY", "QQQ")]))
+    with ThreadPoolExecutor(6) as ex:  # 股票變多（約 600 檔），同時抓 6 檔
+        got = dict(zip(todo, ex.map(lambda s: full.get(s) or chart(s, "1y", div=True), todo)))
+    for s in todo:
+        d = got.get(s)
         if d:
             RAW[s] = d
         m = metrics(s, d) if d else None

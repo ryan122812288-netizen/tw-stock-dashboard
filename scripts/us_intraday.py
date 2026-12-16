@@ -368,10 +368,11 @@ def main():
         t = et_now()
         try:
             Q = {}
-            for s in syms:
-                q = quote(s)
-                if q:
-                    Q[s] = q
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(8) as ex:  # 約 600 檔，同時抓 8 檔，1 分鐘內抓完
+                for s, q in zip(syms, ex.map(quote, syms)):
+                    if q:
+                        Q[s] = q
             if Q:
                 LASTQ.clear()
                 LASTQ.update(Q)
