@@ -90,7 +90,7 @@ def chart(sym, rng="1y", div=False):
                 p_ = M["regularMarketPrice"]
                 rows.append([d_, round(M.get("regularMarketOpen") or p_, 4), round(M.get("regularMarketDayHigh") or p_, 4),
                              round(M.get("regularMarketDayLow") or p_, 4), round(p_, 4), int(M.get("regularMarketVolume") or 0)])
-                divs = sum(v["amount"] for v in (R.get("events", {}).get("dividends", {}) or {}).values()
+        divs = sum(v["amount"] for v in (R.get("events", {}).get("dividends", {}) or {}).values()
                    if v.get("date", 0) > time.time() - 365 * 86400) if div else 0
         return {"rows": rows, "div": divs, "name": R["meta"].get("shortName") or sym}
     except Exception:  # noqa: BLE001
