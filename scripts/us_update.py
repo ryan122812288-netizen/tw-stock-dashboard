@@ -68,14 +68,29 @@ def chart(sym, rng="1y", div=False):
         off = R["meta"].get("gmtoffset", 0)
         qd = R["indicators"]["quote"][0]
         rows = []
-        for i, t in enumerate(R["timestamp"]):
+        M = R["meta"]
+        ts_ = R["timestamp"]
+        for i, t in enumerate(ts_):
             c = qd["close"][i]
+            if c is None and i == len(ts_) - 1 and M.get("regularMarketPrice"):
+                # Yahoo 常常最後一根日 K 的收盤是空的，用 meta 的最新價補（不然整天的資料會停在前一天）
+                c = M["regularMarketPrice"]
+                for k_, mk in (("high", "regularMarketDayHigh"), ("low", "regularMarketDayLow"), ("volume", "regularMarketVolume")):
+                    if qd[k_][i] is None and M.get(mk) is not None:
+                        qd[k_][i] = M[mk]
             if c is None:
                 continue
             d = datetime.fromtimestamp(t + off, timezone.utc).strftime("%Y-%m-%d")
             rr = lambda k: round(qd[k][i], 4) if qd[k][i] is not None else c
             rows.append([d, rr("open"), rr("high"), rr("low"), round(c, 4), int(qd["volume"][i] or 0)])
-        divs = sum(v["amount"] for v in (R.get("events", {}).get("dividends", {}) or {}).values()
+        rmt = M.get("regularMarketTime")
+        if rmt and M.get("regularMarketPrice") and rows:
+            d_ = datetime.fromtimestamp(rmt + off, timezone.utc).strftime("%Y-%m-%d")
+            if d_ > rows[-1][0]:
+                p_ = M["regularMarketPrice"]
+                rows.append([d_, round(M.get("regularMarketOpen") or p_, 4), round(M.get("regularMarketDayHigh") or p_, 4),
+                             round(M.get("regularMarketDayLow") or p_, 4), round(p_, 4), int(M.get("regularMarketVolume") or 0)])
+                divs = sum(v["amount"] for v in (R.get("events", {}).get("dividends", {}) or {}).values()
                    if v.get("date", 0) > time.time() - 365 * 86400) if div else 0
         return {"rows": rows, "div": divs, "name": R["meta"].get("shortName") or sym}
     except Exception:  # noqa: BLE001
