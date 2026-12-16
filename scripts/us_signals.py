@@ -131,7 +131,8 @@ class Signals:
         mo = mkt[0][4] if mkt else None
         mkt_c = {b[0]: b[3] for b in (mkt or [])}
         new, watch = [], []
-        last_k = max([b[0] for q in Q.values() for b in (q.get("rb") or [])] or [0])
+        # 現在是第幾根 5 分 K：看標普 500（不能看全部，比特幣、期貨 24 小時交易會讓這個數字錯）
+        last_k = max([b[0] for b in (mkt or [])] or [b[0] for q in Q.values() for b in (q.get("rb") or [])][:1] or [0])
         for c, q in Q.items():
             rb = q.get("rb") or []
             p = q.get("p")
