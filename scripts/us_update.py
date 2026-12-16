@@ -119,7 +119,8 @@ def chart(sym, rng="1y", div=False):
         ts_ = R["timestamp"]
         for i, t in enumerate(ts_):
             c = qd["close"][i]
-            if c is None and i == len(ts_) - 1 and M.get("regularMarketPrice"):
+            closed = bool(M.get("regularMarketTime")) and datetime.fromtimestamp(M["regularMarketTime"] + off, timezone.utc).hour >= 16
+            if c is None and i == len(ts_) - 1 and M.get("regularMarketPrice") and closed:
                 # Yahoo 常常最後一根日 K 的收盤是空的，用 meta 的最新價補（不然整天的資料會停在前一天）
                 c = M["regularMarketPrice"]
                 for k_, mk in (("high", "regularMarketDayHigh"), ("low", "regularMarketDayLow"), ("volume", "regularMarketVolume")):
@@ -133,7 +134,7 @@ def chart(sym, rng="1y", div=False):
         rmt = M.get("regularMarketTime")
         if rmt and M.get("regularMarketPrice") and rows:
             d_ = datetime.fromtimestamp(rmt + off, timezone.utc).strftime("%Y-%m-%d")
-            if d_ > rows[-1][0]:
+            if d_ > rows[-1][0] and datetime.fromtimestamp(rmt + off, timezone.utc).hour >= 16:  # 收盤後才補，盤中不補半天的 K 棒
                 p_ = M["regularMarketPrice"]
                 rows.append([d_, round(M.get("regularMarketOpen") or p_, 4), round(M.get("regularMarketDayHigh") or p_, 4),
                              round(M.get("regularMarketDayLow") or p_, 4), round(p_, 4), int(M.get("regularMarketVolume") or 0)])
