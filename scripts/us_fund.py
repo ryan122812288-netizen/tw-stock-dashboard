@@ -141,8 +141,10 @@ def nasdaq_fin(sym):
 def grade(f, name=""):
     if not f:
         return None, "沒有資料"
-    if f.get("cls") == "etf" or "ETF" in name or "倍" in name:
-        return ("lev" if "倍" in name else "etf"), ("槓桿 ETF" if "倍" in name else "ETF")
+    import re as _re
+    lev = "倍" in name or bool(_re.search(r"Ultra|2x|3x|Leveraged|Bear |Bull |Short|Inverse|Daily", name or "", _re.I))
+    if f.get("cls") == "etf" or "ETF" in name or lev:
+        return ("lev" if lev else "etf"), ("槓桿／反向 ETF" if lev else "ETF")
     eps, mc, fpe = f.get("eps"), f.get("mcap"), f.get("fpe")
     why = []
     if eps is not None and eps <= 0:

@@ -121,7 +121,12 @@ class Signals:
             self.list = j["list"]
             self.seen = {x["c"] for x in self.list}
 
+    LEV = {"SQQQ", "TQQQ", "SOXL", "SOXS", "TSLL", "TSLQ", "NVDL", "NVDD", "UVXY", "SVXY", "SPXL", "SPXS", "SPXU", "UPRO", "TNA", "TZA",
+           "LABU", "LABD", "QLD", "QID", "SSO", "SDS", "FAS", "FAZ", "TECL", "TECS", "FNGU", "FNGD", "YINN", "YANG", "BITX", "MSTU", "CONL"}
+
     def eligible(self, c):
+        if c in self.LEV:  # 槓桿／反向 ETF 不做
+            return False
         return self.atr_rank.get(c, 0) >= 0.66 and (self.fund.get(c) or {}).get("g") not in ("bad", "lev")
 
     def update(self, Q, names, day, spy_ok, mkt=None):
