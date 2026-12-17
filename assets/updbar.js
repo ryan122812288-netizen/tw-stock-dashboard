@@ -48,4 +48,8 @@ setInterval(()=>{if(auto&&!document.hidden)pullAll();else render()},20000);
 setInterval(render,5000);window.addEventListener('hashchange',render);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&auto)pullAll()});
 setTimeout(pullAll,3000);render();
+/* Claude 版（claude.ai 裡打開）不能連外網：顯示一條提示，帶去 GitHub 即時版 */
+if(!/github\.io$|^localhost$|^127\./.test(location.hostname)){const b=document.createElement('div');b.style.cssText='position:sticky;top:0;z-index:9999;background:#dc2626;color:#fff;padding:10px 14px;font-size:15px;line-height:1.5;font-weight:700';
+  b.innerHTML='⚠️ 這是 Claude 裡的「備份版」：Claude 的安全規定不准它自己連網抓資料，所以這裡的報價、盤前價、今日走勢都不是即時的。<a href="https://ryan122812288-netizen.github.io/tw-stock-dashboard/#us" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">👉 點這裡開即時版（GitHub 版，每分鐘自動更新）</a>';
+  document.body.prepend(b)}
 })();
