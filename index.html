@@ -729,7 +729,7 @@ async function pullLive(){try{let j=null;if(!window.__apiOff){try{j=await GHFETC
     const px=b.querySelector('.px'),pcs=b.querySelector('.pc');if(px)px.textContent=fmt(q.p,q.p<100?2:q.p<1000?1:0);if(pcs){pcs.className='pc '+sg(pc);pcs.textContent=pm(pc,2)+'%'+(tradingNow()?' 盤中':'')}});
   try{const lq=cur&&window.EX&&EX.liveQ&&EX.liveQ(cur);const det=$('detail');const busy=det&&det.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);if(lq&&det&&!busy&&window.__detP!==cur+':'+lq.p){window.__detP=cur+':'+lq.p;const y=scrollY;renderDetail();scrollTo(0,y)}}catch(e){}
 }catch(e){}}
-function startLive(){pullLive();setInterval(()=>{if(tradingNow()&&!document.hidden)pullLive()},20000);}
+window.pullLive=pullLive;function startLive(){pullLive();setInterval(()=>{if(tradingNow()&&!document.hidden)pullLive()},20000);}
 
 
 /* ---------- picks ---------- */
@@ -886,11 +886,11 @@ new MutationObserver(()=>D&&ixChart()).observe(document.documentElement,{attribu
 }
 
 </script>
-<script src="assets/us_watch.js?v=20261217b"></script><script src="assets/usroute.js?v=20261217a"></script>
+<script src="assets/us_watch.js?v=20261217c"></script><script src="assets/usroute.js?v=20261217a"></script><script src="assets/updbar.js?v=20261217a"></script>
 <script src="assets/tools.js?v=20261214i"></script>
 <script src="assets/daytrade.js?v=20261214n"></script>
 <script src="assets/ipchart.js?v=20261214n"></script>
-<script src="assets/ussig.js?v=20261215h"></script>
+<script src="assets/ussig.js?v=20261217a"></script>
 <script src="assets/localai.js?v=20261215a"></script>
 <script>
 {
