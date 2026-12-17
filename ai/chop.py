@@ -1,0 +1,160 @@
+"""熱門震盪股：成交量大、盤中「一下上去一下下來」來回很多次的股票（適合來回當沖的候選）。
+
+用 ipath 的 5 分 K 資料庫（最近約 50 個交易日、每檔每天一條 5 分 K 路徑）算每檔股票：
+  - 每天的振幅（最高到最低）
+  - 每天的「來回段數」：漲或跌超過門檻（至少要大於來回成本）才算一段，數一天有幾段
+  - 收盤離開盤多遠 ÷ 振幅（越小代表越是在區間裡來回，不是單邊）
+再加上成交金額（熱門程度），挑出「又熱門、又會來回」的股票。
+誠實回測：過去 20 天的來回段數，對「隔天」的來回段數有多少預測力（逐日的等級相關）。
+用法：python ai/chop.py <lib_dir> <repo_root> <out.json>
+"""
+import json, os, sys
+from datetime import datetime, timezone, timedelta
+import numpy as np
+
+TW = timezone(timedelta(hours=8))
+COST = {"us": 0.15, "tw": 0.35}       # 一買一賣的大約成本（%）：美股手續費；台股當沖手續費＋減半證交稅
+MIN_LEG = {"us": 0.5, "tw": 0.8}      # 一段至少要這麼大（%），扣掉成本還有得賺
+LEV = {"SQQQ", "TQQQ", "SOXL", "SOXS", "UVXY", "SPXU", "SPXL", "UPRO", "SDS", "SSO", "QLD", "QID", "TNA", "TZA", "LABU", "LABD",
+       "FAS", "FAZ", "NVDL", "NVDD", "TSLL", "TSLQ", "TSLZ", "MSTU", "MSTX", "CONL", "BITX", "UDOW", "SDOW", "YINN", "YANG", "TECL", "TECS"}
+
+
+def legs(path, hi, lo, thr):
+    """之字形：從開盤開始，價格反向走超過 thr% 才算換一段。回傳段數和每段大小。"""
+    pts = [0.0] + [float(x) for x in path]   # 只用 5 分 K 收盤價（同一根裡高低誰先誰後不知道，用了會多算）
+    ext, d, out, start = 0.0, 0, [], 0.0
+    for v in pts:
+        if d == 0:
+            if v >= thr:
+                d, ext, start = 1, v, 0.0
+            elif v <= -thr:
+                d, ext, start = -1, v, 0.0
+            continue
+        if d == 1:
+            if v > ext:
+                ext = v
+            elif ext - v >= thr:
+                out.append(ext - start)
+                start, ext, d = ext, v, -1
+        else:
+            if v < ext:
+                ext = v
+            elif v - ext >= thr:
+                out.append(start - ext)
+                start, ext, d = ext, v, 1
+    if d != 0:
+        out.append(abs(ext - start))
+    return out
+
+
+def day_stats(Z, HI, LO, atr, market):
+    p, h, l = Z * atr * 100, HI * atr * 100, LO * atr * 100
+    rng = float(np.nanmax(h) - np.nanmin(l))
+    thr = max(MIN_LEG[market], 0.22 * rng)
+    L = legs(p, h, l, thr)
+    big = [x for x in L if x >= MIN_LEG[market]]
+    return {"rng": rng, "n": len(big), "leg": float(np.median(big)) if big else 0.0, "eff": abs(float(p[-1])) / rng if rng > 0 else 1.0,
+            "sum": float(sum(big))}
+
+
+def turnover(market, root):
+    """近 20 天平均成交金額（美股：美元；台股：台幣）、名稱、最新價、20 日高低"""
+    out = {}
+    if market == "us":
+        K = json.load(open(os.path.join(root, "data", "us_k.json")))
+        for c, (n, rows) in K.items():
+            r = rows[-20:]
+            if len(r) < 5:
+                continue
+            out[c] = {"n": n, "tv": float(np.mean([x[4] * x[5] for x in r])), "p": r[-1][4], "hi": max(x[2] for x in r), "lo": min(x[3] for x in r)}
+    else:
+        K = None
+        for f in (os.path.join(root, "data", "ai", "kall.json"), "/tmp/kall.json"):
+            if os.path.exists(f):
+                K = json.load(open(f))
+                break
+        if K is None:  # 全部台股的日 K（ai 分支）
+            import urllib.request
+            K = json.loads(urllib.request.urlopen("https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/ai/kall.json", timeout=60).read())
+        for c, v_ in K.items():
+            n, rr = v_[0], v_[1]
+            r = (rr or [])[-20:]
+            if len(r) < 5:
+                continue
+            out[c] = {"n": n or c, "tv": float(np.mean([x[4] * x[5] * 1000 for x in r])), "p": r[-1][4], "hi": max(x[2] for x in r), "lo": min(x[3] for x in r)}
+    return out
+
+
+def run(market, lib_dir, root):
+    z = np.load(os.path.join(lib_dir, f"lib_{market}.npz"))
+    Z, HI, LO, sym, date, atr = z["Z"], z["HI"], z["LO"], z["sym"], z["date"], z["atr"]
+    TV = turnover(market, root)
+    per = {}
+    for i in range(len(sym)):
+        s = str(sym[i])
+        per.setdefault(s, []).append((str(date[i]), day_stats(Z[i], HI[i], LO[i], float(atr[i]), market)))
+    # 回測：過去 20 天平均段數 → 隔天段數（每天跨股票的等級相關，取平均）
+    days = sorted({str(d) for d in date})
+    ics, ics_rng = [], []
+    for k, d in enumerate(days[25:], 25):
+        a, b, c_, e = [], [], [], []
+        for s, L in per.items():
+            hist = [x for dd, x in L if dd < d][-20:]
+            nxt = [x for dd, x in L if dd == d]
+            if len(hist) >= 10 and nxt:
+                a.append(np.mean([x["n"] * x["leg"] for x in hist]))
+                b.append(nxt[0]["n"] * nxt[0]["leg"])
+                c_.append(np.mean([x["n"] for x in hist]))
+                e.append(nxt[0]["n"])
+        if len(a) >= 30:
+            rk = lambda v: np.argsort(np.argsort(v))
+            ics.append(np.corrcoef(rk(a), rk(b))[0, 1])
+            ics_rng.append(np.corrcoef(rk(c_), rk(e))[0, 1])
+    rows = []
+    for s, LL in per.items():
+        L = [x for _, x in LL][-20:]
+        if len(L) < 8 or s not in TV:
+            continue
+        if market == "us" and (s in LEV or s.startswith("^")):
+            continue
+        if market == "tw" and s.startswith("00"):
+            continue
+        n = float(np.median([x["n"] for x in L]))
+        leg = float(np.median([x["leg"] for x in L if x["leg"] > 0] or [0]))
+        rng = float(np.median([x["rng"] for x in L]))
+        eff = float(np.median([x["eff"] for x in L]))
+        cap = float(np.mean([x["sum"] for x in L]))           # 一天「來回加起來」平均有幾 %
+        good = float(np.mean([x["n"] >= 3 for x in L]))        # 有 3 段以上來回的日子比例
+        T = TV[s]
+        rows.append({"c": s, "n": T["n"], "tv": T["tv"], "p": T["p"], "hi": T["hi"], "lo": T["lo"], "legs": round(n, 1), "leg": round(leg, 2),
+                     "rng": round(rng, 2), "eff": round(eff, 2), "cap": round(cap - n * COST[market], 2), "good": round(good, 2), "days": len(L),
+                     "last": LL[-1][0]})
+    if not rows:
+        return {"s": [], "bt": {}}
+    tvs = sorted((r["tv"] for r in rows), reverse=True)
+    hot_cut = tvs[min(len(tvs) - 1, 120 if market == "us" else 80)]   # 成交金額前 120（美）／前 80（台）才算熱門
+    hot = [r for r in rows if r["tv"] >= hot_cut]
+    for r in hot:
+        r["score"] = round(r["cap"] * (1 - 0.5 * r["eff"]) * (0.5 + r["good"]), 3)
+        r["hot"] = tvs.index(r["tv"]) + 1
+    hot.sort(key=lambda r: -r["score"])
+    return {"s": hot[:40], "nhot": len(hot), "hot_cut": hot_cut,
+            "bt": {"ic_cap": round(float(np.mean(ics)), 3) if ics else None, "ic_legs": round(float(np.mean(ics_rng)), 3) if ics_rng else None,
+                   "days": len(ics), "min_leg": MIN_LEG[market], "cost": COST[market]}}
+
+
+def main():
+    lib_dir, root, out = sys.argv[1], sys.argv[2], sys.argv[3]
+    R = {"t": datetime.now(TW).strftime("%Y-%m-%d %H:%M")}
+    for m in ("tw", "us"):
+        try:
+            R[m] = run(m, lib_dir, root)
+            print(m, len(R[m]["s"]), R[m]["bt"])
+        except Exception as e:  # noqa: BLE001
+            print(m, "fail", e)
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(R, fh, ensure_ascii=False, separators=(",", ":"))
+
+
+if __name__ == "__main__":
+    main()

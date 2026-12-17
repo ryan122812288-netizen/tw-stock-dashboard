@@ -29,6 +29,8 @@ jobs:
         run: python -u ai/ipath.py build /tmp/ipath
       - name: 美股基本面快篩
         run: python -u scripts/us_fund.py . /tmp/ipath/us_fund.json || echo "基本面抓取失敗"
+      - name: 熱門震盪股（成交量大、盤中來回多）
+        run: python -u ai/chop.py /tmp/ipath . /tmp/ipath/chop.json || echo "震盪股計算失敗"
       - name: 放到 ipath 分支
         run: |
           cd /tmp/ipath
