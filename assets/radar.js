@@ -39,6 +39,22 @@ function card(m,g,i){const $$=m==='us'?'$':'';const P=v=>$$+f(v,v<10?3:2);const 
   <tr><td style="padding:1px 10px 1px 0">剩下的賣在</td><td><b class="up">${P(g.t2)}</b>（${pf((g.t2/g.entry-1)*100)}，今天預估高點 ${P(g.T?g.T.pH:g.s.hi)}）</td></tr>
   <tr><td style="padding:1px 10px 1px 0">跌破就停損</td><td><b class="dn">${P(g.stop)}</b>（${pf(-g.risk)}）</td></tr>
   <tr><td style="padding:1px 10px 1px 0">建議數量</td><td>${g.sh>0?`<b>${g.sh} 股</b>，要花約 NT$${Math.round(g.sh*g.entry*(m==='us'?fx():1)).toLocaleString('zh-TW')}（停損時最多賠約 NT$${risk().toLocaleString('zh-TW')}；錢不夠就買少一點，賠的也會等比例變少）`:'停損距離太遠，這檔不適合你設定的風險'}</td></tr></table></div>`}
+
+/* 📈 今天穩定上漲中：全部股票裡，今天開盤到現在「一路穩穩往上」的（線性回歸 R²≥0.7、漲 ≥1.5%、離今天高點不遠） */
+function trendList(m){const keys=m==='us'?Object.keys((window.USLIVE&&USLIVE.q)||{}).filter(c=>/^[A-Z]/.test(c)):((window.CHOPDATA&&CHOPDATA().tw&&Object.keys(CHOPDATA().tw.st||{}))||[]);
+  const sp=(()=>{try{const g=IPGET(m==='us'?'SPY':'0050');const B=g&&g.f&&g.f.bars;if(B&&B.length)return (B[B.length-1][3]/(g.f.o||B[0][0])-1)*100;if(m==='us'){const q=USLIVE.q['^GSPC'];return q&&q[2]?(q[0]/q[2]-1)*100:null}const ix=window.TWLIVE&&TWLIVE.ix;return ix&&ix.o?(ix.p/ix.o-1)*100:null}catch(e){return null}})();
+  const out=[];for(const c of keys){let g=null;try{g=IPGET(c)}catch(e){}const B=g&&g.f&&!g.f.done&&g.f.bars;if(!B||B.length<12)continue;
+    if(m==='us'&&window.USFUND&&USFUND[c]&&(USFUND[c].g==='lev'))continue;
+    const o=g.f.o||B[0][0],x=B.map(b=>(b[3]/o-1)*100),n=x.length,tm=(n-1)/2,xm=x.reduce((a,b)=>a+b,0)/n;let sxy=0,sxx=0,syy=0;x.forEach((v,i)=>{sxy+=(i-tm)*(v-xm);sxx+=(i-tm)**2;syy+=(v-xm)**2});
+    const sl=sxy/sxx,r2=syy>0?sxy*sxy/(sxx*syy):0,up=x[n-1],mx=Math.max(...x),dd=mx-up;
+    if(r2>=0.7&&sl>0&&up>=1.5&&dd<=0.35*up)out.push({c,up,r2,dd,now:B[n-1][3],o,low:Math.min(...B.slice(-6).map(b=>b[2])),bad:m==='us'&&window.USFUND&&USFUND[c]&&USFUND[c].g==='bad'})}
+  out.sort((a,b)=>b.r2*b.up-a.r2*a.up);return{sp,L:out.slice(0,8)}}
+function trendHTML(m){if(sess(m)!=='open')return '';const {sp,L}=trendList(m);if(!L.length)return '';const $$=m==='us'?'$':'';const P=v=>$$+f(v,v<10?3:2);
+  const weak=sp!=null&&sp<0;const nm=c=>{try{return m==='us'?(((window.USD||{}).all||{})[c]||{}).n||c:(CHOPDATA().tw.s.find(r=>r.c===c)||{}).n||c}catch(e){return c}};
+  return `<div style="margin-top:12px;padding-top:10px;border-top:2px dashed var(--soft,#ccc)"><b style="font-size:16px">📈 今天一路穩定上漲中（順勢）</b>
+  <p class="s" style="margin:4px 0">${m==='us'?'大盤（標普 500）':'大盤'}開盤到現在 ${pf(sp)}。${weak?'<b class="up">大盤偏弱、它卻穩穩漲＝相對強勢：回測這種情況收盤前還有一點點優勢（平均 +0.06～+0.09%、勝率 53～56%），但很小。</b>':'<b>老實說：大盤也在漲的日子，回測裡「已經穩穩漲了一段的股票」剩下時間平均反而小跌（美股 -0.37～-0.49%，勝率 29～34%），等拉回買也一樣是虧的。所以這裡只是讓你看到，不是叫你追。</b>'}</p>
+  ${L.map(x=>`<div style="font-size:14px;padding:5px 0;border-bottom:1px dashed var(--soft,#ddd)"><button class="nm-btn" data-rq="${esc(x.c)}" style="font-weight:800">${esc(nm(x.c))} <span style="opacity:.65">${esc(x.c)}</span></button> 現在 <b>${P(x.now)}</b>，開盤到現在 <b class="up">${pf(x.up)}</b>（走得很直：${Math.round(x.r2*100)} 分，離今天高點 ${f(x.dd,1)}%）${x.bad?' ⚠️虧損公司':''}${weak?`｜真的要跟：拉回不破最近 30 分鐘低點 ${P(x.low)} 才考慮，跌破就走`:''}</div>`).join('')}
+  <p class="s" style="margin:4px 0 0">回測樣本：美股約 580 檔、台股約 250 檔，最近約 50 個交易日、每 5 分 K。看起來「一直穩定上漲、一直錯過」，很多是事後才看得出來；當下你不知道哪一檔會繼續漲、哪一檔下一秒回頭。</p></div>`}
 function panel(m){const S=sess(m);const CH=window.CHOPDATA&&CHOPDATA();const L=CH&&CH[m]&&CH[m].s||[];const M=mkt(m);
   let body='';
   if(S!=='open'){body=`<p style="font-size:15px;margin:6px 0">${m==='us'?(S==='pre'?'🕓 美股還沒開盤（台灣 22:30 開盤，夏令 21:30）。':'🌙 美股正常盤現在沒有開。'):(S==='pre'?'🕓 台股還沒開盤（09:00 開盤）。':'🌙 台股現在沒有開盤。')}開盤後這裡會每分鐘列出「此時此刻條件到位」的股票。先看今天的候選：</p>
@@ -53,6 +69,7 @@ function panel(m){const S=sess(m);const CH=window.CHOPDATA&&CHOPDATA();const L=C
   <h2 style="margin:0">🎯 當沖雷達：此時此刻看哪一檔（${m==='us'?'美股':'台股'}，只做多）</h2>
   <p class="s" style="margin:4px 0">從「🔥 熱門震盪股」裡，每 1 分鐘挑出：這一段已經跌到平常的幅度、價格在今天預估低檔、而且開始止跌的。${M?`｜${m==='us'?'標普 500':'加權指數'} ${pf(M.ch)}`:''}｜每筆最多賠 NT$${risk().toLocaleString('zh-TW')}（可在「⚡ 即時當沖」改）｜${new Date().toLocaleTimeString('zh-TW',{hour12:false})} 更新</p>
   ${body}
+  ${(()=>{try{return trendHTML(m)}catch(e){console.warn('trend',e);return ''}})()}
   <p class="s" style="margin:8px 0 0">這是條件，不是買賣指令。回測：「這一段會跌多深、彈多高」的幅度估得準，但「下一段往上還往下」猜不到，所以一定要照停損；一天賠 2 次就停手。</p></section>`}
 function mount(){[['us','usView'],['tw','twView']].forEach(([m,v])=>{const V=document.getElementById(v);if(!V)return;const id=m+'Radar';const h=panel(m);const old=document.getElementById(id);
   const t=document.createElement('div');t.innerHTML=h;const n=t.firstElementChild;if(old)old.replaceWith(n);else V.insertBefore(n,V.firstChild)})}
