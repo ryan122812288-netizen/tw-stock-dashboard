@@ -5,7 +5,7 @@ const st=document.createElement('style');st.textContent=`.jnav{flex-basis:100%;d
 .mnav .jnav button{flex:none!important;min-height:34px;padding:0 12px;font-size:14px;font-weight:700;border-radius:999px;border:2px solid var(--line);white-space:nowrap}
 .mnav .jnav button.cur{background:var(--ink);color:var(--bg)}`;document.head.appendChild(st);
 const row=document.createElement('div');row.className='jnav';row.setAttribute('aria-label','分類快速跳轉');nav.appendChild(row);
-const SHORT=[[/自選美股|美股自選|我的美股自選/,'⭐ 自選'],[/^自選股|我的自選/,'⭐ 自選'],[/即時當沖|美股即時當沖/,'⚡ 即時當沖'],[/熱門震盪/,'🔥 熱門震盪'],[/隔日沖/,'🌙 隔日沖'],[/當沖/,'⚡ 當沖'],
+const SHORT=[[/當沖雷達/,'🎯 當沖雷達'],[/自選美股|美股自選|我的美股自選/,'⭐ 自選'],[/^自選股|我的自選/,'⭐ 自選'],[/即時當沖|美股即時當沖/,'⚡ 即時當沖'],[/熱門震盪/,'🔥 熱門震盪'],[/隔日沖/,'🌙 隔日沖'],[/當沖/,'⚡ 當沖'],
   [/條件選股/,'🎯 條件選股'],[/系統評分排行|評分排行/,'🏆 排行'],[/暴漲|飆股|起漲/,'🚀 可能大漲'],[/法人/,'🏦 法人'],[/大盤|指數走勢/,'📈 大盤'],[/類股/,'🧩 類股'],[/消息|新聞/,'📰 新聞'],
   [/美股盤與台美連動/,'🇺🇸 美股連動'],[/今日提醒/,'🔔 提醒'],[/AI|分析師/,'🤖 AI 分析'],[/量化/,'🧮 量化']];
 function label(t){t=(t||'').trim();for(const [re,l] of SHORT)if(re.test(t))return l;return t.replace(/[（(：:].*$/,'').slice(0,8)}

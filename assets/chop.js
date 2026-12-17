@@ -73,7 +73,9 @@ window.SWING=function(c){const m=mkt(c);const CHJ=window.CHOPDATA&&CHOPDATA();co
     else{L.push(`漲完之後，回檔一般 <b>${f(med,1)}%</b>：從 ${P(Math.max(tgt,ep))} 算大約拉回到 <b>${P(Math.max(tgt,ep)*(1-med/100))}</b>。手上有的可以在 ${P(tgt)} 附近分批賣；沒有的別追，等回檔到那附近止跌再說。`);
       short=`🎯 上漲段 +${f(sofar,1)}%：一半機會漲到 ${P(tgt)}，之後回檔約 ${f(med,1)}%`}}
   L.push(ks);
-  return Object.assign(base,{live:true,short,lines:L})};
+  let X=null;if(z.d!==0){const dn=z.d===-1;const sp=o*(1+z.start/100),ep=o*(1+z.ext/100);const sofar=Math.abs(z.ext-z.start);const tot=condMed(q,sofar);
+    X={d:z.d,sp,ep,now,sofar,tot,tgt:sp*(1+(dn?-tot:tot)/100),pMore:S(q,sofar+0.5*med)/Math.max(S(q,sofar),1e-9),back:Math.abs(z.v-z.ext),idle:z.n-z.ie,bars:z.ie-z.i0}}
+  return Object.assign(base,{live:true,short,lines:L,X,now,hi,lo,o,kb:ks.startsWith('🟢')?1:ks.startsWith('🔴')?-1:0,thr:ST.thr,t:tm(z.n)})};
 window.SWHTML=function(c){const s=window.SWING&&SWING(c);if(!s)return '';const B=(window.CHOPDATA&&CHOPDATA()[s.m]||{}).swbt||{};
   return `<div style="margin:8px 0;padding:10px 12px;border:2px solid #f59e0b;border-radius:10px"><b style="font-size:16px">🎯 來回節奏：這一段大概走到哪、什麼時候轉</b>${s.live?' <span class="xt">即時</span>':''}
   <ul style="margin:6px 0 0;padding-left:20px;line-height:1.6;font-size:14px">${s.lines.map(x=>`<li>${x}</li>`).join('')}</ul>
