@@ -19,7 +19,14 @@ function get(c){if(!DT)return null;const us=isUS(c);const M=us?DT.us:DT.tw;if(!M
   const pUp=lerp(G,P,gap),oc=lerp(G,E,gap),up=Math.max(.2,lerp(G,U,gap)),dn=Math.min(-.2,lerp(G,Dn,gap));
   const up8=U8?Math.max(up,lerp(G,U8,gap)):null,dn8=D2?Math.min(dn,lerp(G,D2,gap)):null;
   const o=open||y*(1+gap/100);
-  return{c,n,us,nx:typeof nx==='string'?nx:'',gap,src,y,open:o,openReal:!!open,live,hi,lo,pUp,oc,up,dn,pH:o*(1+up/100),pL:o*(1+dn/100),up8,dn8,pH8:up8!=null?o*(1+up8/100):null,pL8:dn8!=null?o*(1+dn8/100):null,pC:o*(1+oc/100),bt:M.bt,asof:M.asof,cost:M.cost}}
+  /* 全頁「今天的最高／最低」只用這一組：開盤前＝模型；開盤後＝已經走出來的高低＋剩下時間的預測（盤中 K 線相似日），所以每個地方都會一樣 */
+  let pH=o*(1+up/100),pL=o*(1+dn/100),pC=o*(1+oc/100),pH8=up8!=null?o*(1+up8/100):null,pL8=dn8!=null?o*(1+dn8/100):null,basis='開盤前模型（用跳空和這檔的習慣算）',pNow=null;
+  if(open){let g=null;try{g=window.IPGET&&IPGET(c)}catch(e){}const F=g&&g.f;const same=F&&!F.done&&F.bars&&F.bars.length&&(!window.IPTODAY||g.J.day===IPTODAY(us?'us':'tw'));
+    if(same){pH=Math.max(hi||0,F.hi);pL=Math.min(lo||1e18,F.lo);pC=F.m[F.m.length-1];pNow=Math.round(F.pUp*100);basis='盤中：已經走出來的高低＋剩下時間的預測（每 2 分鐘更新）'}
+    else if(hi&&lo){pH=Math.max(pH,hi);pL=Math.min(pL,lo);basis='盤中：模型區間，已經超出的部分換成實際高低'}
+    if(pH8!=null)pH8=Math.max(pH8,pH);if(pL8!=null)pL8=Math.min(pL8,pL)}
+  const upR=(pH/o-1)*100,dnR=(pL/o-1)*100;
+  return{c,n,us,nx:typeof nx==='string'?nx:'',gap,src,y,open:o,openReal:!!open,live,hi,lo,pUp,oc:(pC/o-1)*100,up:upR,dn:dnR,pH,pL,basis,pNow,up8:pH8!=null?(pH8/o-1)*100:null,dn8:pL8!=null?(pL8/o-1)*100:null,pH8,pL8,pC,bt:M.bt,asof:M.asof,cost:M.cost}}
 function lean(x){if(x.pUp>=65)return['up','略偏收紅（參考）'];if(x.pUp<=35)return['dn','略偏收黑（參考）'];return['','方向沒有優勢（接近五五波）']}
 function plan(x){const tgt=x.open*(1+x.up*.7/100),stp=x.open*(1+Math.max(x.dn*1.2,-8)/100);
   let state='';
@@ -36,7 +43,7 @@ function svg(x){const lo=Math.min(x.pL,x.lo||x.pL,x.live||x.pL),hi=Math.max(x.pH
 function html(c){const x=get(c);if(!x)return '';const L=lean(x),P=plan(x),B=x.bt||{};const $$=x.us?'$':'';
   const dir=B.dir_acc!=null?`方向準確率 ${Math.round(B.dir_acc*100)}%（跟丟銅板差不多）`:'';
   return `<div class="fccard dtcard" style="border-left:4px solid #ff7a00"><h4 style="font-size:20px">📅 ${x.nx?'下一個交易日':'今天'}的走勢（當沖參考）<span class="xt ${L[0]==='up'?'g':L[0]==='dn'?'r':''}" style="margin-left:6px">${L[1]}</span></h4>
-  <p style="margin:4px 0;font-size:14px">${esc(x.src)}：跳空 <b>${pf(x.gap)}</b>，開盤 ${$$}${px(x.open)}。模型估今天：<b>最高約 ${$$}${px(x.pH)}（${pf(x.up)}）</b>、<b>最低約 ${$$}${px(x.pL)}（${pf(x.dn)}）</b>、收盤中間值 ${$$}${px(x.pC)}（${pf(x.oc,2)}，從開盤算）；收紅機率 ${Math.round(x.pUp)}%。</p>
+  <p style="margin:4px 0;font-size:14px">${esc(x.src)}：跳空 <b>${pf(x.gap)}</b>，開盤 ${$$}${px(x.open)}。今天預估（${esc(x.basis)}）：<b>最高約 ${$$}${px(x.pH)}（${pf(x.up)}）</b>、<b>最低約 ${$$}${px(x.pL)}（${pf(x.dn)}）</b>、收盤中間值 ${$$}${px(x.pC)}（${pf(x.oc,2)}，從開盤算）；${x.pNow!=null?`收盤比現在高的機率 ${x.pNow}%`:`收紅機率 ${Math.round(x.pUp)}%`}。</p>
   ${x.pH8!=null?`<p style="margin:2px 0;font-size:14px">🌊 <b>波動大的日子</b>（大約 5 天有 1 天）：最高可到 <b class="up">${$$}${px(x.pH8)}（${pf(x.up8)}）</b>、最低可到 <b class="dn">${$$}${px(x.pL8)}（${pf(x.dn8)}）</b>，從開盤算。上面那組是「一般的日子」（一半的日子會超過、一半不到），所以看起來比較小。</p>`:''}
   <p style="margin:2px 0;font-size:14px">📊 換算成「比昨收 ${$$}${px(x.y)}」：最高 <b class="up">${pf((x.pH/x.y-1)*100)}</b>、最低 <b class="dn">${pf((x.pL/x.y-1)*100)}</b>、收盤中間值 <b>${pf((x.pC/x.y-1)*100)}</b>${x.live!=null?`；現在 ${$$}${px(x.live)}（${pf((x.live/x.y-1)*100)}）`:''}。</p>
   ${svg(x)}<p class="s" style="margin:0">橘色框＝今天大概的高低範圍（一半的日子會在框內，波動大的日子會超出）${x.lo!=null?'；灰色＝今天已經走過的高低':''}。</p>

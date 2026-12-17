@@ -59,7 +59,7 @@ window.SWING=function(c){const m=mkt(c);const CHJ=window.CHOPDATA&&CHOPDATA();co
   const {f:F}=g;const B=F.bars,o=F.o||B[0][0],now=B[B.length-1][3];const pc=B.map(b=>(b[3]/o-1)*100);const z=zig(pc,ST.thr);
   const hi=Math.max(...B.map(b=>b[1])),lo=Math.min(...B.map(b=>b[2]));const done=(hi-lo)/o*100;const ks=kSig(B);
   const tm=k=>window.IPHM?IPHM(m,k):'';const L=[];let short='';
-  L.push(`今天到現在：最高 ${P(hi)}、最低 ${P(lo)}，已經走了 <b>${f(done,1)}%</b> 振幅（平常一天 ${f(ST.rng,1)}%${done<ST.rng?`，照平常還有約 ${f(ST.rng-done,1)}% 的空間`:'，已經超過平常，接下來波動可能變小'}）；已經來回 ${z.legs.length} 段。`);
+  const T=window.DTGET&&DTGET(c);L.push(`今天到現在：最高 ${P(hi)}、最低 ${P(lo)}${T?`（今天預估最高 ${P(T.pH)}、最低 ${P(T.pL)}，跟「📅 今天的走勢」同一組）`:''}，已經走了 <b>${f(done,1)}%</b> 振幅（平常一天 ${f(ST.rng,1)}%${done<ST.rng?`，照平常還有約 ${f(ST.rng-done,1)}% 的空間`:'，已經超過平常，接下來波動可能變小'}）；已經來回 ${z.legs.length} 段。`);
   if(z.d===0){L.push(`現在還在開盤價附近小幅晃（還沒走出一段 ${f(ST.thr,1)}% 以上的走勢），方向還沒出來。`);short=`🎯 還在開盤附近整理（一段平常 ${f(med,1)}%）`}
   else{const dn=z.d===-1;const sp=o*(1+z.start/100),ep=o*(1+z.ext/100);const sofar=Math.abs(z.ext-z.start);const bars=z.ie-z.i0,idle=z.n-z.ie;
     const tot=condMed(q,sofar);const more=Math.max(0,tot-sofar);const pMore=S(q,sofar+0.5*med)/Math.max(S(q,sofar),1e-9);

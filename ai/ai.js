@@ -549,7 +549,7 @@ const usd2=v=>v==null?'—':'$'+fmt(v,2);
 const ntd=v=>v==null?'':`<span style="opacity:.7;font-size:12px">（NT$${Math.round(v*FXR()).toLocaleString('zh-TW')}）</span>`;
 function usLiveP(c){const q=window.USLIVE&&USLIVE.q&&USLIVE.q[c];return q&&q[0]?q[0]:null}
 function planRows(c,v){const p=v.plan||{},now=usLiveP(c)||v.base;const st=now&&p.buy&&p.buy.length?(now<p.buy[0]?'低於觀察區':now<=p.buy[p.buy.length-1]?'<b style="color:#ff7a00">在觀察區內</b>':'高於觀察區'):'';
-  return `<table style="font-size:14px;border-collapse:collapse;margin:6px 0"><tr><td style="padding:2px 10px 2px 0">現價</td><td><b>${usd2(now)}</b>${ntd(now)} ${st?'｜'+st:''}</td></tr>
+  return `<p style="margin:4px 0 0;font-size:13px;opacity:.85">📆 波段計畫（幾天～幾週，不是今天當沖）</p><table style="font-size:14px;border-collapse:collapse;margin:6px 0"><tr><td style="padding:2px 10px 2px 0">現價</td><td><b>${usd2(now)}</b>${ntd(now)} ${st?'｜'+st:''}</td></tr>
   <tr><td style="padding:2px 10px 2px 0">觀察買點區</td><td><b>${p.buy&&p.buy.length?p.buy.map(usd2).join(' ～ '):'—'}</b>${p.buy&&p.buy.length?ntd(p.buy[0]):''}</td></tr>
   <tr><td style="padding:2px 10px 2px 0">停損（跌破就出場）</td><td><b class="dn">${usd2(p.stop)}</b>${ntd(p.stop)}</td></tr>
   <tr><td style="padding:2px 10px 2px 0">目標一／目標二</td><td><b class="up">${usd2(p.t1)}</b>${ntd(p.t1)} ／ <b class="up">${usd2(p.t2)}</b>${ntd(p.t2)}</td></tr>
