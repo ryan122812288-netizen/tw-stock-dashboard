@@ -30,7 +30,7 @@ function html(m){const M=CH&&CH[m];const B=(M&&M.bt)||{};
   <p class="s" style="margin:4px 0 8px">從${m==='us'?'成交金額前 120 大的美股':'成交金額前 80 大的台股'}裡，用最近 20 天每天的 5 分 K 數「一下上去一下下來」的次數（每段至少 ${f(B.min_leg,1)}%，扣掉來回成本約 ${f(B.cost,2)}% 還有得賺）。越前面＝越熱門、振幅越大、越常在區間裡來回。點名字看今天每 30 分鐘的預估走勢。</p>
   <p style="margin:0 0 8px;font-size:14px;font-weight:700">⏱ 即時重排：${new Date().toLocaleTimeString('zh-TW',{hour12:false})}（每 30 秒，盤中依「今天已經來回多少」重新排名，▲▼＝名次變化）｜價格跟著即時報價｜「平常」的統計每天收盤後重算（${CH?esc(CH.t):'—'}）</p>
   <div class="pc mid" style="padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.6"><b>來回沖的做法（條件，不是指令）</b>：${m==='us'?'複委託只能先買後賣，所以只做「跌到低點附近、止跌才買，反彈賣」：':'只做「跌到低點附近止跌再買、反彈賣」（不放空，比較單純）：'}
-  ① 價格靠近「今天預估低點」或前一段低點，5 分 K 出現紅 K 收回才買；② 反彈一段（約「每段 %」的一半到七成）或碰到預估高點就賣；③ 跌破前一段低點、或跌破今天預估低點就停損，不凹單；④ 一天最多來回 2～3 次，賠 2 次就停手。</div>
+  ① 這一段已經跌到平常的段幅、價格還在低點附近、靠近「今天預估低點」才考慮（回測：等止跌 K 才買沒有比較好）；② 反彈一段（約「每段 %」的一半到七成）或碰到預估高點就賣；③ 跌破前一段低點、或跌破今天預估低點就停損，不凹單；④ 一天最多來回 2～3 次，賠 2 次就停手。</div>
   <div>${rows(m)}</div>
   <p class="s" style="margin:8px 0 0">誠實說明：回測（${B.days||'—'} 個交易日）顯示，「過去 20 天很會來回的股票，隔天也很會來回」這件事相當穩定（等級相關 ${B.ic_cap!=null?f(B.ic_cap,2):'—'}，1 是完全一樣、0 是沒關係）；但<b>「下一段往上還往下」沒辦法預測</b>，每段也不可能都抓到，實際能賺到的通常只有一小部分，還要扣手續費和稅。請小部位、一定照停損。</p></section>`}
 function mount(){if(!CH)return;[['tw','#twView #picks'],['us','#usView #u_picks']].forEach(([m,sel])=>{const at=document.querySelector(sel);if(!at)return;const id=m==='us'?'u_chop':'chop';const old=document.getElementById(id);
@@ -77,11 +77,11 @@ window.SWING=function(c){const m=mkt(c);const CHJ=window.CHOPDATA&&CHOPDATA();co
     L.push(`現在是<b class="${dn?'dn':'up'}">${dn?'下跌段':'上漲段'}</b>：從 ${z.i0===0?'開盤 ':''}${tm(z.i0)} 的 ${P(sp)} ${dn?'跌':'漲'}到 ${tm(z.ie)} 的 ${P(ep)}（${dn?'-':'+'}${f(sofar,1)}%），這段走了約 ${bars*5} 分鐘${idle>0?`；之後 ${idle*5} 分鐘沒有再創新${dn?'低':'高'}`:''}。`);
     L.push(`照這檔平常的段幅，這一段走到 ${f(sofar,1)}% 之後，<b>一半的機會會${dn?'跌':'漲'}到約 ${P(tgt)}</b>（整段 ${f(tot,1)}%，${more>0.05?`還有約 ${f(more,1)}%`:'差不多到了'}）；<b>再多${dn?'跌':'漲'}半段（${f(med/2,1)}%）的機率約 ${Math.round(pMore*100)}%</b>。${left>idle*5?`平常一段走 ${Math.round(ST.dur*5)} 分鐘，大概再 ${left} 分鐘內（約 ${tm(z.ie+Math.round(left/5))} 前）比較可能轉向。`:`照平常（一段約 ${Math.round(ST.dur*5)} 分鐘）時間差不多到了${idle>0?'，而且已經停住一陣子':''}，隨時可能轉向。`}`);
     if(back>=0.4*ST.thr)L.push(`已經從${dn?'低點':'高點'} ${P(ep)} ${dn?'反彈':'拉回'} ${f(back,1)}%：${back>=ST.thr?'已確認轉向':'可能正在轉折，'+(dn?'要反彈超過':'要拉回超過')+` ${f(ST.thr,1)}% 才算確認`}。`);
-    if(dn){const bl=Math.min(tgt,ep);L.push(`轉上來之後，下一段反彈一般 <b>${f(med,1)}%</b>（7 成的反彈至少 ${f(q[2],1)}%）：從 ${P(bl)} 算大約反彈到 <b>${P(bl*(1+med/100))}</b>。只做多的話：等止跌（紅 K 收回）再買、反彈到一半段（${P(bl*(1+med*.5/100))}～${P(bl*(1+med*.7/100))}）就可以先賣，跌破 ${P(bl*(1-ST.thr*.5/100))} 停損。`);
+    if(dn){const bl=Math.min(tgt,ep);L.push(`轉上來之後，下一段反彈一般 <b>${f(med,1)}%</b>（7 成的反彈至少 ${f(q[2],1)}%）：從 ${P(bl)} 算大約反彈到 <b>${P(bl*(1+med/100))}</b>。只做多的話：在低點附近、不追反彈；反彈到一半段（${P(bl*(1+med*.5/100))}～${P(bl*(1+med*.7/100))}）就可以先賣，跌破 ${P(bl*(1-ST.thr*.5/100))} 停損。`);
       short=back>=0.4*ST.thr?`🎯 下跌段 -${f(sofar,1)}% 後已經從低點 ${P(ep)} 彈 ${f(back,1)}%（再彈超過 ${f(ST.thr,1)}% 就確認轉成上漲段）`:`🎯 下跌段 -${f(sofar,1)}%：一半機會跌到 ${P(tgt)}，之後反彈約 ${f(med,1)}%`}
     else{L.push(`漲完之後，回檔一般 <b>${f(med,1)}%</b>：從 ${P(Math.max(tgt,ep))} 算大約拉回到 <b>${P(Math.max(tgt,ep)*(1-med/100))}</b>。手上有的可以在 ${P(tgt)} 附近分批賣；沒有的別追，等回檔到那附近止跌再說。`);
       short=back>=0.4*ST.thr?`🎯 上漲段 +${f(sofar,1)}% 後已經從高點 ${P(ep)} 拉回 ${f(back,1)}%（再拉回超過 ${f(ST.thr,1)}% 就確認轉成下跌段）`:`🎯 上漲段 +${f(sofar,1)}%：一半機會漲到 ${P(tgt)}，之後回檔約 ${f(med,1)}%`}}
-  L.push(ks);
+  L.push(ks+'（回測：跌深後出現這類止跌或轉弱 K 棒，接下來 30 分鐘並沒有比較會漲或跌，只當參考）');
   let X=null;if(z.d!==0){const dn=z.d===-1;const sp=o*(1+z.start/100),ep=o*(1+z.ext/100);const sofar=Math.abs(z.ext-z.start);const tot=condMed(q,sofar);
     X={d:z.d,sp,ep,now,sofar,tot,tgt:sp*(1+(dn?-tot:tot)/100),pMore:S(q,sofar+0.5*med)/Math.max(S(q,sofar),1e-9),back:Math.abs(z.v-z.ext),idle:z.n-z.ie,bars:z.ie-z.i0}}
   return Object.assign(base,{live:true,short,lines:L,X,now,hi,lo,o,kb:ks.startsWith('🟢')?1:ks.startsWith('🔴')?-1:0,thr:ST.thr,t:tm(z.n)})};

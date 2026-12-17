@@ -12,11 +12,11 @@ function grade(m,r){let s=null;try{s=window.SWING&&SWING(r.c)}catch(e){}if(!s||!
   const lo=T?T.pL:s.lo,hi=T?T.pH:s.hi;const pos=hi>lo?(s.now-lo)/(hi-lo):.5;
   const F=m==='us'&&window.USFUND&&USFUND[r.c];const bad=F&&(F.g==='bad'||F.g==='lev');
   let lvl=0,why=[],warn=[];
-  if(X&&X.d===-1){const deep=X.sofar>=0.8*s.med;const turning=X.back>=0.35*s.thr||s.kb===1;
+  if(X&&X.d===-1){const deep=X.sofar>=0.8*s.med;const atLow=X.back<0.25*s.thr;
     if(deep)why.push(`這段已經跌 ${f(X.sofar,1)}%（平常一段 ${f(s.med,1)}%）`);else warn.push(`這段才跌 ${f(X.sofar,1)}%，平常一段 ${f(s.med,1)}%，可能還沒跌完`);
-    if(turning)why.push(s.kb===1?'最新 5 分 K 出現止跌訊號':`已經從低點彈 ${f(X.back,1)}%`);else warn.push('還沒看到止跌 K');
+    if(atLow)why.push('價格還在這段的低點附近');else warn.push(`已經從低點彈了 ${f(X.back,1)}%（回測：彈起來之後才追，沒有優勢）`);
     if(pos<=.35)why.push('價格在今天預估區間的下緣');
-    lvl=deep&&turning&&pos<=.45?3:deep&&pos<=.5?2:pos<=.35?1:0}
+    lvl=deep&&atLow&&pos<=.45?3:deep&&pos<=.5?2:pos<=.35?1:0}
   else if(X&&X.d===1){if(X.back>=0.5*s.thr&&pos<=.5){lvl=1;why.push(`上漲後拉回 ${f(X.back,1)}%，回到區間中下緣`)}else warn.push('現在是上漲段，別追高')}
   else if(pos<=.3){lvl=1;why.push('靠近今天預估低點')}
   const M=mkt(m);if(M&&M.weak&&lvl>0){lvl--;warn.push(`大盤偏弱（${pf(M.ch)}）`)}
@@ -29,12 +29,12 @@ function grade(m,r){let s=null;try{s=window.SWING&&SWING(r.c)}catch(e){}if(!s||!
   if(lvl<=0)return null;
   const per=Math.max(1e-9,entry-stop);const R=risk();const sh=m==='us'?Math.max(0,Math.floor(R/(per*fx()))):Math.max(0,Math.floor(R/per));
   return{r,s,T,lvl,why,warn,pos,entry,stop,t1,t2,sh,risk:(entry/stop-1)*100}}
-function card(m,g,i){const $$=m==='us'?'$':'';const P=v=>$$+f(v,v<10?3:2);const tag=g.lvl===3?'<span class="xt r" style="background:#16a34a;color:#fff;border-color:#16a34a">✅ 條件到位</span>':g.lvl===2?'<span class="xt" style="background:#f59e0b;color:#111;border-color:#f59e0b">👀 快到了，等止跌 K</span>':'<span class="xt">觀察</span>';
+function card(m,g,i){const $$=m==='us'?'$':'';const P=v=>$$+f(v,v<10?3:2);const tag=g.lvl===3?'<span class="xt r" style="background:#16a34a;color:#fff;border-color:#16a34a">✅ 條件到位</span>':g.lvl===2?'<span class="xt" style="background:#f59e0b;color:#111;border-color:#f59e0b">👀 快到了</span>':'<span class="xt">觀察</span>';
   const ntd=m==='us'?`（約 NT$${Math.round(g.s.now*fx()).toLocaleString('zh-TW')}／股）`:'';
   return `<div style="padding:10px 0;border-bottom:1px solid var(--soft,#ddd)">
   <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>${i+1}.</b><button class="nm-btn" data-rq="${esc(g.r.c)}" style="font-weight:800;font-size:17px">${esc(g.r.n)} <span style="opacity:.65">${esc(g.r.c)}</span></button>${tag}<b>${P(g.s.now)}</b>${ntd}</div>
   <div style="font-size:14px;margin-top:4px">✔ ${g.why.join('；')}${g.warn.length?`<br>⚠️ ${g.warn.join('；')}`:''}</div>
-  <table style="font-size:14px;margin-top:4px;border-collapse:collapse"><tr><td style="padding:1px 10px 1px 0">${g.lvl===3?'可以考慮買在':'等它到這附近、止跌再考慮'}</td><td><b>${P(g.entry)}</b> 附近${g.entry<g.s.now?`（比現在低 ${f((1-g.entry/g.s.now)*100,1)}%）`:''}</td></tr>
+  <table style="font-size:14px;margin-top:4px;border-collapse:collapse"><tr><td style="padding:1px 10px 1px 0">${g.lvl===3?'可以考慮買在':'等它到這附近再考慮'}</td><td><b>${P(g.entry)}</b> 附近${g.entry<g.s.now?`（比現在低 ${f((1-g.entry/g.s.now)*100,1)}%）`:''}</td></tr>
   <tr><td style="padding:1px 10px 1px 0">先賣一半</td><td><b class="up">${P(g.t1)}</b>（${pf((g.t1/g.entry-1)*100)}）</td></tr>
   <tr><td style="padding:1px 10px 1px 0">剩下的賣在</td><td><b class="up">${P(g.t2)}</b>（${pf((g.t2/g.entry-1)*100)}，今天預估高點 ${P(g.T?g.T.pH:g.s.hi)}）</td></tr>
   <tr><td style="padding:1px 10px 1px 0">跌破就停損</td><td><b class="dn">${P(g.stop)}</b>（${pf(-g.risk)}）</td></tr>
@@ -60,17 +60,17 @@ function panel(m){const S=sess(m);const CH=window.CHOPDATA&&CHOPDATA();const L=C
   if(S!=='open'){body=`<p style="font-size:15px;margin:6px 0">${m==='us'?(S==='pre'?'🕓 美股還沒開盤（台灣 22:30 開盤，夏令 21:30）。':'🌙 美股正常盤現在沒有開。'):(S==='pre'?'🕓 台股還沒開盤（09:00 開盤）。':'🌙 台股現在沒有開盤。')}開盤後這裡會每分鐘列出「此時此刻條件到位」的股票。先看今天的候選：</p>
     <p style="font-size:14px;margin:4px 0">${L.slice(0,8).map(r=>`<button class="nm-btn" data-rq="${esc(r.c)}">${esc(r.n)}</button>`).join('、')||'資料準備中'}</p>`}
   else{const G=L.map(r=>grade(m,r)).filter(Boolean).sort((a,b)=>b.lvl-a.lvl||a.pos-b.pos).slice(0,6);
-    body=G.length?G.map((g,i)=>card(m,g,i)).join(''):`<p style="font-size:15px;margin:6px 0">⏳ 此時此刻沒有「跌到低檔又止跌」的熱門股。<b>沒有條件就不做</b>，這也是一種決定；每 1 分鐘會重新掃一次。</p>`;
+    body=G.length?G.map((g,i)=>card(m,g,i)).join(''):`<p style="font-size:15px;margin:6px 0">⏳ 此時此刻沒有「跌深、在低檔」的熱門股。<b>沒有條件就不做</b>，這也是一種決定；每 1 分鐘會重新掃一次。</p>`;
     if(G.length<3){const $$=m==='us'?'$':'';const P=v=>$$+f(v,v<10?3:2);const have=new Set(G.map(g=>g.r.c));
       const near=L.filter(r=>!have.has(r.c)).map(r=>{let s=null;try{s=SWING(r.c)}catch(e){}const T=window.DTGET&&DTGET(r.c);if(!s||!s.live||!T)return null;const zone=T.pL+(T.pH-T.pL)*.3;
         return{r,s,T,zone,dist:(s.now/zone-1)*100}}).filter(x=>x&&x.dist>0).sort((a,b)=>a.dist-b.dist).slice(0,5);
-      if(near.length)body+=`<div style="margin-top:8px"><b>👀 最接近條件的（還沒到，先別買）</b>${near.map(x=>`<div style="font-size:14px;padding:5px 0;border-bottom:1px dashed var(--soft,#ddd)"><button class="nm-btn" data-rq="${esc(x.r.c)}" style="font-weight:800">${esc(x.r.n)} <span style="opacity:.65">${esc(x.r.c)}</span></button> 現在 <b>${P(x.s.now)}</b>${x.s.X?`（${x.s.X.d<0?'下跌段':'上漲段'}）`:''}：要再跌 <b>${f(x.dist,1)}%</b> 到 <b>${P(x.zone)}</b> 附近（今天預估區間下緣，預估低點 ${P(x.T.pL)}），而且出現止跌 K，才會變成 ✅。</div>`).join('')}</div>`}}
+      if(near.length)body+=`<div style="margin-top:8px"><b>👀 最接近條件的（還沒到，先別買）</b>${near.map(x=>`<div style="font-size:14px;padding:5px 0;border-bottom:1px dashed var(--soft,#ddd)"><button class="nm-btn" data-rq="${esc(x.r.c)}" style="font-weight:800">${esc(x.r.n)} <span style="opacity:.65">${esc(x.r.c)}</span></button> 現在 <b>${P(x.s.now)}</b>${x.s.X?`（${x.s.X.d<0?'下跌段':'上漲段'}）`:''}：要再跌 <b>${f(x.dist,1)}%</b> 到 <b>${P(x.zone)}</b> 附近（今天預估區間下緣，預估低點 ${P(x.T.pL)}），才會變成 ✅。</div>`).join('')}</div>`}}
   return `<section class="band sep" id="${m}Radar" data-jump="🎯 當沖雷達" style="border:3px solid #16a34a;border-radius:12px;padding:12px 14px;margin:10px 0">
   <h2 style="margin:0">🎯 當沖雷達：此時此刻看哪一檔（${m==='us'?'美股':'台股'}，只做多）</h2>
-  <p class="s" style="margin:4px 0">從「🔥 熱門震盪股」裡，每 1 分鐘挑出：這一段已經跌到平常的幅度、價格在今天預估低檔、而且開始止跌的。${M?`｜${m==='us'?'標普 500':'加權指數'} ${pf(M.ch)}`:''}｜每筆最多賠 NT$${risk().toLocaleString('zh-TW')}（可在「⚡ 即時當沖」改）｜${new Date().toLocaleTimeString('zh-TW',{hour12:false})} 更新</p>
+  <p class="s" style="margin:4px 0">從「🔥 熱門震盪股」裡，每 1 分鐘挑出：這一段已經跌到平常的幅度、價格還在低點附近、而且在今天預估區間的低檔。${M?`｜${m==='us'?'標普 500':'加權指數'} ${pf(M.ch)}`:''}｜每筆最多賠 NT$${risk().toLocaleString('zh-TW')}（可在「⚡ 即時當沖」改）｜${new Date().toLocaleTimeString('zh-TW',{hour12:false})} 更新</p>
   ${body}
   ${(()=>{try{return trendHTML(m)}catch(e){console.warn('trend',e);return ''}})()}
-  <p class="s" style="margin:8px 0 0">這是條件，不是買賣指令。回測：「這一段會跌多深、彈多高」的幅度估得準，但「下一段往上還往下」猜不到，所以一定要照停損；一天賠 2 次就停手。</p></section>`}
+  <p class="s" style="margin:8px 0 0">📚 K 線回測（美股約 580 檔、台股約 250 檔、50 天的 5 分 K）：一段跌深之後<b>還在低點附近</b>時，接下來 30 分鐘平均美股 +0.12%（漲的機率 57%）、台股 +0.10%；<b>等出現「止跌 K」（長下影線、紅 K 吞噬）或已經彈起來才買，反而沒有優勢</b>（平均 0～-0.1%）。優勢很小，扣掉成本幾乎不剩，所以部位要小。這是條件，不是買賣指令。回測：「這一段會跌多深、彈多高」的幅度估得準，但「下一段往上還往下」猜不到，所以一定要照停損；一天賠 2 次就停手。</p></section>`}
 function mount(){[['us','usView'],['tw','twView']].forEach(([m,v])=>{const V=document.getElementById(v);if(!V)return;const id=m+'Radar';const h=panel(m);const old=document.getElementById(id);
   const t=document.createElement('div');t.innerHTML=h;const n=t.firstElementChild;if(old)old.replaceWith(n);else V.insertBefore(n,V.firstChild)})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rq]');if(!b)return;e.preventDefault();e.stopPropagation();const c=b.dataset.rq;if(/^[A-Z]/.test(c)&&window.GOUS)GOUS(c);else if(window.TWQ)TWQ(c)},true);

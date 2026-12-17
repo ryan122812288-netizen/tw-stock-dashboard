@@ -103,7 +103,7 @@ def run(series, market, bench=None, liq=None, top_filter=None, max_rows=200000):
     cost = COST[market] / 100
     # ---- 回測：每 10 天重新訓練一次，測最近 60 天 ----
     test_days = [t for t in range(T - 2, 40, -1) if ok[t].sum() > 30][:60][::-1]
-    res = []
+    res, CAL = [], []
     for k in range(0, len(test_days), 10):
         blk = test_days[k:k + 10]
         tr = [s for s in range(25, blk[0]) if ok[s].sum() > 30][-150:]
@@ -130,6 +130,7 @@ def run(series, market, bench=None, liq=None, top_filter=None, max_rows=200000):
             plan = np.where(hitS, stp, np.where(hitT, tgt, o_)) - cost
             score = e + 0.3 * (tgt * p + stp * (1 - p))
             o = np.argsort(-score)[:10]
+            CAL.append((u, d, u8, d2, u_, d_))
             res.append(dict(
                 dir_acc=float(((p > 0.5) == (o_ > 0)).mean()), base=float(max((o_ > 0).mean(), 1 - (o_ > 0).mean())),
                 top_win=float((plan[o] > 0).mean()), top_ret=float(plan[o].mean()),
@@ -141,6 +142,14 @@ def run(series, market, bench=None, liq=None, top_filter=None, max_rows=200000):
                 rng_ic=float(np.corrcoef(u - d, u_ - d_)[0, 1]),
                 up50=float((u_ >= u).mean()), dn50=float((d_ <= d).mean()), up80=float((u_ >= u8).mean()), dn80=float((d_ <= d2).mean())))
     R = {k: round(float(np.mean([r[k] for r in res])), 4) for k in res[0]} if res else {}
+    # 校正：回測裡看「實際超過預測」的比例，把預測放大或縮小，讓一般的日子剛好 50%、波動大的日子剛好 20%
+    KCAL = {"u": 1.0, "d": 1.0, "u8": 1.0, "d2": 1.0}
+    if CAL:
+        cu, cd, cu8, cd2, au, ad = (np.concatenate([c[i] for c in CAL]) for i in range(6))
+        grid = np.linspace(0.7, 1.6, 91)
+        pick = lambda pred, act, want, upside: float(grid[np.argmin([abs(((act >= pred * k) if upside else (act <= pred * k)).mean() - want) for k in grid])])
+        KCAL = {"u": pick(cu, au, 0.5, True), "d": pick(cd, ad, 0.5, False), "u8": pick(cu8, au, 0.2, True), "d2": pick(cd2, ad, 0.2, False)}
+    R["cal"] = KCAL
     R["n"] = len(res)
     for k in ("top_ret", "top_moc", "all_moc", "all_plan", "up_err", "dn_err", "ls"):
         if k in R:
@@ -169,6 +178,7 @@ def run(series, market, bench=None, liq=None, top_filter=None, max_rows=200000):
     dd = m_dn.predict(Xg).reshape(len(G), -1)
     u8 = m_u8.predict(Xg).reshape(len(G), -1)
     d2 = m_d2.predict(Xg).reshape(len(G), -1)
+    uu, dd, u8, d2 = uu * KCAL["u"], dd * KCAL["d"], u8 * KCAL["u8"], d2 * KCAL["d2"]
     for n, j in enumerate(jj):
         out[codes[j]] = [names[codes[j]], float(P["C"][last, j]),
                          [round(float(x) * 100) for x in pp[:, n]], [round(float(x) * 100, 2) for x in ee[:, n]],
