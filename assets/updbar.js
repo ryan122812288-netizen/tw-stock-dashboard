@@ -10,10 +10,10 @@ function etNow(){const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_
 function twNow(){const t=new Date(Date.now()+(new Date().getTimezoneOffset()+480)*6e4);return{wd:t.getDay(),hm:t.getHours()*60+t.getMinutes()}}
 const ago=ms=>ms<6e4?`${Math.max(0,Math.round(ms/1e3))} 秒前`:ms<36e5?`${Math.round(ms/6e4)} 分鐘前`:`${Math.round(ms/36e5)} 小時前`;
 function usState(){const j=window.USLIVE;const t=j&&tw(j.t);const e=etNow();const wk=e.wd>=1&&e.wd<=5;
-  const ses=!wk?'週末休市':e.hm<240?'夜間（沒有報價）':e.hm<570?'盤前':e.hm<960?'盤中':e.hm<1200?'盤後':'夜間（沒有報價）';
-  const on=wk&&e.hm>=240&&e.hm<1205;const age=isFinite(t)?Date.now()-t:Infinity;
-  let dot,msg;if(age<4*6e4){dot='🟢';msg=`${ses}，後台${ses==="盤中"?"每 1 分鐘":"約每 2–3 分鐘"}抓一次`}
-  else if(!on){dot='⚪';msg=`${ses}。免費報價只有美東 04:00–20:00（台灣 17:00–隔天 09:00，夏令早 1 小時），時間到後台會自動開始`}
+  const ses=!wk&&!(e.wd===0&&e.hm>=1200)?'週末休市':e.hm<240||e.hm>=1200?'夜間':e.hm<570?'盤前':e.hm<960?'盤中':'盤後';
+  const on=(e.wd>=1&&e.wd<=4)||(e.wd===5&&e.hm<1205)||(e.wd===0&&e.hm>=1200);const age=isFinite(t)?Date.now()-t:Infinity;
+  let dot,msg;if(age<(/夜間/.test(ses)?9:4)*6e4){dot='🟢';msg=/夜間/.test(ses)?'夜盤，後台每 4 分鐘抓一次（期貨一定有；個股夜盤報價免費來源不一定有，沒有時顯示盤後最後價）':`${ses}，後台${ses==="盤中"?"每 1 分鐘":"每 2 分鐘"}抓一次`}
+  else if(!on){dot='⚪';msg=`${ses}。美股週一到週五幾乎 24 小時更新（週日晚上 8 點美東＝台灣週一早上 9 點開始），時間到後台會自動開始`}
   else{dot='🟡';msg=`${ses}，後台正在接班或延遲中（通常幾分鐘內恢復）`}
   return{dot,msg,t,j}}
 function twState(){const j=window.TWLIVE;const t=j&&tw(j.t);const n=twNow();const wk=n.wd>=1&&n.wd<=5;const on=wk&&n.hm>=525&&n.hm<=900;const age=isFinite(t)?Date.now()-t:Infinity;

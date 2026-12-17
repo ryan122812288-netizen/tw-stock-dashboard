@@ -22,6 +22,8 @@ TASKS = [
 US_TASKS = [
     ("uspre",   3, 58, {0, 1, 2, 3, 4}, "us_intraday.yml", None, 900),   # 盤前開始，之後程式自己交班到盤後結束
     ("usopen",  9, 22, {0, 1, 2, 3, 4}, "us_intraday.yml", None, 30),    # 備援：開盤前確認有在跑
+    ("usnight", 20, 3, {6}, "us_intraday.yml", None, 600),             # 週日晚上夜盤開始，之後一直接班到週五盤後
+    ("usnightb", 20, 9, {0, 1, 2, 3}, "us_intraday.yml", None, 300),    # 備援：平日盤後接夜盤
 ]
 
 

@@ -266,7 +266,15 @@ def relay():
 
 def active(t):
     m = t.hour * 60 + t.minute
-    return t.weekday() < 5 and 235 <= m <= 1205  # 美東 03:55–20:05：盤前、正常盤、盤後
+    # 美股幾乎 24 小時：週日 20:00 夜盤開始 → 週五 20:05 盤後結束，中間一直跑（夜盤 20:00–04:00、盤前、正常盤、盤後）
+    wd = t.weekday()
+    if wd <= 3:
+        return True
+    if wd == 4:
+        return m <= 1205
+    if wd == 6:
+        return m >= 1195
+    return False
 
 
 def save_hist(SIG):
@@ -424,7 +432,7 @@ def main():
             relay()
             break
         m = t.hour * 60 + t.minute
-        iv = 60 if 570 <= m < 960 else 150  # 正常盤每分鐘一次
+        iv = 60 if 570 <= m < 960 else 120 if 240 <= m < 1200 else 240  # 正常盤每 1 分鐘、盤前盤後每 2 分鐘、夜盤每 4 分鐘
         time.sleep(max(10, iv - (time.time() - t0)))
 
 
