@@ -32,7 +32,7 @@ def big_universe():
     path = os.path.join(U.DATA, "us_universe.json")
     try:
         j = json.load(open(path))
-        if time.time() - j.get("ts", 0) < 7 * 86400 and len(j.get("syms", [])) > 400 and j.get("v") == 2:
+        if time.time() - j.get("ts", 0) < 7 * 86400 and len(j.get("syms", [])) > 400 and j.get("v") == 3:
             return j["syms"]
     except Exception:  # noqa: BLE001
         pass
@@ -58,10 +58,19 @@ def big_universe():
     # 再加上全美股市值 100 億美元以上的公司（含 ADR，例如 NOK、TSM、BABA；從 Nasdaq 股票篩選器抓）
     try:
         import urllib.request as _ur
-        req = _ur.Request("https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true",
+        req = _ur.Request("https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=3000&offset=0&marketcap=mega|large",
                           headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
                                    "Accept": "application/json, text/plain, */*"})
-        rows = json.loads(_ur.urlopen(req, timeout=60).read()).get("data", {}).get("rows") or []
+        rows = []
+        for _try in range(3):
+            try:
+                d_ = json.loads(_ur.urlopen(req, timeout=90).read()).get("data") or {}
+                rows = d_.get("rows") or (d_.get("table") or {}).get("rows") or []
+                if rows:
+                    break
+            except Exception as e2:  # noqa: BLE001
+                print("  ! Nasdaq 篩選器重試", _try + 1, e2)
+                time.sleep(5)
         n0 = len(syms)
         for r in rows:
             t = (r.get("symbol") or "").strip().upper().replace("/", "-").replace(".", "-")
@@ -74,10 +83,15 @@ def big_universe():
         print("  Nasdaq 篩選器（市值 ≥ 100 億美元）", len(rows), "筆，新增", len(set(syms)) - len(set(syms[:n0])))
     except Exception as e:  # noqa: BLE001
         print("  ! Nasdaq 篩選器", e)
+    # 常見 ADR／熱門股（篩選器抓不到時的保底）
+    syms += ["NOK", "ERIC", "TSM", "ASML", "BABA", "PDD", "JD", "BIDU", "NIO", "XPEV", "LI", "SONY", "TM", "HMC", "SAP", "NVO", "AZN", "SHEL", "BP",
+             "UL", "HSBC", "RY", "TD", "SHOP", "SPOT", "INFY", "PBR", "VALE", "MUFG", "SMFG", "ARM", "SE", "MELI", "NU", "GRAB", "CPNG", "TCOM",
+             "BEKE", "UMC", "ASX", "LOGI", "STLA", "RIO", "BHP", "TTE", "GSK", "SNY", "DEO", "BUD", "NTES", "TME", "FUTU", "TIGR", "BILI", "IQ"]
+    ok_screen = len(set(syms)) > 900
     syms = sorted(set(syms))
     if len(syms) > 400:
         with open(path, "w") as fh:
-            json.dump({"ts": time.time(), "syms": syms, "v": 2}, fh)
+            json.dump({"ts": time.time() if ok_screen else time.time() - 6.9 * 86400, "syms": syms, "v": 3 if ok_screen else 1}, fh)
         return syms
     try:
         return json.load(open(path)).get("syms", [])
