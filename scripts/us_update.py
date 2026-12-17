@@ -32,7 +32,7 @@ def big_universe():
     path = os.path.join(U.DATA, "us_universe.json")
     try:
         j = json.load(open(path))
-        if time.time() - j.get("ts", 0) < 7 * 86400 and len(j.get("syms", [])) > 400:
+        if time.time() - j.get("ts", 0) < 7 * 86400 and len(j.get("syms", [])) > 400 and j.get("v") == 2:
             return j["syms"]
     except Exception:  # noqa: BLE001
         pass
@@ -55,10 +55,29 @@ def big_universe():
                 if _re.fullmatch(r"[A-Z][A-Z\-]{0,5}", t):
                     syms.append(t)
                     break
+    # 再加上全美股市值 100 億美元以上的公司（含 ADR，例如 NOK、TSM、BABA；從 Nasdaq 股票篩選器抓）
+    try:
+        import urllib.request as _ur
+        req = _ur.Request("https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true",
+                          headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+                                   "Accept": "application/json, text/plain, */*"})
+        rows = json.loads(_ur.urlopen(req, timeout=60).read()).get("data", {}).get("rows") or []
+        n0 = len(syms)
+        for r in rows:
+            t = (r.get("symbol") or "").strip().upper().replace("/", "-").replace(".", "-")
+            try:
+                mc = float(str(r.get("marketCap") or "0").replace(",", "") or 0)
+            except ValueError:
+                mc = 0
+            if mc >= 1e10 and _re.fullmatch(r"[A-Z][A-Z\-]{0,5}", t) and not t.endswith(("-W", "-WS", "-U", "-R")):
+                syms.append(t)
+        print("  Nasdaq 篩選器（市值 ≥ 100 億美元）", len(rows), "筆，新增", len(set(syms)) - len(set(syms[:n0])))
+    except Exception as e:  # noqa: BLE001
+        print("  ! Nasdaq 篩選器", e)
     syms = sorted(set(syms))
     if len(syms) > 400:
         with open(path, "w") as fh:
-            json.dump({"ts": time.time(), "syms": syms}, fh)
+            json.dump({"ts": time.time(), "syms": syms, "v": 2}, fh)
         return syms
     try:
         return json.load(open(path)).get("syms", [])
@@ -100,7 +119,7 @@ NAMES = {"AAPL": "蘋果", "MSFT": "微軟", "NVDA": "輝達", "AMZN": "亞馬�
          "GLD": "黃金 ETF", "SLV": "白銀 ETF", "TLT": "20 年美債 ETF", "SMH": "半導體 ETF", "SOXX": "費半 ETF", "IWM": "羅素 2000 ETF", "DIA": "道瓊 ETF",
          "ARKK": "方舟創新 ETF", "TQQQ": "3 倍做多那斯達克", "SQQQ": "3 倍做空那斯達克", "SOXL": "3 倍做多半導體", "TSLL": "2 倍做多特斯拉", "NVDL": "2 倍做多輝達",
          "INTC": "英特爾", "CRWD": "CrowdStrike", "ZS": "Zscaler", "DDOG": "Datadog", "MELI": "MercadoLibre", "VRTX": "福泰製藥", "GILD": "吉利德", "REGN": "再生元",
-         "SPY": "標普 500 ETF", "QQQ": "那斯達克 100 ETF", "SHOP": "Shopify", "ABNB": "Airbnb", "SNOW": "Snowflake", "NET": "Cloudflare"}
+         "NOK": "諾基亞", "TSM": "台積電 ADR", "SPY": "標普 500 ETF", "QQQ": "那斯達克 100 ETF", "SHOP": "Shopify", "ABNB": "Airbnb", "SNOW": "Snowflake", "NET": "Cloudflare"}
 TW_LINK = {"NVDA": "台積電、鴻海、廣達、緯創、緯穎", "AMD": "台積電、日月光、緯創", "AVGO": "台積電、ASIC 設計服務", "MU": "南亞科、華邦電",
            "AAPL": "鴻海、大立光、台積電、和碩", "TSM": "台積電", "MSFT": "廣達、緯穎（雲端伺服器）", "GOOGL": "廣達、緯穎、台積電（TPU）",
            "META": "廣達、緯穎", "AMZN": "緯穎、廣達", "TSLA": "和大、貿聯、台達電", "ASML": "台積電（設備）", "ARM": "台積電、聯發科",
