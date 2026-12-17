@@ -12,13 +12,14 @@ function load(){return dtP||(dtP=(async()=>{try{const r=await fetch('https://raw
 function lerp(G,arr,g){g=Math.max(G[0],Math.min(G[G.length-1],g));for(let i=0;i<G.length-1;i++){if(g<=G[i+1]){const t=(g-G[i])/(G[i+1]-G[i]);return arr[i]+(arr[i+1]-arr[i])*t}}return arr[arr.length-1]}
 function usQ(c){const j=window.USLIVE;const q=j&&j.q&&j.q[c];if(!q)return null;const p=q[0],ch=q[1],y=ch!=null?p/(1+ch/100):null;return{p,y,o:q[2],h:q[3],l:q[4],xp:q[6],phase:(j.intra||{}).phase||''}}
 /* 回傳今天的預測；沒有今天的開盤價時，美股用盤前價、台股假設平盤 */
-function get(c){if(!DT)return null;const us=isUS(c);const M=us?DT.us:DT.tw;if(!M||!M.s||!M.s[c])return null;const [n,close,P,E,U,Dn]=M.s[c];const G=DT.grid;
+function get(c){if(!DT)return null;const us=isUS(c);const M=us?DT.us:DT.tw;if(!M||!M.s||!M.s[c])return null;const [n,close,P,E,U,Dn,U8,D2]=M.s[c];const G=DT.grid;
   const nx=(()=>{if(us)return '';const t=new Date(Date.now()+8*36e5);const hm=t.getUTCHours()*60+t.getUTCMinutes();return hm>=810||t.getUTCDay()===0||t.getUTCDay()===6?'下一個交易日':''})();let gap=0,src=(nx?nx+'還沒開盤':'還沒開盤')+'，先假設平盤開',open=null,live=null,hi=null,lo=null,y=close;
   try{if(us){const q=usQ(c);if(q){y=q.y||close;const ph=q.phase;if(/盤中|收盤/.test(ph)&&q.o){open=q.o;live=q.p;hi=q.h;lo=q.l;gap=(open/y-1)*100;src='今天實際開盤'}else if(q.xp||q.p){y=q.p||y;const pre=q.xp||q.p;gap=(pre/y-1)*100;src=q.xp?(/夜盤/.test(ph)?'用夜盤價估計開盤':/盤後/.test(ph)?'用盤後價估計下一盤開盤':'用盤前價估計開盤'):'還沒有盤前價，先假設平盤開';open=null;live=pre}}}
     else{const q=window.EX&&EX.liveQ&&EX.liveQ(c);if(q&&q.o){y=q.y||close;open=q.o;live=q.p;hi=q.h;lo=q.l;gap=(open/y-1)*100;src='今天實際開盤'}}}catch(e){}
   const pUp=lerp(G,P,gap),oc=lerp(G,E,gap),up=Math.max(.2,lerp(G,U,gap)),dn=Math.min(-.2,lerp(G,Dn,gap));
+  const up8=U8?Math.max(up,lerp(G,U8,gap)):null,dn8=D2?Math.min(dn,lerp(G,D2,gap)):null;
   const o=open||y*(1+gap/100);
-  return{c,n,us,nx:typeof nx==='string'?nx:'',gap,src,y,open:o,openReal:!!open,live,hi,lo,pUp,oc,up,dn,pH:o*(1+up/100),pL:o*(1+dn/100),pC:o*(1+oc/100),bt:M.bt,asof:M.asof,cost:M.cost}}
+  return{c,n,us,nx:typeof nx==='string'?nx:'',gap,src,y,open:o,openReal:!!open,live,hi,lo,pUp,oc,up,dn,pH:o*(1+up/100),pL:o*(1+dn/100),up8,dn8,pH8:up8!=null?o*(1+up8/100):null,pL8:dn8!=null?o*(1+dn8/100):null,pC:o*(1+oc/100),bt:M.bt,asof:M.asof,cost:M.cost}}
 function lean(x){if(x.pUp>=65)return['up','略偏收紅（參考）'];if(x.pUp<=35)return['dn','略偏收黑（參考）'];return['','方向沒有優勢（接近五五波）']}
 function plan(x){const tgt=x.open*(1+x.up*.7/100),stp=x.open*(1+Math.max(x.dn*1.2,-8)/100);
   let state='';
@@ -36,6 +37,7 @@ function html(c){const x=get(c);if(!x)return '';const L=lean(x),P=plan(x),B=x.bt
   const dir=B.dir_acc!=null?`方向準確率 ${Math.round(B.dir_acc*100)}%（跟丟銅板差不多）`:'';
   return `<div class="fccard dtcard" style="border-left:4px solid #ff7a00"><h4 style="font-size:20px">📅 ${x.nx?'下一個交易日':'今天'}的走勢（當沖參考）<span class="xt ${L[0]==='up'?'g':L[0]==='dn'?'r':''}" style="margin-left:6px">${L[1]}</span></h4>
   <p style="margin:4px 0;font-size:14px">${esc(x.src)}：跳空 <b>${pf(x.gap)}</b>，開盤 ${$$}${px(x.open)}。模型估今天：<b>最高約 ${$$}${px(x.pH)}（${pf(x.up)}）</b>、<b>最低約 ${$$}${px(x.pL)}（${pf(x.dn)}）</b>、收盤中間值 ${$$}${px(x.pC)}（${pf(x.oc,2)}，從開盤算）；收紅機率 ${Math.round(x.pUp)}%。</p>
+  ${x.pH8!=null?`<p style="margin:2px 0;font-size:14px">🌊 <b>波動大的日子</b>（大約 5 天有 1 天）：最高可到 <b class="up">${$$}${px(x.pH8)}（${pf(x.up8)}）</b>、最低可到 <b class="dn">${$$}${px(x.pL8)}（${pf(x.dn8)}）</b>，從開盤算。上面那組是「一般的日子」（一半的日子會超過、一半不到），所以看起來比較小。</p>`:''}
   <p style="margin:2px 0;font-size:14px">📊 換算成「比昨收 ${$$}${px(x.y)}」：最高 <b class="up">${pf((x.pH/x.y-1)*100)}</b>、最低 <b class="dn">${pf((x.pL/x.y-1)*100)}</b>、收盤中間值 <b>${pf((x.pC/x.y-1)*100)}</b>${x.live!=null?`；現在 ${$$}${px(x.live)}（${pf((x.live/x.y-1)*100)}）`:''}。</p>
   ${svg(x)}<p class="s" style="margin:0">橘色框＝今天大概的高低範圍（一半的日子會在框內，波動大的日子會超出）${x.lo!=null?'；灰色＝今天已經走過的高低':''}。</p>
   ${P.state?`<p style="margin:6px 0;font-size:14px">${P.state}</p>`:''}

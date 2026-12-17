@@ -201,7 +201,11 @@ def pre_forecast(lib, market):
         for name, a, b in BUCKETS[market]:
             bt.append([name, round(float(((hk >= a) & (hk < b)).mean()), 2), round(float(((lk >= a) & (lk < b)).mean()), 2)])
         oc = np.exp((lib["Z"][ii, -1]) * lib["atr"][ii]) - 1
-        out[s] = {"m": pct(p["q50"]), "a": pct(p["q25"]), "b": pct(p["q75"]), "atr": round(atr * 100, 2), "tb": bt,
+        q10, q90 = np.percentile(Zs, [10, 90], axis=0)
+        dh = (np.exp(np.max(lib["HI"][ii[-50:]], axis=1) * lib["atr"][ii[-50:]]) - 1) * 100   # 每天從開盤算的最高（%）
+        dl = (np.exp(np.min(lib["LO"][ii[-50:]], axis=1) * lib["atr"][ii[-50:]]) - 1) * 100
+        out[s] = {"m": pct(p["q50"]), "a": pct(p["q25"]), "b": pct(p["q75"]), "c": pct(q10), "d": pct(q90), "atr": round(atr * 100, 2), "tb": bt,
+                  "hx": [round(float(np.percentile(dh, k)), 2) for k in (50, 80, 95)], "lx": [round(float(np.percentile(dl, k)), 2) for k in (50, 20, 5)],
                   "up": round(float((oc > 0).mean()), 2), "n": int(len(ii))}
     return out
 

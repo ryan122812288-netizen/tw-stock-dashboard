@@ -85,7 +85,10 @@ def fit_models(Xs, oc, up, dn):
     m_oc = HistGradientBoostingRegressor(loss="absolute_error", **kw).fit(Xs, oc)
     m_up = HistGradientBoostingRegressor(loss="quantile", quantile=0.5, **kw).fit(Xs, up)
     m_dn = HistGradientBoostingRegressor(loss="quantile", quantile=0.5, **kw).fit(Xs, dn)
-    return m_p, m_oc, m_up, m_dn
+    # 「波動大的日子」（5 天大約 1 天）：最高的 80 分位、最低的 20 分位
+    m_u8 = HistGradientBoostingRegressor(loss="quantile", quantile=0.8, **kw).fit(Xs, up)
+    m_d2 = HistGradientBoostingRegressor(loss="quantile", quantile=0.2, **kw).fit(Xs, dn)
+    return m_p, m_oc, m_up, m_dn, m_u8, m_d2
 
 
 def run(series, market, bench=None, liq=None, top_filter=None, max_rows=200000):
@@ -112,13 +115,14 @@ def run(series, market, bench=None, liq=None, top_filter=None, max_rows=200000):
         else:
             idx = slice(None)
         ys = [np.concatenate([a[s][ok[s]] for s in tr]) for a in (oc, up, dn)]
-        m_p, m_oc, m_up, m_dn = fit_models(Xs[idx], *(y[idx] for y in ys))
+        m_p, m_oc, m_up, m_dn, m_u8, m_d2 = fit_models(Xs[idx], *(y[idx] for y in ys))
         for t in blk:
             mk = ok[t] if top_filter is None else ok[t] & top_filter
             if mk.sum() < 20:
                 continue
             Xt = X[t][mk]
             p = m_p.predict_proba(Xt)[:, 1]; e = m_oc.predict(Xt); u = m_up.predict(Xt); d = m_dn.predict(Xt)
+            u8 = m_u8.predict(Xt); d2 = m_d2.predict(Xt)
             o_, u_, d_ = oc[t][mk], up[t][mk], dn[t][mk]
             # 方案：開盤買，目標＝預測最高的 7 成，停損＝預測最低的 1.2 倍；同一天兩個都碰到，保守算成先停損
             tgt = np.maximum(u * 0.7, 0.004); stp = np.minimum(d * 1.2, -0.004)
@@ -134,7 +138,8 @@ def run(series, market, bench=None, liq=None, top_filter=None, max_rows=200000):
                 cover=float(((d_ >= d * 1.6) & (u_ <= u * 1.6)).mean()),
                 ic=float(np.corrcoef(np.argsort(np.argsort(e)), np.argsort(np.argsort(o_)))[0, 1]),
                 ls=float(o_[np.argsort(-e)[:max(5, len(e) // 10)]].mean() - o_[np.argsort(e)[:max(5, len(e) // 10)]].mean()),
-                rng_ic=float(np.corrcoef(u - d, u_ - d_)[0, 1])))
+                rng_ic=float(np.corrcoef(u - d, u_ - d_)[0, 1]),
+                up50=float((u_ >= u).mean()), dn50=float((d_ <= d).mean()), up80=float((u_ >= u8).mean()), dn80=float((d_ <= d2).mean())))
     R = {k: round(float(np.mean([r[k] for r in res])), 4) for k in res[0]} if res else {}
     R["n"] = len(res)
     for k in ("top_ret", "top_moc", "all_moc", "all_plan", "up_err", "dn_err", "ls"):
@@ -145,7 +150,7 @@ def run(series, market, bench=None, liq=None, top_filter=None, max_rows=200000):
     Xs = np.concatenate([X[s][ok[s]] for s in tr])
     idx = np.random.default_rng(1).choice(len(Xs), min(max_rows, len(Xs)), replace=False)
     ys = [np.concatenate([a[s][ok[s]] for s in tr])[idx] for a in (oc, up, dn)]
-    m_p, m_oc, m_up, m_dn = fit_models(Xs[idx], *ys)
+    m_p, m_oc, m_up, m_dn, m_u8, m_d2 = fit_models(Xs[idx], *ys)
     last = T - 1
     base = np.stack([F[k][last] for k in F], -1)
     good = np.isfinite(base).all(-1)
@@ -162,10 +167,13 @@ def run(series, market, bench=None, liq=None, top_filter=None, max_rows=200000):
     ee = m_oc.predict(Xg).reshape(len(G), -1)
     uu = m_up.predict(Xg).reshape(len(G), -1)
     dd = m_dn.predict(Xg).reshape(len(G), -1)
+    u8 = m_u8.predict(Xg).reshape(len(G), -1)
+    d2 = m_d2.predict(Xg).reshape(len(G), -1)
     for n, j in enumerate(jj):
         out[codes[j]] = [names[codes[j]], float(P["C"][last, j]),
                          [round(float(x) * 100) for x in pp[:, n]], [round(float(x) * 100, 2) for x in ee[:, n]],
-                         [round(float(x) * 100, 2) for x in uu[:, n]], [round(float(x) * 100, 2) for x in dd[:, n]]]
+                         [round(float(x) * 100, 2) for x in uu[:, n]], [round(float(x) * 100, 2) for x in dd[:, n]],
+                         [round(float(x) * 100, 2) for x in u8[:, n]], [round(float(x) * 100, 2) for x in d2[:, n]]]
     return {"asof": days[last], "bt": R, "cost": COST[market], "s": out}
 
 
