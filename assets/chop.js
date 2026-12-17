@@ -54,7 +54,7 @@ window.SWING=function(c){const m=mkt(c);const CHJ=window.CHOPDATA&&CHOPDATA();co
   const g=window.IPGET&&IPGET(c);const $$=m==='us'?'$':'';const P=v=>$$+f(v,v<10?2:v<1000?2:1);
   const base={m,ST,q,med,$$};
   if(!g||!g.f||!g.f.bars||!g.f.bars.length||g.f.done||g.J.day!==(window.IPTODAY?IPTODAY(m):g.J.day)){const dt=window.DTGET&&DTGET(c);const o=dt&&dt.open;
-    return Object.assign(base,{live:false,short:'',lines:[`這檔平常一天振幅約 <b>${f(ST.rng,1)}%</b>，一天來回約 <b>${f(ST.n,1)} 段</b>；一段（漲或跌）一般 <b>${f(med,1)}%</b>，一半的段落在 ${f(q[2],1)}%～${f(q[6],1)}%，一段大約走 <b>${Math.round(ST.dur*5)} 分鐘</b>。`,
+    return Object.assign(base,{live:false,short:'',lines:[`這檔平常一天振幅約 <b>${f(ST.rng,1)}%</b>，一天來回約 <b>${f(ST.n,1)} 段</b>；一段（漲或跌）一般 <b>${f(med,1)}%</b>，中間 4 成的段落在 ${f(q[2],1)}%～${f(q[6],1)}%，一段大約走 <b>${Math.round(ST.dur*5)} 分鐘</b>。`,
       o?`如果開在 ${P(o)} 附近：先跌的話，第一段平常跌到約 <b>${P(o*(1-med/100))}</b>（深一點 ${P(o*(1-q[6]/100))}）；先漲的話，平常漲到約 <b>${P(o*(1+med/100))}</b>。開盤後這裡會換成即時判斷。`:'開盤後這裡會即時判斷「現在這段走到哪、大概什麼時候轉」。']})}
   const {f:F}=g;const B=F.bars,o=F.o||B[0][0],now=B[B.length-1][3];const pc=B.map(b=>(b[3]/o-1)*100);const z=zig(pc,ST.thr);
   const hi=Math.max(...B.map(b=>b[1])),lo=Math.min(...B.map(b=>b[2]));const done=(hi-lo)/o*100;const ks=kSig(B);
@@ -77,7 +77,7 @@ window.SWING=function(c){const m=mkt(c);const CHJ=window.CHOPDATA&&CHOPDATA();co
 window.SWHTML=function(c){const s=window.SWING&&SWING(c);if(!s)return '';const B=(window.CHOPDATA&&CHOPDATA()[s.m]||{}).swbt||{};
   return `<div style="margin:8px 0;padding:10px 12px;border:2px solid #f59e0b;border-radius:10px"><b style="font-size:16px">🎯 來回節奏：這一段大概走到哪、什麼時候轉</b>${s.live?' <span class="xt">即時</span>':''}
   <ul style="margin:6px 0 0;padding-left:20px;line-height:1.6;font-size:14px">${s.lines.map(x=>`<li>${x}</li>`).join('')}</ul>
-  <p class="s" style="margin:6px 0 0">怎麼算的：用這檔過去 20 天每一段（漲或跌超過 ${f(s.ST.thr,1)}% 才算一段）有多大、走多久。樣本外回測（${B.legs?B.legs.toLocaleString():'—'} 段）：段幅超過「平常一半段」的比例 ${B.over_med!=null?Math.round(B.over_med*100):'—'}%（理想 50%）；走到平常段幅後「再多走半段」實際 ${B.ext_real!=null?Math.round(B.ext_real*100):'—'}%、預估 ${B.ext_pred!=null?Math.round(B.ext_pred*100):'—'}%，<b>幅度估得準</b>；「大概幾分鐘轉」只是平均時間，沒有回測過準度；「下一段往上還往下」一樣猜不到，請照停損。</p></div>`};
+  <p class="s" style="margin:6px 0 0">怎麼算的：用這檔過去 20 天每一段（漲或跌超過 ${f(s.ST.thr,1)}% 才算一段）有多大、走多久。樣本外回測（${B.legs?B.legs.toLocaleString():'—'} 段）：段幅超過「平常段幅」的比例 ${B.over_med!=null?Math.round(B.over_med*100):'—'}%（理想 50%）；走到平常段幅後「再多走半段」實際 ${B.ext_real!=null?Math.round(B.ext_real*100):'—'}%、預估 ${B.ext_pred!=null?Math.round(B.ext_pred*100):'—'}%，<b>幅度估得準</b>；「大概幾分鐘轉」只是平均時間，沒有回測過準度；「下一段往上還往下」一樣猜不到，請照停損。</p></div>`};
 const wrap=()=>{const o=window.IPHTML;if(!o||o.__sw)return false;const w=c=>{const h=o(c);let s='';try{s=window.SWHTML(c)}catch(e){console.warn('swing',e)}return s?h.replace('</h4>','</h4>'+s):h};w.__sw=1;window.IPHTML=w;return true};
 if(!wrap()){const t=setInterval(()=>{if(wrap())clearInterval(t)},500)}
 })();
