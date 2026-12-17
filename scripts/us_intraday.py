@@ -239,6 +239,19 @@ def publish(obj, first):
     print("push", "ok" if r.returncode == 0 else r.stderr[-200:])
 
 
+def restore_ip():
+    """接班時把分支上的 us_ip.json 拿回來（盤前／盤後新的一班不會重算，不拿回來推的時候就會不見）"""
+    try:
+        j = U.get(f"https://raw.githubusercontent.com/{REPO}/live-us/us_ip.json", tries=1)
+        if j and j.get("s"):
+            os.makedirs(OUT, exist_ok=True)
+            with open(os.path.join(OUT, "us_ip.json"), "w", encoding="utf-8") as fh:
+                json.dump(j, fh, ensure_ascii=False, separators=(",", ":"))
+            print("us_ip restored", j.get("t"))
+    except Exception as e:  # noqa: BLE001
+        print("us_ip restore fail", e)
+
+
 def restore_pushed(t):
     try:
         j = U.get(f"https://raw.githubusercontent.com/{REPO}/live-us/us_live.json", tries=1)
@@ -330,6 +343,7 @@ def main():
     syms = list(dict.fromkeys(IDX + list(A.keys())))
     print("universe", len(syms))
     setup_branch()
+    restore_ip()
     start, first = time.time(), True
     restore_pushed(et_now())
     SIG = None

@@ -47,6 +47,50 @@ def legs(path, hi, lo, thr):
     return out
 
 
+def legs2(path, thr):
+    """之字形（含每段花了幾根 5 分 K、方向）。回傳 [(幅度%, 根數, 方向)]，最後一段收盤時還沒走完也算。"""
+    pts = [0.0] + [float(x) for x in path]
+    ext, d, out, start, i0, ie = 0.0, 0, [], 0.0, 0, 0
+    for i, v in enumerate(pts):
+        if d == 0:
+            if v >= thr or v <= -thr:
+                d, ext, start, i0, ie = (1 if v > 0 else -1), v, 0.0, 0, i
+            continue
+        if (d == 1 and v > ext) or (d == -1 and v < ext):
+            ext, ie = v, i
+        elif abs(ext - v) >= thr:
+            out.append((abs(ext - start), ie - i0, d))
+            start, i0, ext, ie, d = ext, ie, v, i, -d
+    if d != 0:
+        out.append((abs(ext - start), ie - i0, d))
+    return out
+
+
+QS = [10, 20, 30, 40, 50, 60, 70, 80, 90]
+
+
+def swing_stats(days, market):
+    """days: [(path%, rng%)]（舊→新）。用固定門檻（平常振幅的 22%）切段，回傳段幅分位數、每段多久。"""
+    rng = float(np.median([r for _, r in days]))
+    thr = max(MIN_LEG[market], 0.22 * rng)
+    L = [x for p, _ in days for x in legs2(p, thr)]
+    sz = [x[0] for x in L if x[0] >= thr]
+    if len(sz) < 8:
+        return None
+    return {"q": [round(float(np.percentile(sz, k)), 2) for k in QS], "dur": float(np.median([x[1] for x in L if x[0] >= thr])),
+            "thr": round(thr, 2), "rng": round(rng, 2), "n": round(len(sz) / len(days), 1)}, thr
+
+
+def surv(q, x):
+    """段幅超過 x% 的機率（用分位數線性內插）"""
+    if x <= q[0]:
+        return 1 - 0.1 * x / max(q[0], 1e-9)
+    for k in range(1, 9):
+        if x <= q[k]:
+            return 1 - (k + (x - q[k - 1]) / max(q[k] - q[k - 1], 1e-9)) / 10
+    return max(0.0, 0.1 * (1 - (x - q[8]) / max(q[8], 1e-9)))
+
+
 def day_stats(Z, HI, LO, atr, market):
     p, h, l = Z * atr * 100, HI * atr * 100, LO * atr * 100
     rng = float(np.nanmax(h) - np.nanmin(l))
@@ -89,10 +133,11 @@ def run(market, lib_dir, root):
     z = np.load(os.path.join(lib_dir, f"lib_{market}.npz"))
     Z, HI, LO, sym, date, atr = z["Z"], z["HI"], z["LO"], z["sym"], z["date"], z["atr"]
     TV = turnover(market, root)
-    per = {}
+    per, PATH = {}, {}
     for i in range(len(sym)):
         s = str(sym[i])
         per.setdefault(s, []).append((str(date[i]), day_stats(Z[i], HI[i], LO[i], float(atr[i]), market)))
+        PATH.setdefault(s, []).append((str(date[i]), Z[i] * float(atr[i]) * 100, float((np.nanmax(HI[i]) - np.nanmin(LO[i])) * float(atr[i]) * 100)))
     # 回測：過去 20 天平均段數 → 隔天段數（每天跨股票的等級相關，取平均）
     days = sorted({str(d) for d in date})
     ics, ics_rng = [], []
@@ -110,6 +155,30 @@ def run(market, lib_dir, root):
             rk = lambda v: np.argsort(np.argsort(v))
             ics.append(np.corrcoef(rk(a), rk(b))[0, 1])
             ics_rng.append(np.corrcoef(rk(c_), rk(e))[0, 1])
+    # 每檔股票的「來回節奏」：段幅分位數、每段多久（給網頁盤中即時判斷「這段大概走到哪、什麼時候轉」）
+    ST = {}
+    for s, P in PATH.items():
+        r = swing_stats([(p, g) for _, p, g in P[-20:]], market) if len(P) >= 8 else None
+        if r:
+            ST[s] = r[0]
+    # 誠實回測（樣本外）：用前 20 天的分位數，看隔天的段
+    c50, cov, ext_hit, ext_pred, nleg = 0, 0, 0, 0.0, 0
+    for s, P in PATH.items():
+        for k in range(max(20, len(P) - 25), len(P)):
+            r = swing_stats([(p, g) for _, p, g in P[k - 20:k]], market)
+            if not r:
+                continue
+            st, thr = r
+            q = st["q"]
+            for sz, _, _ in legs2(P[k][1], thr):
+                if sz < thr:
+                    continue
+                nleg += 1
+                c50 += sz > q[4]
+                cov += q[2] <= sz <= q[6]
+                if sz >= q[4]:   # 已經走到平常的一半段幅 → 還會再多走半段的機率
+                    ext_pred += surv(q, q[4] + 0.5 * q[4]) / max(surv(q, q[4]), 1e-9)
+                    ext_hit += sz >= 1.5 * q[4]
     rows = []
     for s, LL in per.items():
         L = [x for _, x in LL][-20:]
@@ -138,7 +207,10 @@ def run(market, lib_dir, root):
         r["score"] = round(r["cap"] * (1 - 0.5 * r["eff"]) * (0.5 + r["good"]), 3)
         r["hot"] = tvs.index(r["tv"]) + 1
     hot.sort(key=lambda r: -r["score"])
-    return {"s": hot[:40], "nhot": len(hot), "hot_cut": hot_cut,
+    reach = c50 if c50 else 0
+    BTS = {"legs": nleg, "over_med": round(c50 / nleg, 3) if nleg else None, "in_mid": round(cov / nleg, 3) if nleg else None,
+           "ext_real": round(ext_hit / reach, 3) if reach else None, "ext_pred": round(ext_pred / reach, 3) if reach else None}
+    return {"s": hot[:40], "nhot": len(hot), "hot_cut": hot_cut, "st": ST, "swbt": BTS,
             "bt": {"ic_cap": round(float(np.mean(ics)), 3) if ics else None, "ic_legs": round(float(np.mean(ics_rng)), 3) if ics_rng else None,
                    "days": len(ics), "min_leg": MIN_LEG[market], "cost": COST[market]}}
 

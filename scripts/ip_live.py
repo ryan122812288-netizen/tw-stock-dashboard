@@ -43,6 +43,14 @@ class IPLive:
         self.ready = False
         self.own = {}  # 自己用即時報價累積的 5 分 K：{代號: {slot: [o,h,l,c]}}（Yahoo 台股 5 分 K 會延遲約 20 分鐘）
         self.own_day = None
+        try:  # 接班時先把分支上今天已經算好的拿回來，避免收盤後新的一班用空資料蓋掉
+            old = _get(RAW + ("live/tw_ip.json" if market == "tw" else "live-us/us_ip.json"))
+            if old and old.get("s"):
+                os.makedirs(out_dir, exist_ok=True)
+                with open(os.path.join(out_dir, f"{market}_ip.json"), "w", encoding="utf-8") as fh:
+                    json.dump(old, fh, ensure_ascii=False, separators=(",", ":"))
+        except Exception as e:  # noqa: BLE001
+            print("  ! ip restore", e)
 
     def syms(self):
         s = list(dict.fromkeys(self.watch + self.dt + list(self.movers() or [])))
@@ -161,6 +169,16 @@ class IPLive:
             if self.m != "tw":
                 time.sleep(0.05)
         obj = {"t": now.strftime("%Y-%m-%d %H:%M"), "day": today, "built": self.built, "bt": self.bt, "s": out}
+        fp = os.path.join(self.out, f"{self.m}_ip.json")
+        if not out and os.path.exists(fp):  # 這一輪什麼都沒算到（例如收盤後才接班）：保留原本的，不要蓋成空的
+            try:
+                old = json.load(open(fp, encoding="utf-8"))
+                if old.get("s"):
+                    print(f"ip {self.m} 0 symbols, keep previous", old.get("t"))
+                    self.ready = True
+                    return
+            except Exception:  # noqa: BLE001
+                pass
         with open(os.path.join(self.out, f"{self.m}_ip.json"), "w", encoding="utf-8") as fh:
             json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
         self.ready = True

@@ -63,7 +63,7 @@ function draw(el){const c=el.dataset.ip;const box=el.querySelector('.ipc');if(!b
   const pts=arr=>[{time:t0+(k-1)*300,value:now},...arr.map((v,i)=>({time:t0+(k+i)*300,value:v}))];
   [f.a,f.b].forEach(a=>ch.addLineSeries({color:'#ff7a00',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false}).setData(pts(a)));
   ch.timeScale().fitContent()}
-window.IPDRAW=root=>{(root||document).querySelectorAll('.ipcard[data-ip]').forEach(draw)};
+window.IPGET=c=>get(c);window.IPTODAY=m=>todayOf(m);window.IPHM=(m,k)=>hm(m,k);window.IPDRAW=root=>{(root||document).querySelectorAll('.ipcard[data-ip]').forEach(draw)};
 async function refresh(){await load(true);document.querySelectorAll('.ipcard[data-ip]').forEach(el=>{const h=window.IPHTML(el.dataset.ip);const t=document.createElement('div');t.innerHTML=h;const n=t.firstElementChild;el.replaceWith(n);draw(n)})}
 window.IPLOAD=load;load(true);setInterval(()=>{if(!document.hidden)refresh()},120000);
 })();
