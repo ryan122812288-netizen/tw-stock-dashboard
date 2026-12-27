@@ -1,0 +1,45 @@
+name: 5／10 天方向模型（10 年資料回測）
+
+on:
+  workflow_dispatch:
+    inputs:
+      markets:
+        description: "tw,us"
+        default: "tw,us"
+  schedule:
+    - cron: "50 22 * * 1-5"   # 台灣 06:50（美股收盤後；台股當天資料也已進來）
+
+permissions:
+  contents: write
+
+concurrency:
+  group: alpha
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy pandas scikit-learn
+      - name: 取上一版結果
+        run: |
+          mkdir -p /tmp/alpha
+          curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/alpha/alpha.json" -o /tmp/alpha/alpha.json || true
+      - name: 下載 10 年日 K
+        run: python -u ai/alpha_hist.py . /tmp/hist 10
+      - name: 訓練＋滾動回測＋今天的分數
+        run: python -u ai/alpha.py /tmp/hist /tmp/alpha/alpha.json "${{ github.event.inputs.markets || 'tw,us' }}"
+      - name: 放到 alpha 分支
+        run: |
+          cd /tmp/alpha
+          git init -q -b alpha
+          git add alpha.json
+          git -c user.name=ai-analyst -c user.email=ai@local commit -qm "5／10 天方向模型 $(date -u +%F)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" alpha:alpha
