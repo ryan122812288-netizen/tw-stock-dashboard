@@ -385,9 +385,20 @@ def main():
         pass  # 美股盤中 K 線預測改在主迴圈裡對全部股票算（下面 ip_all）
     except Exception as e:  # noqa: BLE001
         print("ip start fail", e)
+    NW = None
+    try:  # 消息雷達：背景更新，跟報價互不影響
+        import news_watch
+        NW = news_watch.Driver()
+    except Exception as e:  # noqa: BLE001
+        print("news driver fail", e)
     while True:
         t0 = time.time()
         t = et_now()
+        if NW and not once:
+            try:
+                NW.tick()
+            except Exception as e:  # noqa: BLE001
+                print("news tick", e)
         try:
             Q = {}
             from concurrent.futures import ThreadPoolExecutor

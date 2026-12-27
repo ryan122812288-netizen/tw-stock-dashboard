@@ -1,0 +1,33 @@
+name: 消息雷達（本週大事、個股消息、突然大漲大跌）
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "full 或 fast"
+        default: "full"
+  schedule:   # 週末備援；平日由美股盤中程式每 15 分鐘更新
+    - cron: "20 1,9 * * 0,6"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 抓消息
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -u scripts/news_watch.py "${{ github.event.inputs.mode || 'full' }}" /tmp/news_out push
