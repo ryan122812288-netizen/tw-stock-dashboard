@@ -306,6 +306,8 @@ def run_market(path, mk, idx):
         log("大盤模型失敗", e); mi = {}
     res, cal, fac = evaluate(days, X, Y, okn, fn)
     S, asof = final_scores(days, X, Y, okn, C.columns.to_numpy(), cal)
+    for c in S:
+        S[c]["n"] = str(names.get(c, c))
     return {"asof": asof, "n": len(S), "bt": res, "cal": cal, "factors": fac, "mkt": mi, "s": S}
 
 

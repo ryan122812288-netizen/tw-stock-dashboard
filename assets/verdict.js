@@ -1,5 +1,5 @@
 /* 🧭 綜合結論：個股頁最上面，今天／明天／5–10 天各只給一個答案（同一套數字），下面的細節都是它的來源。
-   5–10 天用「綜合分數」-1～+1：獨立分析師（已跟前一天平滑）65% ＋ K 線相似型態 35%；跟 TradingView 技術評等一樣分五級（±0.5 以上才算偏多／偏空，±0.12 以內算盤整）。 */
+   5–10 天用「綜合分數」-1～+1：獨立分析師（已跟前一天平滑）45% ＋ 10 年方向模型 35%（只有回測有效的市場才算，目前台股）＋ K 線相似型態 20%；跟 TradingView 技術評等一樣分五級（±0.5 以上才算偏多／偏空，±0.12 以內算盤整）。 */
 (function(){
 const f=(v,d=2)=>v==null||!isFinite(v)?'—':(+v).toFixed(d);const pf=v=>v==null||!isFinite(v)?'—':(v>=0?'+':'')+(+v).toFixed(1)+'%';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -17,17 +17,19 @@ function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+
   let tmr='';try{const O=window.OVDATA&&OVDATA();const M=O&&O[us?'us':'tw'];if(M&&M.s){const i=M.s.findIndex(r=>r.c===c);
     tmr=i>=0&&i<15?`在隔日沖名單第 <b>${i+1}</b> 名：預估明天開盤 <b class="${M.s[i].po>0?'up':'dn'}">${pf(M.s[i].po)}</b>，碰到 +${f(M.tgt,1)}% 的機率 ${Math.round(M.s[i].pt*100)}%（回測扣成本後沒有穩定優勢，要做就開盤賣）。`:'不在隔日沖名單裡：模型不覺得它明天特別容易開高。'}}catch(e){}
   /* 5–10 天 */
-  let S=null,parts=[];if(V&&V.score!=null){S=0.65*cl(V.score/0.5);parts.push(`獨立分析師 ${esc(V.view)}（${(+V.score).toFixed(2)}）`)}
-  if(p5!=null){const a=cl((p5-0.5)/0.2,0.8);S=(S==null?0:S)+0.35*a*(V?1:2.5);parts.push(`K 線相似型態 5 天後上漲 ${Math.round(p5*100)}%`)}
-  if(S!=null&&!V)S=cl(S);
+  let S=null,parts=[];const comp=[];if(V&&V.score!=null){comp.push([0.45,cl(V.score/0.5)]);parts.push(`獨立分析師 ${esc(V.view)}（${(+V.score).toFixed(2)}）`)}
+  if(p5!=null){comp.push([0.2,cl((p5-0.5)/0.2,0.8)]);parts.push(`K 線相似型態 5 天後上漲 ${Math.round(p5*100)}%`)}
+  const AL=window.ALPHA&&ALPHA(c);if(AL&&AL.use&&AL.r5!=null){comp.push([0.35,cl((AL.r5-0.5)*2.2)]);parts.push(`10 年模型 5 天強弱排在全市場前 ${Math.max(1,Math.round((1-AL.r5)*100))}%`)}
+  if(comp.length){const w=comp.reduce((a,x)=>a+x[0],0);S=cl(comp.reduce((a,x)=>a+x[0]*x[1],0)/w)}
   const L=S!=null?lab(S):['資料不足',''];const end=V&&V.path&&V.path.length?V.path[V.path.length-1]:null;const cn=cone(b);
   const swing=S==null?'—':`<b class="${L[1]}" style="font-size:17px">${L[0]}</b>（綜合分數 ${S>=0?'+':''}${S.toFixed(2)}：${parts.join('、')}）${end?`；${esc(end.d)} 預估約 <b>${P(end.c)}</b>`:''}${cn?`，10 個交易日 68% 機率在 ${P(cn[0])}–${P(cn[1])}`:''}。${V&&V.chg?`<br>🔁 ${esc(V.chg)}`:V&&V.prev?`<br><span class="s">前一個交易日也是「${esc(V.prev.view)}」，看法沒變。</span>`:''}`;
+  const swing2=swing+(AL&&AL.line?`<br><span style="font-size:13.5px">📈 ${AL.line}</span>`:'');
   return {L,html:`<div class="verdict" style="margin:10px 0;padding:12px 14px;border:3px solid var(--ink,#111);border-radius:12px">
   <b style="font-size:18px">🧭 綜合結論（以這裡為準）</b>
   <table style="width:100%;border-collapse:collapse;font-size:14.5px;margin-top:6px;line-height:1.55">
    <tr style="border-bottom:1px solid var(--soft,#ddd)"><th style="text-align:left;width:5.5em;vertical-align:top;padding:5px 6px 5px 0">今天<br><span class="s">當沖</span></th><td style="padding:5px 0">${today}</td></tr>
    ${tmr?`<tr style="border-bottom:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">明天<br><span class="s">隔日沖</span></th><td style="padding:5px 0">${tmr}</td></tr>`:''}
-   <tr><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">5–10 天<br><span class="s">波段</span></th><td style="padding:5px 0">${swing}</td></tr>
+   <tr><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">5–10 天<br><span class="s">波段</span></th><td style="padding:5px 0">${swing2}</td></tr>
    ${(()=>{const K=window.KEYLV&&KEYLV[c];if(!K)return '';return `<tr style="border-top:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">關鍵價位<br><span class="s">全頁統一</span></th><td style="padding:5px 0">支撐 <b class="dn">${P(K.S1)}</b>、${P(K.S2)}｜壓力 <b class="up">${P(K.R1)}</b>、${P(K.R2)}｜波段停損 <b>${P(K.stop)}</b>｜一天平均波動約 ${$$}${f(K.atr,K.atr<100?2:0)}（${f(K.atr/K.p*100,1)}%）｜RSI ${Math.round(K.rsi)}</td></tr>`})()}</table>
   <p class="s" style="margin:6px 0 0">三個時間長度方向不同是正常的（例如今天偏弱、但 10 天偏多）。下面的各個卡片是這個結論的來源和細節。回測：振幅、高低點範圍比較準；漲跌方向接近五五波，不是買賣建議。</p></div>`}}
 function apply(){const b=document.querySelector('.qv-wrap.on .qv-body');if(!b)return;const c=codeOf(b);if(!c)return;const head=b.querySelector('.qv-head');if(!head)return;
