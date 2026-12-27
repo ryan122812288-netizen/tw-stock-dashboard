@@ -19,7 +19,7 @@ function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+
   /* 5–10 天 */
   let S=null,parts=[];const comp=[];if(V&&V.score!=null){comp.push([0.45,cl(V.score/0.5)]);parts.push(`獨立分析師 ${esc(V.view)}（${(+V.score).toFixed(2)}）`)}
   if(p5!=null){comp.push([0.2,cl((p5-0.5)/0.2,0.8)]);parts.push(`K 線相似型態 5 天後上漲 ${Math.round(p5*100)}%`)}
-  const AL=window.ALPHA&&ALPHA(c);if(AL&&AL.use&&AL.r5!=null){comp.push([0.35,cl((AL.r5-0.5)*2.2)]);parts.push(`10 年模型 5 天強弱排在全市場前 ${Math.max(1,Math.round((1-AL.r5)*100))}%`)}
+  const AL=window.ALPHA&&ALPHA(c);if(AL&&AL.use&&AL.r5!=null){comp.push([0.35,cl((AL.r5-0.5)*2.2)]);parts.push(`10 年模型 5 天強弱排在全市場${AL.r5>=0.5?'前 '+Math.max(1,Math.round((1-AL.r5)*100)):'後 '+Math.max(1,Math.round(AL.r5*100))}%`)}
   if(comp.length){const w=comp.reduce((a,x)=>a+x[0],0);S=cl(comp.reduce((a,x)=>a+x[0]*x[1],0)/w)}
   const L=S!=null?lab(S):['資料不足',''];const end=V&&V.path&&V.path.length?V.path[V.path.length-1]:null;const cn=cone(b);
   const swing=S==null?'—':`<b class="${L[1]}" style="font-size:17px">${L[0]}</b>（綜合分數 ${S>=0?'+':''}${S.toFixed(2)}：${parts.join('、')}）${end?`；${esc(end.d)} 預估約 <b>${P(end.c)}</b>`:''}${cn?`，10 個交易日 68% 機率在 ${P(cn[0])}–${P(cn[1])}`:''}。${V&&V.chg?`<br>🔁 ${esc(V.chg)}`:V&&V.prev?`<br><span class="s">前一個交易日也是「${esc(V.prev.view)}」，看法沒變。</span>`:''}`;

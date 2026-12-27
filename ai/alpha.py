@@ -183,7 +183,7 @@ def evaluate(days, X, Y, ok, names):
                          "top_ex": e[p >= q9].mean()})
             pr = pd.Series(p).rank(pct=True).to_numpy()
             b = np.minimum((pr * 10).astype(int), 9)
-            np.add.at(cnt, b, np.stack([np.ones(len(j)), e > 0, f > 0], 1))
+            np.add.at(cnt, b, np.stack([np.ones(len(j)), e > np.median(e), f > 0], 1))   # 比大盤強＝贏過當天一半的股票
         R = pd.DataFrame(rows)
         nov = R.iloc[::h]                                        # 不重疊的日子算 t 值
         res[str(h)] = {

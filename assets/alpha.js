@@ -15,15 +15,15 @@ function mktLine(m){const M=AD&&AD[m]&&AD[m].mkt;if(!M||!M['5'])return '';const 
 window.ALPHA=function(c){if(!AD)return null;const m=/^[A-Z^]/.test(c)?'us':'tw';const M=AD[m];const s=M&&M.s&&M.s[c];if(!s)return null;
   const use=good(m),a=s['5']||[],b=s['10']||[];
   const top=r=>r==null?'—':(r>=0.5?'前 '+Math.max(1,Math.round((1-r)*100))+'%':'後 '+Math.max(1,Math.round(r*100))+'%');
-  const line=use?`10 年方向模型（台股回測有效但優勢小）：未來 5 天強弱排在全市場<b>${top(a[0])}</b>，比大盤強的機率 <b>${pc(a[1])}</b>、5 天後上漲 <b>${pc(a[2])}</b>、10 天後上漲 ${pc(b[2])}（機率是 4 年回測裡同一級距實際發生的比例）。${mktLine(m)}。`
-    :`10 年方向模型：${m==='us'?'美股':'這個市場'}回測沒找到可靠的方向訊號（5 天 IC ${f(M.bt&&M.bt['5']&&M.bt['5'].ic,3)}，接近 0），所以不列入綜合分數；排在全市場${top(a[0])}只當參考。${mktLine(m)}。`;
+  const line=use?`10 年方向模型（台股回測有效但優勢小）：未來 5 天強弱排在全市場<b>${top(a[0])}</b>，贏過全市場一半股票的機率 <b>${pc(a[1])}</b>、5 天後上漲 <b>${pc(a[2])}</b>、10 天後上漲 ${pc(b[2])}（機率是 4 年回測裡同一級距實際發生的比例）。${mktLine(m)?mktLine(m)+'。':''}`
+    :`10 年方向模型：${m==='us'?'美股':'這個市場'}回測沒找到可靠的方向訊號（5 天 IC ${f(M.bt&&M.bt['5']&&M.bt['5'].ic,3)}，接近 0），所以不列入綜合分數；排在全市場${top(a[0])}，只當參考。${mktLine(m)?mktLine(m)+'。':''}`;
   return {m,use,r5:a[0],pb5:a[1],pu5:a[2],r10:b[0],pb10:b[1],pu10:b[2],line}};
 window.ALPHADATA=()=>AD;
 function yrs(B){return Object.entries(B.years||{}).filter(([y])=>+y>=2023).map(([y,v])=>`${y} 年 IC ${f(v.ic,3)}`).join('、')}
 function html(){const M=AD&&AD.tw;if(!M||!M.s)return '';const B=M.bt['5'],B10=M.bt['10'];const L=Object.entries(M.s).map(([c,v])=>({c,n:v.n||c,a:v['5'],b:v['10']})).filter(x=>x.a);
   L.sort((x,y)=>y.a[0]-x.a[0]);const top=L.slice(0,20),bot=L.slice(-10).reverse();
-  const row=(x,i)=>`<tr style="border-bottom:1px solid var(--soft,#ddd)"><td>${i+1}</td><td><button class="nm-btn" data-oq="${esc(x.c)}" style="font-weight:800">${esc(x.n)} <span style="opacity:.65">${esc(x.c)}</span></button></td><td style="text-align:right">${pc(x.a[1])}</td><td style="text-align:right"><b>${pc(x.a[2])}</b></td><td style="text-align:right">${pc(x.b&&x.b[2])}</td></tr>`;
-  const th=`<thead><tr style="text-align:left;opacity:.75"><th>#</th><th>股票</th><th style="text-align:right">5 天比大盤強</th><th style="text-align:right">5 天後上漲</th><th style="text-align:right">10 天後上漲</th></tr></thead>`;
+  const row=(x,i)=>`<tr style="border-bottom:1px solid var(--soft,#ddd)"><td>${i+1}</td><td><button class="nm-btn" data-oq="${esc(x.c)}" style="font-weight:800">${esc(x.n)} <span style="opacity:.65">${esc(x.c)}</span></button></td><td style="text-align:right">${x.a[0]>=0.5?'前 '+Math.max(1,Math.round((1-x.a[0])*1000)/10)+'%':'後 '+Math.max(0.1,Math.round(x.a[0]*1000)/10)+'%'}</td><td style="text-align:right">${pc(x.a[1])}</td><td style="text-align:right"><b>${pc(x.a[2])}</b></td><td style="text-align:right">${pc(x.b&&x.b[2])}</td></tr>`;
+  const th=`<thead><tr style="text-align:left;opacity:.75"><th>#</th><th>股票</th><th style="text-align:right">強弱排名</th><th style="text-align:right">5 天贏過一半股票</th><th style="text-align:right">5 天後上漲</th><th style="text-align:right">10 天後上漲</th></tr></thead>`;
   return `<section class="band sep" id="twAlpha" data-jump="📈 10 年模型" style="border:3px solid #0ea5e9;border-radius:12px;padding:12px 14px;margin:10px 0">
   <h2 style="margin:0">📈 10 年方向模型：接下來 5 天比較可能比大盤強的（台股）</h2>
   <p class="s" style="margin:4px 0">每天把成交值夠大的約 ${M.n} 檔台股，用 49 個特徵（動能、反轉、波動、量能、位置、一年高點、K 棒、大盤狀態）一起算、全部排名。模型用 10 年日 K 練，${esc(M.asof)} 收盤資料。</p>
@@ -32,7 +32,7 @@ function html(){const M=AD&&AD.tw;if(!M||!M.s)return '';const B=M.bt['5'],B10=M.
   排第一級（前 10%）的股票 5 天後上漲比例 <b>${pc(B.top_up)}</b>，最後 10% 只有 ${pc(B.bot_up)}（全部平均 ${pc(B.all_up)}）。<br>
   10 天：IC ${f(B10.ic,3)}、t=${f(B10.ic_t,1)}（比 5 天弱，還不夠可靠）。<br>
   <b>這代表什麼</b>：模型確實能把「比較可能強」和「比較可能弱」分開，但差距不大（前後 10% 每 5 天只差約 ${f(B.spread,2)}%，比一買一賣成本約 0.6% 還小），所以拿來<u>挑股票、避開弱的</u>有用，單靠它短線進出會被成本吃掉。美股同樣方法回測<b>沒有效果</b>，所以美股不列入。</div>
-  <p style="font-size:14px;margin:6px 0">🌐 ${mktLine('tw')}。</p>
+  ${mktLine('tw')?`<p style="font-size:14px;margin:6px 0">🌐 ${mktLine('tw')}。</p>`:''}
   <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">${th}<tbody>${top.map(row).join('')}</tbody></table></div>
   <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">⚠️ 模型覺得接下來 5 天最可能比大盤弱的 10 檔（手上有的要小心）</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">${th}<tbody>${bot.map(row).join('')}</tbody></table></div></details>
   <p class="s" style="margin:6px 0 0">機率是回測裡同一級距實際發生的比例。名單是現在還在的股票，回測的「上漲比例」可能偏樂觀一點，強弱排序（IC）比較不受影響。不是買賣建議。</p></section>`}
