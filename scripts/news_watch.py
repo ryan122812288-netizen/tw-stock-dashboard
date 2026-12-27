@@ -66,7 +66,7 @@ KIND = [
     (r"\b(acquir\w+|acquisition|merger|merge|takeover|buyout|tender offer|to buy .* for \$)\b|併購|收購|合併案|入股", "併購／入股", 0),
     (r"export (ban|control|curb|restriction)s?|出口(管制|禁令|限制)|晶片管制|制裁|sanction", "出口管制／制裁", -1),
     (r"\btariffs?\b|關稅", "關稅", -1),
-    (r"\b(lawsuit|sued|sues|probe|investigat\w+|antitrust|subpoena|fraud|short.seller|settle\w*|fined)\b|訴訟|調查|反壟斷|裁罰|起訴|掏空|違約", "官司／調查", -1),
+    (r"\b(lawsuit|sued|sues|probe|investigat\w+|antitrust|subpoena|fraud|short.seller|settle\w*|fined)\b|訴訟|(?<!最新)(?<!民意)調查(?!：)|反壟斷|裁罰|起訴|掏空|違約", "官司／調查", -1),
     (r"\bFDA\b.*\bapprov\w+|approv\w+.*\bFDA\b|核准上市|取得藥證|(三期|二期).*(成功|達標)", "新藥／核准", 1),
     (r"\b(trial fail\w*|rejects?|rejected|complete response letter|recall\w*)\b|解盲失敗|召回|未達(標|主要)", "失敗／召回", -1),
     (r"(stock|share|public) offering|convertible (notes|bond)|dilut\w+|現金增資|私募|可轉債|發行新股|\bGDR\b", "籌資（稀釋）", -1),
@@ -84,7 +84,7 @@ KIND = [(re.compile(a, re.I), b, c) for a, b, c in KIND]
 UPW = re.compile(r"\b(surg\w+|soar\w*|jump\w*|rall(y|ies|ied)|climb\w*|gains?|pops?|spik\w+|rises?|rose|up \d|higher|record high|highest since|skyrocket\w*|rockets?)\b|漲停|大漲|飆|勁揚|強攻|創高|攻頂|噴|急拉|上漲|走高|走揚", re.I)
 DNW = re.compile(r"\b(plung\w+|tumbl\w+|slump\w*|sinks?|sank|drops?|dropped|falls?|fell|slid\w*|crash\w*|plummet\w*|down \d|lower|sell-?off|retreats?|declin\w+|tank\w*)\b|跌停|大跌|重挫|暴跌|崩|殺|下跌|走低|摔|翻黑|失守|賣壓", re.I)
 WHY = re.compile(r"\bwhy\b|here'?s what|what happened|\bafter\b|\bon (news|report|strong|weak)|為何|為什麼|原因|關鍵|主因|受惠|受.*(影響|衝擊|激勵|拖累)|怎麼了", re.I)
-JUNK = re.compile(r"price forecast|should you buy|buy, sell,? or hold|price and data|\b\d{3,}\.000 (put|call)|interactive stock chart|stock futures|stock price,? (news|quote|today)|options? chain|HOSE:|"
+JUNK = re.compile(r"class action|shareholder alert|law (firm|offices)|legal investigation|investors who lost|lead plaintiff|deadline alert|price forecast|should you buy|buy, sell,? or hold|price and data|\b\d{3,}\.000 (put|call)|interactive stock chart|stock futures|stock price,? (news|quote|today)|options? chain|HOSE:|"
                   r"price prediction|stock analysis$|dividend settlement|holdings? (in|by)|shares (sold|bought|acquired|purchased) by|(buys|sells|acquires|purchases) .*shares of|position (in|raised|lowered|cut)|"
                   r"爆料同學會|同買日報|同賣日報|買賣超排行|即時行情|股價走勢圖|技術分析圖|討論區|個股概覽|股票代號查詢|moomoo|投資人討論|Stock Quote", re.I)
 GOODSRC = re.compile(r"CNBC|Reuters|Bloomberg|WSJ|Wall Street Journal|Barron|MarketWatch|Investor'?s Business|Associated Press|AP News|Financial Times|Yahoo Finance|Nasdaq|Seeking Alpha|"
@@ -100,6 +100,8 @@ def classify(t):
             break
     u, d = bool(UPW.search(t)), bool(DNW.search(t))
     pol = 1 if u and not d else -1 if d and not u else k
+    if k * pol < 0:   # 類型跟股價方向相反（例如「財報優於預期但大跌」）：類型改成中性的說法
+        kind = {"財報優於預期": "財報", "財報不如預期": "財報", "分析師看好": "分析師意見", "分析師看壞": "分析師意見", "上修展望": "財測展望", "下修展望": "財測展望"}.get(kind, kind)
     return kind, pol
 
 
@@ -152,7 +154,8 @@ def relevant(t, sym, names):
         if not n:
             continue
         if re.search(r"[\u4e00-\u9fff]", n):
-            if n in t:
+            # 兩個字的公司名常是一般詞（例如「全新」），要同時出現代號或股市用語才算
+            if n in t and (len(n) >= 3 or (sym and sym in t) or re.search(r"股|漲|跌|營收|外資|投信|法人|目標價|獲利|EPS|財報|訂單", t)):
                 return True
         elif re.search(rf"\b{re.escape(n)}\b", t):
             return True
@@ -242,13 +245,14 @@ def hist_stats():
     out = {}
     def avg(x):
         return round(sum(x) / len(x), 2) if x else None
-    base = {"g": avg([abs(v) for v in G.values()]), "s": avg([abs(v) for v in S.values()]), "t": avg([abs(v) for v in T.values()])}
+    med = lambda x: round(st.median(x), 2) if x else None   # 用中位數：一兩天的極端行情（例如 2025/4/9 關稅暫緩）不會把平均拉歪
+    base = {"g": med([abs(v) for v in G.values()]), "s": med([abs(v) for v in S.values()]), "t": med([abs(v) for v in T.values()])}
     for k, ds in (("fomc", FOMC), ("min", mins), ("cpi", CPI), ("nfp", NFP)):
         g = [G[d] for d in ds if d in G]
         s = [S[d] for d in ds if d in S]
         t = [T[x] for x in (next((z for z in tk if z > d), None) for d in ds if d in G) if x]
         if len(g) >= 8:
-            out[k] = {"n": len(g), "g": avg([abs(v) for v in g]), "s": avg([abs(v) for v in s]), "t": avg([abs(v) for v in t]), "up": round(sum(v > 0 for v in g) / len(g) * 100),
+            out[k] = {"n": len(g), "g": med([abs(v) for v in g]), "s": med([abs(v) for v in s]), "t": med([abs(v) for v in t]), "up": round(sum(v > 0 for v in g) / len(g) * 100),
                       "sup": round(sum(v > 0 for v in s) / max(1, len(s)) * 100), "gmax": round(max(g), 1), "gmin": round(min(g), 1)}
     out["base"] = base
     return out
@@ -492,7 +496,7 @@ def reason(x, m, names, mi, zhname):
         kind, pol = classify(t)
         u, dn = bool(UPW.search(t)), bool(DNW.search(t))
         s = (3 if kind else 0) + (2.5 if WHY.search(t) else 0) + (1.5 if GOODSRC.search(src) else 0)
-        s += 2.5 if (u and up and not dn) or (dn and not up and not u) else -2 if (u and not dn and not up) or (dn and not u and up) else 0
+        s += 2.5 if (u and up and not dn) or (dn and not up and not u) else -4 if (u and not dn and not up) or (dn and not u and up) else 0
         s += 0.8 if pol * (1 if up else -1) > 0 else 0
         L.append((s, [ts, kind, pol, t, src, link]))
     if m == "tw":
