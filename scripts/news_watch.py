@@ -77,6 +77,7 @@ KIND = [
     (r"\blayoffs?\b|job cuts|裁員", "裁員", 0),
     (r"insider|(CEO|CFO|director) (sells?|buys?|sold|bought)|(董事|高層|大股東).*(賣|買|申報轉讓)", "內部人買賣", 0),
     (r"\b(earnings|quarterly results|revenue|profit)\b|財報|營收|獲利|EPS|法說", "財報／營收", 0),
+    (r"火災|火警|爆炸|停工|停電|地震.*(停|損)|駭客|資安事件|\b(factory fire|explosion|cyberattack|outage)\b", "意外事故", -1),
     (r"處置|注意股|警示股|暫停交易", "處置／注意股", -1),
     (r"\b(launch\w*|unveil\w*|new (chip|product|model|drug))\b|新品|發表|量產|推出", "新產品", 0),
 ]
