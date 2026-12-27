@@ -222,7 +222,7 @@ def universe(repo):
         for c, r in json.load(open(f)).items():
             if len(c) == 4 and not c.startswith("00") and len(r) > 6 and r[6]:
                 amt[c] = amt.get(c, 0) + r[6]
-    tw = [c for c, _ in sorted(amt.items(), key=lambda x: -x[1])[:250]]
+    tw = [c for c, _ in sorted(amt.items(), key=lambda x: -x[1])[:500]]  # 成交值前 500 大（幾乎涵蓋所有能當沖的台股）
     try:
         cfg = json.load(open(os.path.join(repo, "config.json")))
         for c in cfg.get("watch") or []:

@@ -55,11 +55,15 @@ function trendHTML(m){if(sess(m)!=='open')return '';const {sp,L}=trendList(m);if
   <p class="s" style="margin:4px 0">${m==='us'?'大盤（標普 500）':'大盤'}開盤到現在 ${pf(sp)}。${weak?'<b class="up">大盤偏弱、它卻穩穩漲＝相對強勢：回測這種情況收盤前還有一點點優勢（平均 +0.06～+0.09%、勝率 53～56%），但很小。</b>':'<b>老實說：大盤也在漲的日子，回測裡「已經穩穩漲了一段的股票」剩下時間平均反而小跌（美股 -0.37～-0.49%，勝率 29～34%），等拉回買也一樣是虧的。所以這裡只是讓你看到，不是叫你追。</b>'}</p>
   ${L.map(x=>`<div style="font-size:14px;padding:5px 0;border-bottom:1px dashed var(--soft,#ddd)"><button class="nm-btn" data-rq="${esc(x.c)}" style="font-weight:800">${esc(nm(x.c))} <span style="opacity:.65">${esc(x.c)}</span></button> 現在 <b>${P(x.now)}</b>，開盤到現在 <b class="up">${pf(x.up)}</b>（走得很直：${Math.round(x.r2*100)} 分，離今天高點 ${f(x.dd,1)}%）${x.bad?' ⚠️虧損公司':''}${weak?`｜真的要跟：拉回不破最近 30 分鐘低點 ${P(x.low)} 才考慮，跌破就走`:''}</div>`).join('')}
   <p class="s" style="margin:4px 0 0">回測樣本：美股約 580 檔、台股約 250 檔，最近約 50 個交易日、每 5 分 K。看起來「一直穩定上漲、一直錯過」，很多是事後才看得出來；當下你不知道哪一檔會繼續漲、哪一檔下一秒回頭。</p></div>`}
-function panel(m){const S=sess(m);const CH=window.CHOPDATA&&CHOPDATA();const L=CH&&CH[m]&&CH[m].s||[];const M=mkt(m);
+/* 掃描範圍：所有「有盤中 5 分 K＋來回統計」的股票（美股約 580 檔、台股約 500 檔），不是只看熱門清單的前幾名 */
+function universe(m,CH){const M=CH&&CH[m]||{};const hot=new Map((M.s||[]).map((r,i)=>[r.c,{...r,hot:r.hot||i+1}]));const st=M.st||{};
+  const nm=c=>{try{const v=window.AIINDIE&&AIINDIE(c);return (v&&v.name)||(m==='us'?(((window.USD||{}).all||{})[c]||{}).n:'')||c}catch(e){return c}};
+  return Object.keys(st).filter(c=>!/^\^|^00/.test(c)).map(c=>hot.get(c)||{c,n:nm(c)})}
+function panel(m){const S=sess(m);const CH=window.CHOPDATA&&CHOPDATA();const L=universe(m,CH);const M=mkt(m);
   let body='';
   if(S!=='open'){body=`<p style="font-size:15px;margin:6px 0">${m==='us'?(S==='pre'?'🕓 美股還沒開盤（台灣 22:30 開盤，夏令 21:30）。':'🌙 美股正常盤現在沒有開。'):(S==='pre'?'🕓 台股還沒開盤（09:00 開盤）。':'🌙 台股現在沒有開盤。')}開盤後這裡會每分鐘列出「此時此刻條件到位」的股票。先看今天的候選：</p>
-    <p style="font-size:14px;margin:4px 0">${L.slice(0,8).map(r=>`<button class="nm-btn" data-rq="${esc(r.c)}">${esc(r.n)}</button>`).join('、')||'資料準備中'}</p>`}
-  else{const G=L.map(r=>grade(m,r)).filter(Boolean).sort((a,b)=>b.lvl-a.lvl||a.pos-b.pos).slice(0,6);
+    <p style="font-size:14px;margin:4px 0">${(CH&&CH[m]&&CH[m].s||[]).slice(0,8).map(r=>`<button class="nm-btn" data-rq="${esc(r.c)}">${esc(r.n)}</button>`).join('、')||'資料準備中'}</p>`}
+  else{const G=L.map(r=>grade(m,r)).filter(Boolean).sort((a,b)=>b.lvl-a.lvl||(a.r.hot?0:1)-(b.r.hot?0:1)||a.pos-b.pos).slice(0,8);
     body=G.length?G.map((g,i)=>card(m,g,i)).join(''):`<p style="font-size:15px;margin:6px 0">⏳ 此時此刻沒有「跌深、在低檔」的熱門股。<b>沒有條件就不做</b>，這也是一種決定；每 1 分鐘會重新掃一次。</p>`;
     if(G.length<3){const $$=m==='us'?'$':'';const P=v=>$$+f(v,v<10?3:2);const have=new Set(G.map(g=>g.r.c));
       const near=L.filter(r=>!have.has(r.c)).map(r=>{let s=null;try{s=SWING(r.c)}catch(e){}const T=window.DTGET&&DTGET(r.c);if(!s||!s.live||!T)return null;const zone=T.pL+(T.pH-T.pL)*.3;
@@ -67,7 +71,7 @@ function panel(m){const S=sess(m);const CH=window.CHOPDATA&&CHOPDATA();const L=C
       if(near.length)body+=`<div style="margin-top:8px"><b>👀 最接近條件的（還沒到，先別買）</b>${near.map(x=>`<div style="font-size:14px;padding:5px 0;border-bottom:1px dashed var(--soft,#ddd)"><button class="nm-btn" data-rq="${esc(x.r.c)}" style="font-weight:800">${esc(x.r.n)} <span style="opacity:.65">${esc(x.r.c)}</span></button> 現在 <b>${P(x.s.now)}</b>${x.s.X?`（${x.s.X.d<0?'下跌段':'上漲段'}）`:''}：要再跌 <b>${f(x.dist,1)}%</b> 到 <b>${P(x.zone)}</b> 附近（今天預估區間下緣，預估低點 ${P(x.T.pL)}），才會變成 ✅。</div>`).join('')}</div>`}}
   return `<section class="band sep" id="${m}Radar" data-jump="🎯 當沖雷達" style="border:3px solid #16a34a;border-radius:12px;padding:12px 14px;margin:10px 0">
   <h2 style="margin:0">🎯 當沖雷達：此時此刻看哪一檔（${m==='us'?'美股':'台股'}，只做多）</h2>
-  <p class="s" style="margin:4px 0">從「🔥 熱門震盪股」裡，每 1 分鐘挑出：這一段已經跌到平常的幅度、價格還在低點附近、而且在今天預估區間的低檔。${M?`｜${m==='us'?'標普 500':'加權指數'} ${pf(M.ch)}`:''}｜每筆最多賠 NT$${risk().toLocaleString('zh-TW')}（可在「⚡ 即時當沖」改）｜${new Date().toLocaleTimeString('zh-TW',{hour12:false})} 更新</p>
+  <p class="s" style="margin:4px 0">每 1 分鐘掃描全部有盤中資料的股票（${m==='us'?'美股':'台股'}約 ${L.length} 檔），挑出：這一段已經跌到平常的幅度、價格還在低點附近、而且在今天預估區間的低檔。${M?`｜${m==='us'?'標普 500':'加權指數'} ${pf(M.ch)}`:''}｜每筆最多賠 NT$${risk().toLocaleString('zh-TW')}（可在「⚡ 即時當沖」改）｜${new Date().toLocaleTimeString('zh-TW',{hour12:false})} 更新</p>
   ${body}
   ${(()=>{try{return trendHTML(m)}catch(e){console.warn('trend',e);return ''}})()}
   <p class="s" style="margin:8px 0 0">📚 K 線回測（美股約 580 檔、台股約 250 檔、50 天的 5 分 K）：一段跌深之後<b>還在低點附近</b>時，接下來 30 分鐘平均美股 +0.12%（漲的機率 57%）、台股 +0.10%；<b>等出現「止跌 K」（長下影線、紅 K 吞噬）或已經彈起來才買，反而沒有優勢</b>（平均 0～-0.1%）。優勢很小，扣掉成本幾乎不剩，所以部位要小。這是條件，不是買賣指令。回測：「這一段會跌多深、彈多高」的幅度估得準，但「下一段往上還往下」猜不到，所以一定要照停損；一天賠 2 次就停手。</p></section>`}

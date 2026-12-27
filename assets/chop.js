@@ -27,7 +27,7 @@ function rows(m){const M=CH&&CH[m];if(!M||!M.s||!M.s.length)return '<p class="s"
       <div class="s" style="margin-top:2px">📅 預估當天區間 ${band}${g&&g.src?`（${esc(g.src)}）`:''}｜近 20 天區間（含今天）${$$}${f(Math.min(r.lo,a?a.lo:r.lo))}–${$$}${f(Math.max(r.hi,a?a.hi:r.hi,px))}</div></div>`}).join('')}
 function html(m){const M=CH&&CH[m];const B=(M&&M.bt)||{};
   return `<section class="band sep" id="${m==='us'?'u_chop':'chop'}" data-jump="🔥 熱門震盪"><h2>🔥 熱門震盪股：成交量大、盤中一直來回的（${m==='us'?'美股':'台股'}）</h2>
-  <p class="s" style="margin:4px 0 8px">從${m==='us'?'成交金額前 120 大的美股':'成交金額前 80 大的台股'}裡，用最近 20 天每天的 5 分 K 數「一下上去一下下來」的次數（每段至少 ${f(B.min_leg,1)}%，扣掉來回成本約 ${f(B.cost,2)}% 還有得賺）。越前面＝越熱門、振幅越大、越常在區間裡來回。點名字看今天每 30 分鐘的預估走勢。</p>
+  <p class="s" style="margin:4px 0 8px">從${m==='us'?'成交金額前 250 大的美股':'成交金額前 200 大的台股'}裡，用最近 20 天每天的 5 分 K 數「一下上去一下下來」的次數（每段至少 ${f(B.min_leg,1)}%，扣掉來回成本約 ${f(B.cost,2)}% 還有得賺）。越前面＝越熱門、振幅越大、越常在區間裡來回。點名字看今天每 30 分鐘的預估走勢。</p>
   <p style="margin:0 0 8px;font-size:14px;font-weight:700">⏱ 即時重排：${new Date().toLocaleTimeString('zh-TW',{hour12:false})}（每 30 秒，盤中依「今天已經來回多少」重新排名，▲▼＝名次變化）｜價格跟著即時報價｜「平常」的統計每天收盤後重算（${CH?esc(CH.t):'—'}）</p>
   <div class="pc mid" style="padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.6"><b>來回沖的做法（條件，不是指令）</b>：${m==='us'?'複委託只能先買後賣，所以只做「跌到低點附近、止跌才買，反彈賣」：':'只做「跌到低點附近止跌再買、反彈賣」（不放空，比較單純）：'}
   ① 這一段已經跌到平常的段幅、價格還在低點附近、靠近「今天預估低點」才考慮（回測：等止跌 K 才買沒有比較好）；② 反彈一段（約「每段 %」的一半到七成）或碰到預估高點就賣；③ 跌破前一段低點、或跌破今天預估低點就停損，不凹單；④ 一天最多來回 2～3 次，賠 2 次就停手。</div>

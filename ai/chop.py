@@ -201,7 +201,7 @@ def run(market, lib_dir, root):
     if not rows:
         return {"s": [], "bt": {}}
     tvs = sorted((r["tv"] for r in rows), reverse=True)
-    hot_cut = tvs[min(len(tvs) - 1, 120 if market == "us" else 80)]   # 成交金額前 120（美）／前 80（台）才算熱門
+    hot_cut = tvs[min(len(tvs) - 1, 250 if market == "us" else 200)]   # 成交金額前 250（美）／前 200（台）都算熱門
     hot = [r for r in rows if r["tv"] >= hot_cut]
     for r in hot:
         r["score"] = round(r["cap"] * (1 - 0.5 * r["eff"]) * (0.5 + r["good"]), 3)
@@ -210,7 +210,7 @@ def run(market, lib_dir, root):
     reach = c50 if c50 else 0
     BTS = {"legs": nleg, "over_med": round(c50 / nleg, 3) if nleg else None, "in_mid": round(cov / nleg, 3) if nleg else None,
            "ext_real": round(ext_hit / reach, 3) if reach else None, "ext_pred": round(ext_pred / reach, 3) if reach else None}
-    return {"s": hot[:40], "nhot": len(hot), "hot_cut": hot_cut, "st": ST, "swbt": BTS,
+    return {"s": hot[:80], "nhot": len(hot), "hot_cut": hot_cut, "st": ST, "swbt": BTS,
             "bt": {"ic_cap": round(float(np.mean(ics)), 3) if ics else None, "ic_legs": round(float(np.mean(ics_rng)), 3) if ics_rng else None,
                    "days": len(ics), "min_leg": MIN_LEG[market], "cost": COST[market]}}
 
