@@ -335,7 +335,7 @@ function viewTrack(){if(!VIEW||!VIEW.hist)return null;let n=0,hit=0,err=0;const 
   return{n,hit:n?Math.round(hit/n*100):null,err:n?r2(err/n):null,recent:L.slice(-12)}}
 function kfHTML(code){const a=anOf(code);if(!a)return viewHTML(code)+rkHTML(code)+candleHTML(code);const P=combo(code)||a.p,V=A.anVal||{};const H=[[0,'1 天'],[2,'3 天'],[4,'5 天'],[9,'10 天']];
   const lean=P.pUp[4]>=.58?['up','偏漲']:P.pUp[4]<=.42?['dn','偏跌']:['','方向不明'];
-  return viewHTML(code)+`<div class="kf" data-kf="${esc(code)}"><h4>預測依據：K 線相似型態（5 天<span class="${lean[0]}">${lean[1]}</span>）</h4>
+  return viewHTML(code)+`<div class="kf" data-kf="${esc(code)}"><h4>參考：K 線相似型態（5 天<span class="${lean[0]}">${lean[1]}</span>）</h4>
   <div style="font-size:13px;opacity:.8">在全市場約 ${fmt((V.lib||0),0)} 段過去的 20 天 K 線裡，找出跟它現在最像的 80 段，看它們之後比大盤強還是弱；再加上大盤近 3 年的相似型態預測，畫成上面的橘色粗線。</div>
   <div class="g">${H.map(([i,l])=>`<div><span>${l}後上漲</span><b class="${P.pUp[i]>=.55?'up':P.pUp[i]<=.45?'dn':''}">${Math.round(P.pUp[i]*100)}%</b><span>中間 ${pm(P.q50[i],1)}%</span></div>`).join('')}</div>
   <div class="ex">上面「預測未來走勢」的<b style="color:#ff7a00">橘色粗線</b>就是用這個模型畫的。贏大盤機率（5 天）${Math.round(a.x.pUp[4]*100)}%｜最像的例子：${a.ex.slice(0,3).map(e=>esc(nameOf(e[0])+' '+e[1]+' 之後 5 天 '+pm(e[2],1)+'%')).join('、')}</div>
@@ -380,7 +380,7 @@ function usCandleHTML(c){const L=usLib();if(!L)return'';const rows=candleRows(c,
   <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><tr style="text-align:left;border-bottom:1px solid var(--ink,#111)"><th>日期</th><th>K 棒</th><th>漲跌</th><th>量比</th><th>型態與意義</th></tr>
   ${rows.slice().reverse().map(r=>`<tr style="border-bottom:1px solid var(--soft,#ddd);vertical-align:top"><td>${esc(r.d)}</td><td class="${r.body==='紅K'?'up':'dn'}">${r.body}</td><td class="${sg(r.ch)}">${pm(r.ch)}%</td><td>${fmt(r.vr,1)}</td><td>${r.tags.length?r.tags.map(t=>{const k=CPN[t]||[t,''];const s=L.cp[t];const x=s&&s[5]&&s[5][3]!=null?Math.round(s[5][3]*100):null;return `<div><b class="${k[2]>0?'up':k[2]<0?'dn':''}">${esc(k[0])}</b>：${esc(k[1])}${x!=null?`<span style="opacity:.75">（美股歷史 ${s[5][0]} 次，5 天贏 SPY ${x}%）</span>`:''}</div>`}).join(''):'<span style="opacity:.6">普通 K 棒，沒有特別型態</span>'}</td></tr>`).join('')}</table></div></div>`}
 function usKfHTML(c){const a=usAnalog(c);let h=usViewHTML(c);if(a){const V=usValidate()||{};const H=[[0,'1 天'],[2,'3 天'],[4,'5 天'],[9,'10 天']];const lean=a.pUp[4]>=.58?['up','偏漲']:a.pUp[4]<=.42?['dn','偏跌']:['','方向不明'];
-  h+=`<div class="kf" data-kfus2="${esc(c)}"><h4>預測依據：美股 K 線相似型態（5 天<span class="${lean[0]}">${lean[1]}</span>）</h4>
+  h+=`<div class="kf" data-kfus2="${esc(c)}"><h4>參考：美股 K 線相似型態（5 天<span class="${lean[0]}">${lean[1]}</span>）</h4>
   <div style="font-size:13px;opacity:.8">在美股約 ${a.n} 檔、${fmt(a.lib,0)} 段過去的 20 天 K 線裡，找出跟它現在形狀和波動最像的 60 段，看它們之後 10 天怎麼走。圖上的<b style="color:#ff7a00">橘色粗線</b>${VIEW&&VIEW.us&&VIEW.us[c]?'是 AI 後台分析師的預測（這個模型當參考）':'就是用這個模型畫的，形狀取自最像的一段真實走勢'}。</div>
   <div class="g">${H.map(([i,l])=>`<div><span>${l}後上漲</span><b class="${a.pUp[i]>=.55?'up':a.pUp[i]<=.45?'dn':''}">${Math.round(a.pUp[i]*100)}%</b><span>中間 ${pm(a.q50[i],1)}%</span></div>`).join('')}</div>
   <div class="ex">最像的例子：${a.ex.map(e=>esc(e[0]+' '+String(e[1]).slice(5)+' 之後 5 天 '+pm(e[2],1)+'%')).join('、')}</div>
@@ -411,6 +411,7 @@ function indieHTML(code){const v=indieOf(code);if(!v)return'';const us=isUS(code
   const bar=(k,x)=>{const w=Math.round(Math.abs(x)*50);return `<div style="display:grid;grid-template-columns:60px 1fr 40px;gap:6px;align-items:center;font-size:12.5px"><span>${esc(k)}</span><div style="position:relative;height:8px;background:var(--soft,#ddd);border-radius:4px"><i style="position:absolute;top:0;bottom:0;${x>=0?'left:50%':'right:50%'};width:${w}%;background:${x>=0?'var(--up,#d33)':'var(--dn,#2a2)'};border-radius:4px"></i><i style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--ink,#111)"></i></div><b style="text-align:right">${x>0?'+':''}${fmt(x,1)}</b></div>`};
   return `<div class="kf" data-indie="${esc(code)}" style="border-color:#ff7a00"><h4>📊 獨立分析師：${esc(v.view)} <span style="color:#d97706">${'★'.repeat(v.conf)}${'☆'.repeat(5-v.conf)}</span></h4>
   <div style="font-size:12px;opacity:.75">GitHub 伺服器每次更新時，把全部股票照同一套規則逐檔分析（K 線、動能、K 棒型態、籌碼、營收、新聞、量化模型），不用 Claude｜${esc(INDIE.built||'')}｜圖上橘色線就是它的預測</div>
+  ${v.chg?`<div style="font-size:14px;margin:4px 0;font-weight:700">🔁 ${esc(v.chg)}</div>`:v.prev?`<div style="font-size:13px;margin:4px 0;opacity:.8">前一個交易日（${esc(v.prev.d)}）看法：${esc(v.prev.view)}，維持不變（分數會參考前一天，要明顯改變才換看法）</div>`:''}
   <p style="margin:6px 0">${esc(v.summary)}</p>
   <div style="display:grid;gap:3px;max-width:460px;margin:4px 0 6px">${SCN.filter(k=>sc[k]!=null).map(k=>bar(k,sc[k])).join('')}</div>
   ${facHTML(v.factors)}${(v.reasons||[]).length?`<ul style="margin:4px 0 6px;padding-left:20px">${v.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
@@ -549,7 +550,7 @@ const usd2=v=>v==null?'—':'$'+fmt(v,2);
 const ntd=v=>v==null?'':`<span style="opacity:.7;font-size:12px">（NT$${Math.round(v*FXR()).toLocaleString('zh-TW')}）</span>`;
 function usLiveP(c){const q=window.USLIVE&&USLIVE.q&&USLIVE.q[c];return q&&q[0]?q[0]:null}
 function planRows(c,v){const p=v.plan||{},now=usLiveP(c)||v.base;const st=now&&p.buy&&p.buy.length?(now<p.buy[0]?'低於觀察區':now<=p.buy[p.buy.length-1]?'<b style="color:#ff7a00">在觀察區內</b>':'高於觀察區'):'';
-  return `<p style="margin:4px 0 0;font-size:13px;opacity:.85">📆 波段計畫（幾天～幾週，不是今天當沖）</p><table style="font-size:14px;border-collapse:collapse;margin:6px 0"><tr><td style="padding:2px 10px 2px 0">現價</td><td><b>${usd2(now)}</b>${ntd(now)} ${st?'｜'+st:''}</td></tr>
+  return `<table style="display:none"><tr><td style="padding:2px 10px 2px 0">現價</td><td><b>${usd2(now)}</b>${ntd(now)} ${st?'｜'+st:''}</td></tr>
   <tr><td style="padding:2px 10px 2px 0">觀察買點區</td><td><b>${p.buy&&p.buy.length?p.buy.map(usd2).join(' ～ '):'—'}</b>${p.buy&&p.buy.length?ntd(p.buy[0]):''}</td></tr>
   <tr><td style="padding:2px 10px 2px 0">停損（跌破就出場）</td><td><b class="dn">${usd2(p.stop)}</b>${ntd(p.stop)}</td></tr>
   <tr><td style="padding:2px 10px 2px 0">目標一／目標二</td><td><b class="up">${usd2(p.t1)}</b>${ntd(p.t1)} ／ <b class="up">${usd2(p.t2)}</b>${ntd(p.t2)}</td></tr>

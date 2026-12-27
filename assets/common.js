@@ -80,7 +80,7 @@ C.openQuick=async o=>{const m=ensure();const b=m.querySelector('.qv-body');m.cla
    <div class="qv-box"><b class="dn">利空因素（${F.bear.length}）</b><ul>${F.bear.map(t=>`<li>${C.esc(t)}</li>`).join('')||'<li class="mute">目前沒有明顯利空</li>'}</ul></div></div>
    <div class="qv-box" style="margin-top:12px"><b>未來 10 個交易日預測區間</b><div class="qv-fc"><span>68% 機率：<b>${C.px(e.l1)} – ${C.px(e.u1)}</b></span><span>95% 機率：<b>${C.px(e.l2)} – ${C.px(e.u2)}</b></span><span class="mute">依近 30 日波動度推算，不是目標價</span></div></div>
    ${o.checks?`<div class="qv-box" style="margin-top:12px"><b>條件檢查：符合哪些選股清單</b>${o.checks}</div>`:''}
-   <div class="qv-box" style="margin-top:12px"><b>參考進出場（規則計算，不是買賣建議）</b><div class="tabs" role="group">${P.map((x,i)=>`<button class="tab" data-pl="${i}" aria-pressed="${i===(o.plan||0)}">${x.k}</button>`).join('')}</div><div id="qvPlan"></div></div>
+   <div class="qv-box" style="margin-top:12px;display:none"><b>參考進出場（規則計算，不是買賣建議）</b><div class="tabs" role="group">${P.map((x,i)=>`<button class="tab" data-pl="${i}" aria-pressed="${i===(o.plan||0)}">${x.k}</button>`).join('')}</div><div id="qvPlan"></div></div>
    ${o.related?`<div class="qv-box" style="margin-top:12px"><b>台美連動：點了直接切換到另一個市場看</b><div class="rels">${o.related}</div></div>`:''}
    ${o.note?`<p class="note">${C.esc(o.note)}</p>`:''}${o.links||''}`;
   const showPlan=i=>{const x=P[i];b.querySelector('#qvPlan').innerHTML=`<table><tbody>${x.rows.map(rw=>`<tr><th style="width:7em">${rw[0]}</th><td>${C.esc(rw[1])}</td></tr>`).join('')}</tbody></table><p class="note">${x.note}</p>`;b.querySelectorAll('[data-pl]').forEach(t=>t.setAttribute('aria-pressed',t.dataset.pl==i))};

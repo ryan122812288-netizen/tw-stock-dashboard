@@ -23,5 +23,5 @@ function mount(){if(!OV)return;[['us','usView','usRadar'],['tw','twView','twRada
   if(old)old.replaceWith(n);else{const A=document.getElementById(after);if(A&&A.parentNode===V)A.after(n);else V.insertBefore(n,V.firstChild)}})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-oq]');if(!b)return;e.preventDefault();e.stopPropagation();const c=b.dataset.oq;if(/^[A-Z]/.test(c)&&window.GOUS)GOUS(c);else if(window.TWQ)TWQ(c)},true);
 load().then(()=>{mount();setTimeout(mount,4000);setInterval(()=>{if(!document.hidden)mount()},120000)});setInterval(()=>load().then(mount),20*60000);
-window.OVN={load,mount};
+window.OVN={load,mount};window.OVDATA=()=>OV;
 })();

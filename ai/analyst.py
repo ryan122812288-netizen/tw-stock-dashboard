@@ -371,6 +371,47 @@ for c in sorted(us_codes):
             out["us"][c] = x
     except Exception as e:  # noqa: BLE001
         print("! us", c, e)
+# ---- 穩定化：分數跟「前一個交易日」的分數平滑（60% 新、40% 舊），看法要明顯超過門檻才換（遲滯），預測線也跟前一天的重疊日子平滑。
+# 參考 TradingView 技術評等的做法（一個 -1～+1 的綜合分數＋中性帶），再加上「前一天」的記憶，避免每次更新都翻來翻去。
+BANDS = {"偏多": (0.35, 9), "略偏多": (0.12, 0.35), "盤整": (-0.12, 0.12), "略偏空": (-0.35, -0.12), "偏空": (-9, -0.35)}
+try:
+    PREV = json.load(open(dst, encoding="utf-8"))
+except Exception:  # noqa: BLE001
+    PREV = {}
+nchg = nkeep = 0
+for mk in ("stocks", "us"):
+    for c, x in out[mk].items():
+        try:
+            key = (x.get("path") or [{}])[0].get("d") or ""
+            px_ = (PREV.get(mk) or {}).get(c) or {}
+            hist = [h for h in (px_.get("hist") or []) if h[0] != key]
+            sr = float(x["score"])
+            last = hist[-1] if hist else None
+            ss = 0.6 * sr + 0.4 * float(last[1]) if last else sr
+            v_new = label(ss)
+            if last and v_new != last[2] and last[2] in BANDS:
+                lo, hi = BANDS[last[2]]
+                if lo - 0.05 <= ss <= hi + 0.05:   # 還沒明顯離開原本的區間 → 維持原看法
+                    v_new = last[2]
+                    nkeep += 1
+            if last and v_new != last[2]:
+                nchg += 1
+                ps = px_.get("scores") or {}
+                dif = sorted(((k, v - ps.get(k, 0)) for k, v in (x.get("scores") or {}).items()), key=lambda t: -abs(t[1]))
+                x["chg"] = f"看法從「{last[2]}」變成「{v_new}」，主要是{dif[0][0]}{'轉好' if dif[0][1] > 0 else '轉差'}（{dif[0][1]:+.1f}）" if dif and abs(dif[0][1]) >= 0.05 else f"看法從「{last[2]}」變成「{v_new}」（多個面向一起小幅變化）" if dif else f"看法從「{last[2]}」變成「{v_new}」"
+            x["summary"] = (x.get("summary") or "").replace(f"{sr:+.2f}（{x['view']}）", f"{ss:+.2f}（{v_new}）")
+            x["score_raw"], x["score"], x["view"] = round(sr, 3), round(ss, 3), v_new
+            if last:
+                x["prev"] = {"d": last[0], "view": last[2], "score": round(float(last[1]), 3)}
+            x["hist"] = (hist + [[key, round(ss, 3), v_new]])[-8:]
+            pp = {q["d"]: q["c"] for q in (px_.get("path") or [])}
+            if pp and x.get("path"):
+                for q in x["path"]:
+                    if q["d"] in pp:
+                        q["c"] = round(0.6 * q["c"] + 0.4 * pp[q["d"]], 2 if q["c"] < 100 else 1)
+        except Exception as e:  # noqa: BLE001
+            print("! smooth", mk, c, e)
+print("穩定化：看法改變", nchg, "檔；因為還沒明顯離開原區間而維持", nkeep, "檔")
 with open(dst, "w", encoding="utf-8") as f:
     json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
 vs = [x["view"] for x in out["stocks"].values()]
