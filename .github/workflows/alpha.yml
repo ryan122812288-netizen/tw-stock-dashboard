@@ -36,10 +36,14 @@ jobs:
         run: python -u ai/alpha_hist.py . /tmp/hist 10
       - name: 訓練＋滾動回測＋今天的分數
         run: python -u ai/alpha.py /tmp/hist /tmp/alpha/alpha.json "${{ github.event.inputs.markets || 'tw,us' }}"
+      - name: 大變動預警（突然大漲大跌能不能提前看出來）
+        run: |
+          curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/alpha/jump.json" -o /tmp/alpha/jump.json || true
+          python -u -W ignore ai/jump.py /tmp/hist /tmp/jump_new.json && cp /tmp/jump_new.json /tmp/alpha/jump.json || echo "大變動預警失敗，保留上一版"
       - name: 放到 alpha 分支
         run: |
           cd /tmp/alpha
           git init -q -b alpha
-          git add alpha.json
+          git add alpha.json jump.json || git add alpha.json
           git -c user.name=ai-analyst -c user.email=ai@local commit -qm "5／10 天方向模型 $(date -u +%F)"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" alpha:alpha
