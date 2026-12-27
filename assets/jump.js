@@ -9,7 +9,7 @@ const load=()=>fetch(RAW+'?t='+Math.floor(Date.now()/6e5)).then(r=>r.ok?r.json()
 const rk=v=>v<=10?`模型排在全市場前 ${Math.max(1,Math.round(v))}%（有列入名單）`:v<=35?`模型排在全市場前 ${Math.round(v)}%（有點徵兆，但不在前 10%）`:'模型沒看出來';
 const lim=m=>m==='us'?8:7;
 function dirTxt(m){const d=J[m].dir;const ok=d.auc_day>=0.58&&d.auc>=0.58;return {ok,t:ok?`事先猜它是漲還是跌，猜對 <b>${p0(d.hit)}</b>（全部猜漲也有 ${p0(d.up)}），只有一點參考價值`:`事先猜它是漲還是跌，猜對 <b>${p0(d.hit)}</b>，跟丟銅板差不多`}}
-function sec(m){const M=J&&J[m];if(!M||!M.s)return '';const u=M.bt.up5,d=M.bt.dn5,u1=M.bt.up1;const L=Object.entries(M.s).map(([c,v])=>({c,n:nm(c,v[0]),u1:v[1],d1:v[2],u5:v[3],d5:v[4],k:v[5]})).sort((a,b)=>b.k-a.k);
+function sec(m){const M=J&&J[m];if(!M||!M.s)return '';const u=M.bt.up5,d=M.bt.dn5,u1=M.bt.up1;const L=Object.entries(M.s).map(([c,v])=>({c,n:nm(c,v[0]),u1:v[1],d1:v[2],u5:v[3],d5:v[4],k:v[5]})).filter(x=>!/倍/.test(x.n)).sort((a,b)=>b.k-a.k);
   const N=op.has(m)?40:15,X=lim(m);const G=(M.gap||[]).find(g=>g.lo===0.05);
   const ex=(m==='us'?['NVDA','AMD','MU','TSLA']:['2330','2454','2303','4927']).map(c=>[c,((M.cases||{})[c]||[]).slice(-1)[0]]).filter(x=>x[1]);
   return `<section class="band sep" id="${m}Jump" data-jump="⚡ 大變動預警" style="border:3px solid #a855f7;border-radius:12px;padding:12px 14px;margin:10px 0"><h2 style="margin:0">⚡ 大變動預警：接下來 5 天最可能突然大漲或大跌（${m==='us'?'美股':'台股'}）</h2>
