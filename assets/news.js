@@ -55,11 +55,11 @@ function movesHTML(m){const A=((J.mv||{})[m]||[]);const ds=[...new Set(A.map(x=>
   const LV=liveMoves(m,new Set(A.filter(x=>x.d===now).map(x=>x.c)));const X=m==='us'?(J.ext||[]):[];const fresh=Date.now()/1000-J.ts<3*3600;let o='';
   if(LV.length)o+=`<div style="font-weight:800;margin-top:8px">🔴 現在正在大變動</div><ul>${LV.map(mvRow).join('')}</ul>`;
   if(X.length&&fresh)o+=`<div style="font-weight:800;margin-top:8px">🌙 盤前／盤後／夜盤突然變動（成交少，開盤後可能不一樣）</div><ul>${X.slice(0,8).map(mvRow).join('')}</ul>`;
-  const k='mv'+m;ds.forEach((d,i)=>{if(i>0&&!open.has(k))return;const L=A.filter(x=>x.d===d);const kd=k+d;const n=open.has(kd)?99:8;o+=`<div style="font-weight:800;margin-top:10px">${dlab(d)}${m==='us'?' 美股':''}</div><ul>${L.slice(0,n).map(mvRow).join('')}</ul>${L.length>n?`<button class="nwM" data-nwo="${kd}">這天還有 ${L.length-n} 檔</button>`:''}`});
-  if(ds.length>1)o+=` <button class="nwM" data-nwo="${k}">${open.has(k)?'只看最近一天':'看前 '+(ds.length-1)+' 個交易日'}</button>`;
+  const k='mv'+m;let shown=0,nd=0;ds.forEach((d,i)=>{if(shown>=6&&!open.has(k))return;const L=A.filter(x=>x.d===d);const kd=k+d;const n=open.has(kd)?99:8;shown+=L.length;nd++;o+=`<div style="font-weight:800;margin-top:10px">${dlab(d)}${m==='us'?' 美股':''}</div><ul>${L.slice(0,n).map(mvRow).join('')}</ul>${L.length>n?`<button class="nwM" data-nwo="${kd}">這天還有 ${L.length-n} 檔</button>`:''}`});
+  if(ds.length>nd||open.has(k))o+=` <button class="nwM" data-nwo="${k}">${open.has(k)?'收起':'再看前 '+(ds.length-nd)+' 個交易日'}</button>`;
   return o||'<p class="s">最近沒有股票出現不尋常的大變動。</p>'}
 function btTxt(m){const B=(J.bt||{})[m];if(!B||!B.up||!B.dn)return '';const s=(x,w)=>`大${w}之後 5 天繼續比大盤${w==='漲'?'強':'弱'}的比例 <b>${x.cont}%</b>（${x.n} 次）`;
-  return `<p class="s" style="margin:6px 0">📊 看到消息再追有用嗎？用網站上的日 K 統計：${s(B.up,'漲')}；${s(B.dn,'跌')}。${Math.max(Math.abs(B.up.cont-50),Math.abs(B.dn.cont-50))<=10?'都接近一半，也就是<b>消息出來、股價已經跳了之後再追，沒有明顯優勢</b>。':''}</p>`}
+  return `<p class="s" style="margin:6px 0">📊 看到消息再追有用嗎？用網站上的日 K 統計：${s(B.up,'漲')}；${s(B.dn,'跌')}。${Math.abs(B.up.cont-50)<=8&&Math.abs(B.dn.cont-50)<=8?'都接近一半，也就是<b>消息出來、股價已經跳了之後再追，沒有明顯優勢</b>。':B.up.cont<=50&&B.dn.cont<=42?'也就是<b>大漲之後再追沒有優勢</b>；大跌之後 5 天反而有 '+(100-B.dn.cont)+'% 比大盤強，但只統計最近約半年、很多次集中在同幾天，不能當成規律。':''}</p>`}
 function sec(m){const at=J.t||'';return `<section class="band sep nwS" id="${m}News" data-jump="📰 本週消息">
   <h2 style="margin:0">📰 本週消息與影響（${m==='us'?'美股':'台股'}）</h2><p class="s" style="margin:2px 0">消息更新：${esc(at)}（平日約每 15–30 分鐘自動更新）｜時間都是台灣時間</p>
   ${rangeTxt()}<h3>📅 這週固定會公布的</h3>${weekHTML(m)}<h3>🔥 正在發酵的大消息</h3>${themeHTML(m)}

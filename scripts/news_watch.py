@@ -402,6 +402,10 @@ def add_live(P):
     if d and (L.get("t") or "")[11:16] >= "09:05":
         Q = {c: (v.get("p"), v.get("v"), v.get("o")) for c, v in (L.get("q") or {}).items() if v}
         Q.update({c: (v[0], v[5], v[2]) for c, v in (L.get("qa") or {}).items() if v and c not in Q})
+        # 休市日的報價是上一個收盤（幾乎每檔都沒變），不能當成新的一天
+        cmp_ = [abs(p / P["tw"][c][1][-1][1] - 1) < 1e-6 for c, (p, v, o) in Q.items() if c in P["tw"] and p and P["tw"][c][1] and P["tw"][c][1][-1][1]]
+        if cmp_ and sum(cmp_) / len(cmp_) > 0.7:
+            Q = {}
         for c, (p, v, o) in Q.items():
             if c in P["tw"] and p and P["tw"][c][1] and d > P["tw"][c][1][-1][0]:
                 P["tw"][c][1].append([d, p, p * (v or 0) / 1e5, o or p])   # v：張 → 億元
