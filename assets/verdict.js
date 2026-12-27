@@ -8,7 +8,7 @@ const cl=(x,a=1)=>Math.max(-a,Math.min(a,x));
 function codeOf(b){const s=b.querySelector('.qv-head h3 .mute,h3 .mute');return s?s.textContent.trim():null}
 function analogP5(b){for(const k of b.querySelectorAll('.kf[data-kf],.kf[data-kfus],.kf[data-kfus2]'))for(const d of k.querySelectorAll('.g>div')){const sp=d.querySelector('span');if(sp&&/^5 天後上漲/.test(sp.textContent)){const v=parseFloat(d.querySelector('b').textContent);if(isFinite(v))return v/100}}return null}
 function cone(b){for(const x of b.querySelectorAll('.qv-fc span')){const m=x.textContent.match(/68% 機率：\s*([\d.,]+)\s*–\s*([\d.,]+)/);if(m)return[+m[1].replace(/,/g,''),+m[2].replace(/,/g,'')]}return null}
-function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+f(v,v<10?3:2);
+function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+(v>=1000?Math.round(v).toLocaleString('en-US'):f(v,v<10?3:v<100?2:1));
   const V=window.AIINDIE&&AIINDIE(c);const p5=analogP5(b);const T=window.DTGET&&DTGET(c);
   /* 今天 */
   let today='—';if(T){const dir=T.pNow!=null?(T.pNow>=58?'收盤比現在高的機率 '+T.pNow+'%':T.pNow<=42?'收盤比現在低的機率 '+(100-T.pNow)+'%':'方向接近五五波'):(T.pUp>=58?'偏收紅（'+Math.round(T.pUp)+'%）':T.pUp<=42?'偏收黑（'+Math.round(100-T.pUp)+'%）':'方向接近五五波');
@@ -27,7 +27,8 @@ function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+
   <table style="width:100%;border-collapse:collapse;font-size:14.5px;margin-top:6px;line-height:1.55">
    <tr style="border-bottom:1px solid var(--soft,#ddd)"><th style="text-align:left;width:5.5em;vertical-align:top;padding:5px 6px 5px 0">今天<br><span class="s">當沖</span></th><td style="padding:5px 0">${today}</td></tr>
    ${tmr?`<tr style="border-bottom:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">明天<br><span class="s">隔日沖</span></th><td style="padding:5px 0">${tmr}</td></tr>`:''}
-   <tr><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">5–10 天<br><span class="s">波段</span></th><td style="padding:5px 0">${swing}</td></tr></table>
+   <tr><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">5–10 天<br><span class="s">波段</span></th><td style="padding:5px 0">${swing}</td></tr>
+   ${(()=>{const K=window.KEYLV&&KEYLV[c];if(!K)return '';return `<tr style="border-top:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">關鍵價位<br><span class="s">全頁統一</span></th><td style="padding:5px 0">支撐 <b class="dn">${P(K.S1)}</b>、${P(K.S2)}｜壓力 <b class="up">${P(K.R1)}</b>、${P(K.R2)}｜波段停損 <b>${P(K.stop)}</b>｜一天平均波動約 ${$$}${f(K.atr,K.atr<100?2:0)}（${f(K.atr/K.p*100,1)}%）｜RSI ${Math.round(K.rsi)}</td></tr>`})()}</table>
   <p class="s" style="margin:6px 0 0">三個時間長度方向不同是正常的（例如今天偏弱、但 10 天偏多）。下面的各個卡片是這個結論的來源和細節。回測：振幅、高低點範圍比較準；漲跌方向接近五五波，不是買賣建議。</p></div>`}}
 function apply(){const b=document.querySelector('.qv-wrap.on .qv-body');if(!b)return;const c=codeOf(b);if(!c)return;const head=b.querySelector('.qv-head');if(!head)return;
   let r;try{r=build(b,c)}catch(e){console.warn('verdict',e);return}
