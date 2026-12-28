@@ -28,7 +28,7 @@ let busy=false;function mount(){if(!J)return;busy=true;[['us','usView'],['tw','t
   if(m==='tw'){const s=document.getElementById('aiSurge');if(s)s.style.setProperty('display','none','important')}});busy=false}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-jmo]');if(!b)return;const k=b.dataset.jmo;op.has(k)?op.delete(k):op.add(k);mount()});
 /* 給 🧭 綜合結論用的一行 */
-window.JUMP=c=>{const m=/^[A-Z]/.test(c)?'us':'tw',M=J&&J[m],v=M&&M.s&&M.s[c];if(!v)return '';const bu=M.bt.up5.base*100,bd=M.bt.dn5.base*100,r=(v[3]+v[4])/(bu+bd);const cs=((M.cases||{})[c]||[]).slice(-1)[0];
+window.JUMPRAW=()=>J;window.JUMP=c=>{const m=/^[A-Z]/.test(c)?'us':'tw',M=J&&J[m],v=M&&M.s&&M.s[c];if(!v)return '';const bu=M.bt.up5.base*100,bd=M.bt.dn5.base*100,r=(v[3]+v[4])/(bu+bd);const cs=((M.cases||{})[c]||[]).slice(-1)[0];
   return `<b>${r>=3?'⚡ 很容易突然大動':r>=1.5?'比一般股票容易大動':r>=0.6?'跟一般股票差不多':'不太會突然大動'}</b>：5 天內單日漲 ${lim(m)}% 以上的機率 <b class="up">${v[3]}%</b>、跌 ${lim(m)}% 以上 <b class="dn">${v[4]}%</b>（一般股票 ${bu.toFixed(1)}%／${bd.toFixed(1)}%）。${dirTxt(m).ok?'':'方向猜不到。'}${cs?`<span class="s">上次大漲 ${esc(cs[0].slice(5).replace('-','/'))}（+${cs[1]}%），前一天${rk(cs[2])}。</span>`:''}`};
 load().then(()=>{mount();setTimeout(mount,5000)});setInterval(()=>load().then(mount),30*6e4);
 })();

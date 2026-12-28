@@ -1,5 +1,5 @@
 /* 🧭 綜合結論：個股頁最上面，今天／明天／5–10 天各只給一個答案（同一套數字），下面的細節都是它的來源。
-   5–10 天用「綜合分數」-1～+1：獨立分析師（已跟前一天平滑）45% ＋ 10 年方向模型 35%（只有回測有效的市場才算，目前台股）＋ K 線相似型態 20%；跟 TradingView 技術評等一樣分五級（±0.5 以上才算偏多／偏空，±0.12 以內算盤整）。 */
+   5–10 天用「綜合分數」-1～+1：獨立分析師、10 年方向模型（只有回測有效的市場才算，目前台股）、K 線相似型態，權重每天依「預測帳本」的實際成績自動調整；跟 TradingView 技術評等一樣分五級（±0.5 以上才算偏多／偏空，±0.12 以內算盤整）。 */
 (function(){
 const f=(v,d=2)=>v==null||!isFinite(v)?'—':(+v).toFixed(d);const pf=v=>v==null||!isFinite(v)?'—':(v>=0?'+':'')+(+v).toFixed(1)+'%';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -8,6 +8,17 @@ const cl=(x,a=1)=>Math.max(-a,Math.min(a,x));
 function codeOf(b){const s=b.querySelector('.qv-head h3 .mute,h3 .mute');return s?s.textContent.trim():null}
 function analogP5(b){for(const k of b.querySelectorAll('.kf[data-kf],.kf[data-kfus],.kf[data-kfus2]'))for(const d of k.querySelectorAll('.g>div')){const sp=d.querySelector('span');if(sp&&/^5 天後上漲/.test(sp.textContent)){const v=parseFloat(d.querySelector('b').textContent);if(isFinite(v))return v/100}}return null}
 function cone(b){for(const x of b.querySelectorAll('.qv-fc span')){const m=x.textContent.match(/68% 機率：\s*([\d.,]+)\s*–\s*([\d.,]+)/);if(m)return[+m[1].replace(/,/g,''),+m[2].replace(/,/g,'')]}return null}
+/* 5–10 天綜合分數：三個模型加權。權重來自「預測帳本」：回測＋上線後每天對答案的實際成績，準的自動變重（scripts/ledger.py） */
+let LG=null;const DEF={tw:{ind5:.45,alp5:.35,kpt5:.2},us:{ind5:.7,alp5:0,kpt5:.3}};
+const pullLG=()=>fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/ledger/sum.json?t='+Math.floor(Date.now()/6e5)).then(r=>r.ok?r.json():null).then(j=>{if(j)LG=j}).catch(()=>{});pullLG();setInterval(pullLG,30*6e4);
+window.LEDGER=()=>LG;window.LGW=us=>((LG&&LG.m&&LG.m[us?'us':'tw'])||{}).w||DEF[us?'us':'tw'];
+function swingOf(c,p5){const us=/^[A-Z^]/.test(c);const W=LGW(us),V=window.AIINDIE&&AIINDIE(c);if(p5==null&&window.KP5)p5=KP5(c);const parts=[],comp=[];const pw=w=>`，權重 ${Math.round(w*100)}%`;
+  const AL=window.ALPHA&&ALPHA(c);const on={i:V&&V.score!=null,k:p5!=null,a:AL&&AL.use&&AL.r5!=null&&W.alp5>0};const t=(on.i?W.ind5:0)+(on.k?W.kpt5:0)+(on.a?W.alp5:0)||1;
+  if(on.i){comp.push([W.ind5,cl(V.score/0.5)]);parts.push(`獨立分析師 ${esc(V.view)}（${(+V.score).toFixed(2)}${pw(W.ind5/t)}）`)}
+  if(on.a){comp.push([W.alp5,cl((AL.r5-0.5)*2.2)]);parts.push(`10 年模型排在全市場${AL.r5>=0.5?'前 '+Math.max(1,Math.round((1-AL.r5)*100)):'後 '+Math.max(1,Math.round(AL.r5*100))}%（${pw(W.alp5/t).slice(1)}）`)}
+  if(on.k){comp.push([W.kpt5,cl((p5-0.5)/0.2,0.8)]);parts.push(`K 線相似型態 ${Math.round(p5*100)}%（${pw(W.kpt5/t).slice(1)}）`)}
+  const S=comp.length?cl(comp.reduce((a,x)=>a+x[0]*x[1],0)/comp.reduce((a,x)=>a+x[0],0)):null;return{S,L:S!=null?lab(S):['資料不足',''],parts,V,AL,p5}}
+window.SWING=swingOf;
 /* 收盤後「今天」已經結束，講的是下一個交易日 */
 function dayLab(us){try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:us?'America/New_York':'Asia/Taipei',hour:'2-digit',minute:'2-digit',weekday:'short',hour12:false}).formatToParts(new Date());const g=k=>p.find(x=>x.type===k).value;const m=(+g('hour')%24)*60+ +g('minute');return /Sat|Sun/.test(g('weekday'))||m>=(us?965:815)?'下個交易日':'今天'}catch(e){return '今天'}}
 function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+(v>=1000?Math.round(v).toLocaleString('en-US'):f(v,v<10?3:v<100?2:1));
@@ -22,10 +33,7 @@ function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+
   let tmr='';try{const O=window.OVDATA&&OVDATA();const M=O&&O[us?'us':'tw'];if(M&&M.s){const i=M.s.findIndex(r=>r.c===c);
     tmr=i>=0&&i<15?`在隔日沖名單第 <b>${i+1}</b> 名：預估明天開盤 <b class="${M.s[i].po>0?'up':'dn'}">${pf(M.s[i].po)}</b>，碰到 +${f(M.tgt,1)}% 的機率 ${Math.round(M.s[i].pt*100)}%（回測扣成本後沒有穩定優勢，要做就開盤賣）。`:'不在隔日沖名單裡：模型不覺得它明天特別容易開高。'}}catch(e){}
   /* 5–10 天 */
-  let S=null,parts=[];const comp=[];if(V&&V.score!=null){comp.push([0.45,cl(V.score/0.5)]);parts.push(`獨立分析師 ${esc(V.view)}（${(+V.score).toFixed(2)}）`)}
-  if(p5!=null){comp.push([0.2,cl((p5-0.5)/0.2,0.8)]);parts.push(`K 線相似型態 5 天後上漲 ${Math.round(p5*100)}%`)}
-  const AL=window.ALPHA&&ALPHA(c);if(AL&&AL.use&&AL.r5!=null){comp.push([0.35,cl((AL.r5-0.5)*2.2)]);parts.push(`10 年模型 5 天強弱排在全市場${AL.r5>=0.5?'前 '+Math.max(1,Math.round((1-AL.r5)*100)):'後 '+Math.max(1,Math.round(AL.r5*100))}%`)}
-  if(comp.length){const w=comp.reduce((a,x)=>a+x[0],0);S=cl(comp.reduce((a,x)=>a+x[0]*x[1],0)/w)}
+  const SW=swingOf(c,p5);const S=SW.S,parts=SW.parts,AL=SW.AL;
   const L=S!=null?lab(S):['資料不足',''];const end=V&&V.path&&V.path.length?V.path[V.path.length-1]:null;const cn=cone(b);
   const swing=S==null?'—':`<b class="${L[1]}" style="font-size:17px">${L[0]}</b>（綜合分數 ${S>=0?'+':''}${S.toFixed(2)}：${parts.join('、')}）${end?`；${esc(end.d)} 預估約 <b>${P(end.c)}</b>`:''}${cn?`，10 個交易日 68% 機率在 ${P(cn[0])}–${P(cn[1])}`:''}。${V&&V.chg?`<br>🔁 ${esc(V.chg)}`:V&&V.prev?`<br><span class="s">前一個交易日也是「${esc(V.prev.view)}」，看法沒變。</span>`:''}`;
   const swing2=swing+(AL&&AL.line?`<br><span style="font-size:13.5px">📈 ${AL.line}</span>`:'');

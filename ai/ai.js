@@ -387,6 +387,8 @@ function usKfHTML(c){const a=usAnalog(c);let h=usViewHTML(c);if(a){const V=usVal
   <div class="ex">回測（只用當時已知資料，${V.n||0} 次）：5 天方向命中 ${Math.round((V.hit5||0)*100)}%，一律猜多數方向是 ${Math.round((V.base||0)*100)}%。${(V.hit5||0)<=(V.base||0)+.02?'<b>老實說：沒有比亂猜多數方向準，只能當參考。</b>':'有一點優勢，但樣本只有半年，要打折看。'}</div>
   <button class="askb" data-askus="${esc(c)}">🤖 請 AI 看這檔美股的 K 線並預測</button></div>`}
   return h+usCandleHTML(c)}
+/* K 線相似型態：5 天後上漲（台股是贏大盤）的比例，綜合結論和「今天重點」共用 */
+window.KP5=c=>{try{const a=isUS(c)?usAnalog(c):(anOf(c)||{}).x;return a&&a.pUp?a.pUp[4]:null}catch(e){return null}};window.AINAME=nameOf;window.AIROWS=c=>isUS(c)?usRows(c):rowsOf(c);
 window.USK=window.USK||null;
 
 
