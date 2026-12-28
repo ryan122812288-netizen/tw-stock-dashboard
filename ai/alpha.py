@@ -29,6 +29,9 @@ MIN0 = int(os.environ.get("ALPHA_MIN0", 500))
 F0 = int(os.environ.get("ALPHA_F0", 250))
 
 
+OPEN = {}   # {h: 從隔天開盤算的超額報酬}
+
+
 def log(*a):
     print(*a, f"[{time.time() - T0:.0f}s]", flush=True)
 
@@ -114,7 +117,67 @@ def feats(O, H, L, C, V):
         fr = C.shift(-h) / C - 1
         fm = mc.shift(-h) / mc - 1
         Y[h] = (fr.to_numpy(np.float32), fr.sub(fm, axis=0).to_numpy(np.float32))
+        fo_ = C.shift(-h) / O.shift(-1) - 1            # 隔天開盤才買得到，抱到第 h 天收盤
+        OPEN[h] = fo_.sub(fo_.clip(-.5, .5).mean(axis=1), axis=0).to_numpy(np.float32)
     return names, X, Y
+
+
+def flow_feats(fd, C, V):
+    """法人買賣超、月營收、評價（ai/flow_hist.py 收集）→ 特徵。日期都用「當時已經公布」的：
+    法人是當天收盤後公布（跟我們收盤後才預測一致）；月營收次月 10 日截止，從 11 日起才算知道。"""
+    import glob
+    days = C.index
+    def grid(kind):
+        G = [pd.DataFrame(np.nan, index=days, columns=C.columns, dtype=np.float32) for _ in range(3)]
+        for f in sorted(glob.glob(os.path.join(fd, kind + "_*.npz"))):
+            z = np.load(f)
+            ix = pd.to_datetime(z["days"].astype(str))
+            for i in range(3):
+                d = pd.DataFrame(z["N"][i], index=ix, columns=z["codes"].astype(str)).reindex(columns=C.columns)
+                d = d.loc[d.index.isin(days)]
+                G[i].loc[d.index] = d.to_numpy(np.float32)
+        return G
+    fo, tr, de = grid("flow")
+    have = fo.notna().sum(1) > 200                      # 這天有沒有抓到法人資料
+    log("  法人資料天數", int(have.sum()), "從", str(days[have][0].date()) if have.any() else "-")
+    Fz = lambda x: x.where(x.notna(), 0).where(have, np.nan, axis=0)   # 有資料的日子裡沒出現＝沒買賣
+    fo, tr, de = Fz(fo), Fz(tr), Fz(de)
+    vol = V / 1000                                       # 股 → 張
+    F = {}
+    for nm, x in (("fo", fo), ("tr", tr), ("de", de), ("all", fo + tr + de)):
+        for k in (1, 5, 20, 60):
+            if nm == "de" and k == 60:
+                continue
+            F[f"{nm}{k}"] = x.rolling(k, min_periods=max(1, int(k * .7))).sum() / (vol.rolling(k, min_periods=max(1, int(k * .7))).sum() + 1)
+    for nm, x in (("fo", fo), ("tr", tr)):
+        F[nm + "_days"] = np.sign(x).rolling(10, min_periods=7).sum()                 # 近 10 天買超天數－賣超天數
+        F[nm + "_acc"] = F[nm + "5"] - F[nm + "20"]                                    # 買盤加速
+        F[nm + "_z"] = x.rolling(5, min_periods=4).sum() / (x.rolling(60, min_periods=40).std() * 5 ** .5 + 1)
+    F["tr_new"] = ((tr.rolling(3, min_periods=2).sum() > 0) & (tr.shift(3).rolling(20, min_periods=14).sum().abs() < vol.rolling(20, min_periods=14).mean() * .02)).astype(float).where(have, np.nan, axis=0)   # 投信剛開始買
+    r5 = C / C.shift(5) - 1
+    F["fo_div"] = F["fo5"].rank(axis=1, pct=True) - r5.rank(axis=1, pct=True)          # 外資買但股價沒漲
+    F["tr_div"] = F["tr5"].rank(axis=1, pct=True) - r5.rank(axis=1, pct=True)
+    # 月營收
+    rv = json.load(open(os.path.join(fd, "rev.json")))
+    ms = sorted(rv)
+    A = pd.DataFrame({m: {c: v[0] for c, v in rv[m].items()} for m in ms}).reindex(C.columns).astype(float).T
+    Yo = pd.DataFrame({m: {c: (v[0] / v[1] - 1 if v[1] and v[1] > 0 else np.nan) for c, v in rv[m].items()} for m in ms}).reindex(C.columns).astype(float).T.clip(-1, 5)
+    pub = [pd.Timestamp(int(m[:4]) + (int(m[4:]) == 12), int(m[4:]) % 12 + 1, 11) for m in ms]
+    A3 = A.rolling(3, min_periods=3).sum()
+    RV = {"rv_yoy": Yo, "rv_yoy3": Yo.rolling(3, min_periods=2).mean(), "rv_acc": Yo - Yo.shift(1).rolling(3, min_periods=2).mean(),
+          "rv_mom": (A / A.shift(1) - 1).clip(-1, 5), "rv_hi": A / A.rolling(24, min_periods=12).max(), "rv_3v12": A3 / (A.rolling(12, min_periods=12).sum() / 4) - 1}
+    for k, x in RV.items():
+        x = x.copy(); x.index = pd.DatetimeIndex(pub)
+        x = x[~x.index.duplicated()]
+        F[k] = x.reindex(x.index.union(days)).ffill(limit=50).reindex(days)
+    # 評價（每週一次，往後沿用最多 10 天）
+    pe, dy, pb = (x.ffill(limit=10) for x in grid("val"))
+    F["ep"] = (1 / pe.where(pe > 0)).where(pe.notna())
+    F["dy"], F["bp"] = dy, 1 / pb.where(pb > 0)
+    F["pe_chg"] = pe / pe.shift(60) - 1
+    names = list(F)
+    X = np.stack([F[k].rank(axis=1, pct=True).to_numpy(np.float32) for k in names], -1)
+    return names, X
 
 
 def rankrows(a, ok):
@@ -180,7 +243,7 @@ def evaluate(days, X, Y, ok, names):
                          "hit": np.mean((p > np.median(p)) == (e > np.median(e))),
                          "spread": e[p >= q9].mean() - e[p <= q1].mean(),
                          "top_up": np.mean(f[p >= q9] > 0), "bot_up": np.mean(f[p <= q1] > 0), "all_up": np.mean(f > 0),
-                         "top_ex": e[p >= q9].mean()})
+                         "top_ex": e[p >= q9].mean(), "top_ox": np.nanmean(OPEN[h][t, j][p >= q9]), "bot_ox": np.nanmean(OPEN[h][t, j][p <= q1])})
             pr = pd.Series(p).rank(pct=True).to_numpy()
             b = np.minimum((pr * 10).astype(int), 9)
             np.add.at(cnt, b, np.stack([np.ones(len(j)), e > np.median(e), f > 0], 1))   # 比大盤強＝贏過當天一半的股票
@@ -191,7 +254,7 @@ def evaluate(days, X, Y, ok, names):
             "ic_t": round(nov.ic.mean() / (nov.ic.std() / np.sqrt(len(nov))), 2),
             "hit": round(R.hit.mean(), 4), "spread": round(R.spread.mean() * 100, 2),
             "top_up": round(R.top_up.mean(), 3), "bot_up": round(R.bot_up.mean(), 3), "all_up": round(R.all_up.mean(), 3),
-            "top_ex": round(R.top_ex.mean() * 100, 2), "days": len(R),
+            "top_ex": round(R.top_ex.mean() * 100, 2), "top_ox": round(R.top_ox.mean() * 100, 2), "bot_ox": round(R.bot_ox.mean() * 100, 2), "days": len(R),
             "from": str(days[test0].date()), "to": str(days[T - h - 1].date()),
             "years": {str(y): {"ic": round(g.ic.mean(), 3), "spread": round(g.spread.mean() * 100, 2), "hit": round(g.hit.mean(), 3)}
                       for y, g in R.groupby("y")},
@@ -298,17 +361,29 @@ def run_market(path, mk, idx):
     log(mk, "資料", C.shape, str(C.index[0].date()), "→", str(C.index[-1].date()), "可交易平均", int(ok.sum(1).tail(250).mean()))
     fn, X, Y = feats(O, H, L, C, V)
     okn = ok.to_numpy() & np.isfinite(X[:, :, :6]).all(-1)
+    fd = os.environ.get("ALPHA_FLOW")
+    extra = 0
+    if mk == "tw" and fd and os.path.exists(os.path.join(fd, "rev.json")):
+        try:
+            fn2, X2 = flow_feats(fd, C, V)
+            X = np.concatenate([X, X2], -1); fn = fn + fn2; extra = len(fn2)
+        except Exception as e:  # noqa: BLE001
+            import traceback; traceback.print_exc(); log("籌碼特徵失敗，只用原本的", e)
     days = C.index
     log(mk, "特徵", X.shape)
     try:
         mi = index_model(idx, "^TWII" if mk == "tw" else "^GSPC", ["^GSPC", "^SOX", "^VIX", "TWD=X"] if mk == "tw" else ["^IXIC", "^SOX", "^VIX"])
     except Exception as e:  # noqa: BLE001
         log("大盤模型失敗", e); mi = {}
+    cmp_ = {}
+    if extra and os.environ.get("ALPHA_COMPARE"):       # 同一段樣本外：不加籌碼營收的版本，拿來比較
+        b, _, _ = evaluate(days, X[:, :, :-extra], Y, okn, fn[:-extra])
+        cmp_ = {h: {k: v for k, v in b[h].items()} for h in b}
     res, cal, fac = evaluate(days, X, Y, okn, fn)
     S, asof = final_scores(days, X, Y, okn, C.columns.to_numpy(), cal)
     for c in S:
         S[c]["n"] = str(names.get(c, c))
-    return {"asof": asof, "n": len(S), "bt": res, "cal": cal, "factors": fac, "mkt": mi, "s": S}
+    return {"asof": asof, "n": len(S), "bt": res, "cal": cal, "factors": fac, "mkt": mi, "s": S, "nf": len(fn), "extra": extra, **({"cmp": cmp_} if cmp_ else {})}
 
 
 if __name__ == "__main__":

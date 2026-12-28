@@ -1,0 +1,35 @@
+name: 預測帳本（存預測、對答案、調權重）
+
+on:
+  workflow_dispatch:
+    inputs:
+      markets:
+        description: "tw 或 us 或 tw,us"
+        default: "tw,us"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ledger
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 取帳本（拿不到就停，絕不從零開始蓋掉）
+        run: git clone -q --depth 1 -b ledger "https://github.com/${{ github.repository }}" /tmp/ledger && rm -rf /tmp/ledger/.git && test -s /tmp/ledger/days.json
+      - name: 存預測、對答案
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -u scripts/ledger.py "${{ github.event.inputs.markets || 'tw,us' }}" /tmp/ledger push
