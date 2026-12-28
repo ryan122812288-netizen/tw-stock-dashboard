@@ -14,7 +14,7 @@ function find(q,max){q=String(q||'').trim();if(!q)return[];const c=q.toUpperCase
 async function go(c){if(location.hash!=='#us')location.hash='#us';await ready();const D=window.USD,k2=K();
   if(D&&!(D.stocks||{})[c]&&!(D.ohlc||{})[c]&&k2&&k2[c]){D.ohlc=D.ohlc||{};D.ohlc[c]=k2[c][1]}
   try{window.USQ(c)}catch(e){console.warn('USQ',e)}}
-window.USFIND=async(q,max)=>{await ready();return find(q,max)};window.GOUS=go;
+window.USFIND=async(q,max)=>{await ready();return find(q,max)};window.GOUS=go;window.USKK=()=>K();window.USKLOAD=loadK;
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 function box(hits){return `<div class="usHit" style="margin:6px 0;padding:8px 10px;border:2px solid var(--line,#111);border-radius:10px">🇺🇸 這些是美股，點了看完整分析（K 線、今日走勢預測、消息、基本面）：<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${hits.map(c=>{const q=window.USLIVE&&USLIVE.q&&USLIVE.q[c];return `<button class="btn" data-gous="${esc(c)}">${esc(nameOf(c))}（${esc(c)}）${q&&q[0]?` $${q[0]} ${q[1]>=0?'+':''}${q[1]}%`:''}</button>`}).join('')}</div></div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-gous]');if(b){e.preventDefault();go(b.dataset.gous)}});
