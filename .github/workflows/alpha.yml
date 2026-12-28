@@ -34,6 +34,7 @@ jobs:
         run: |
           mkdir -p /tmp/alpha
           curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/alpha/alpha.json" -o /tmp/alpha/alpha.json || true
+          curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/alpha/guru.json" -o /tmp/alpha/guru.json || true
       - name: 下載 10 年日 K
         run: python -u ai/alpha_hist.py . /tmp/hist 10
       - name: 籌碼、營收歷史（flow 分支）＋補最近幾天
@@ -49,6 +50,21 @@ jobs:
           curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/alpha/jump.json" -o /tmp/alpha/jump.json || true
           cp /tmp/alpha/jump.json /tmp/jump_new.json || true
           python -u -W ignore ai/jump.py /tmp/hist /tmp/jump_new.json "${{ github.event.inputs.markets || 'tw,us' }}" && cp /tmp/jump_new.json /tmp/alpha/jump.json || echo "大變動預警失敗，保留上一版"
+      - name: 大師持股（每季公開；只抓新的）＋跟單回測
+        if: contains(github.event.inputs.markets || 'tw,us', 'us')
+        continue-on-error: true
+        run: |
+          R="${{ github.repository }}"
+          git clone -q --depth 1 -b guru "https://github.com/$R" /tmp/guru && rm -rf /tmp/guru/.git
+          test -s /tmp/guru/holdings.json
+          echo "GURU=/tmp/guru" >> "$GITHUB_ENV"
+          timeout 1500 python -u ai/gurus.py collect /tmp/guru || true
+          if [ "$(cat /tmp/guru/.new 2>/dev/null || echo 0)" != "0" ]; then
+            cd /tmp/guru && rm -f .new && git init -q -b guru && git add holdings.json && git -c user.name=ai-analyst -c user.email=ai@local commit -qm "大師持股 $(date +%F)"
+            git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/$R.git" guru:guru; cd -
+          fi
+          curl -sfL "https://raw.githubusercontent.com/$R/alpha/guru.json" -o /tmp/alpha/guru.json || true
+          python -u -W ignore ai/gurus.py eval /tmp/hist /tmp/guru /tmp/guru_new.json && cp /tmp/guru_new.json /tmp/alpha/guru.json
       - name: 投資理論考試＋會診
         run: |
           curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/alpha/theory.json" -o /tmp/alpha/theory.json || true

@@ -139,6 +139,6 @@ if __name__ == "__main__":
     print("us", len(US), "/", len(us), f"{time.time() - t0:.0f}s", flush=True)
     to_npz(os.path.join(out, "hist_us.npz"), US, {c: (K[c][0] or c) for c in K})
     # 指數（盡量長，用來練大盤方向）
-    IDX = fetch_all(["^TWII", "^TWOII", "^GSPC", "^IXIC", "^SOX", "^VIX", "TWD=X"], "max", workers=3)
+    IDX = fetch_all(["^TWII", "^TWOII", "^GSPC", "^IXIC", "^SOX", "^VIX", "TWD=X", "SPY"], "max", workers=3)
     json.dump({k: [[r[0], r[4]] + r[1:4] for r in v] for k, v in IDX.items()}, open(os.path.join(out, "idx.json"), "w"), separators=(",", ":"))
     print("idx", {k: len(v) for k, v in IDX.items()}, f"{time.time() - t0:.0f}s", flush=True)

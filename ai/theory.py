@@ -23,6 +23,9 @@ NAMES = {
     "lowv": ("低波動", "波動小的股票長期比較穩"), "turtle": ("海龜／唐奇安通道", "有沒有突破 55 日高點、跌破 20 日低點"), "rev": ("逆勢（布林＋RSI）", "跌太多會反彈、漲太多會拉回"),
     "wyck": ("威科夫量價", "上漲日的量有沒有比下跌日大（主力吸籌或出貨）"), "value": ("價值投資（葛拉漢）", "本益比、淨值比低，殖利率高"), "grow": ("成長投資（費雪）", "月營收年增率和有沒有加速"),
     "cans": ("CANSLIM（歐尼爾）", "成長＋接近新高＋動能＋法人買"), "inst": ("法人籌碼", "外資、投信最近 20 天買超占成交量多少"),
+    "buff": ("巴菲特選股法", "股東權益報酬率高又穩定，價格不要太貴"), "green": ("葛林布雷特神奇公式", "便宜（本益比低）＋會賺錢（股東權益報酬率高）"), "lynch": ("彼得林區 PEG", "成長率相對本益比划不划算"),
+    "neff": ("約翰聶夫總報酬法", "（營收成長＋殖利率）÷ 本益比"), "divy": ("高股息", "殖利率高不高"),
+    "guru": ("大師持股共識", "25 位有名投資人有幾位持有、押多重（每季公開，約晚 45 天）"), "gnew": ("大師最近買賣", "上一季大師是買進還是賣出"),
 }
 
 
@@ -68,7 +71,50 @@ def theories(O, H, L, C, V, mk):
         S["grow"] = mean([g_("rv_yoy3"), g_("rv_acc"), g_("rv_3v12")], 2) * 2 - 1; X["grow"] = (g_("rv_yoy3"), None)
         S["inst"] = mean([g_("fo20"), g_("tr20")], 2) * 2 - 1; X["inst"] = (g_("fo20"), g_("tr20"))
         S["cans"] = mean([g_("rv_yoy3"), rk(dh), rk(mom), g_("tr20")], 3) * 2 - 1; X["cans"] = (g_("rv_yoy3"), rk(dh))
+        V_ = raw_val(fd, C)
+        if V_ is not None:
+            pe, dy, pb = V_
+            g3 = rev_growth(fd, C)
+            roe = (pb / pe.where(pe > 0)).clip(0, 1)              # 股價淨值比 ÷ 本益比 ＝ 近四季股東權益報酬率
+            rsd = roe.rolling(250, min_periods=120).std() / (roe.rolling(250, min_periods=120).mean() + .02)
+            loss = pe.notna() & ~(pe > 0) | (pb.notna() & pe.isna())
+            ep = (1 / pe.where(pe > 0))
+            q = lambda x: rk(x)
+            S["buff"] = mean([q(roe), q(-rsd), q(ep)], 3) * 2 - 1; X["buff"] = (roe, pe)
+            S["green"] = mean([q(roe), q(ep)], 2) * 2 - 1; X["green"] = (roe, pe)
+            peg = g3.clip(0, .6) * 100 / pe.where(pe > 0)
+            S["lynch"] = q(peg) * 2 - 1; X["lynch"] = (g3, pe)
+            S["neff"] = q((g3.clip(-.2, .4) * 100 + dy) / pe.where(pe > 0)) * 2 - 1; X["neff"] = (g3, dy)
+            S["divy"] = q(dy) * 2 - 1; X["divy"] = (dy, None)
+    gd = os.environ.get("GURU")
+    if mk == "us" and gd and os.path.exists(os.path.join(gd, "holdings.json")):
+        import gurus
+        sg, cnt_, conv_, act_ = gurus.signals(json.load(open(os.path.join(gd, "holdings.json"))), C.index, C.columns)
+        live = cnt_.sum(axis=1) > 20
+        S["guru"] = (rk(sg["guru"].where(C.notna())) * 2 - 1).where(live, np.nan, axis=0); X["guru"] = (cnt_, conv_)
+        S["gnew"] = np.tanh(act_ / 2).where(C.notna()).where(live, np.nan, axis=0); X["gnew"] = (act_, None)
     return S, X
+
+
+def raw_val(fd, C):
+    """本益比、殖利率、股價淨值比原始數字（每週一次，往後沿用最多 10 天）"""
+    import glob
+    out = [pd.DataFrame(np.nan, index=C.index, columns=C.columns) for _ in range(3)]
+    fs = sorted(glob.glob(os.path.join(fd, "val_*.npz")))
+    for f in fs:
+        z = np.load(f); ix = pd.to_datetime(z["days"].astype(str))
+        for i in range(3):
+            d = pd.DataFrame(z["N"][i], index=ix, columns=z["codes"].astype(str)).reindex(columns=C.columns); d = d.loc[d.index.isin(C.index)]
+            out[i].loc[d.index] = d.to_numpy(float)
+    return [x.ffill(limit=10) for x in out] if fs else None
+
+
+def rev_growth(fd, C):
+    """近 3 個月營收年增率平均；次月 11 日起才算知道"""
+    rv = json.load(open(os.path.join(fd, "rev.json"))); ms = sorted(rv)
+    Y = pd.DataFrame({m: {c: (v[0] / v[1] - 1 if v[1] and v[1] > 0 else np.nan) for c, v in rv[m].items()} for m in ms}).reindex(C.columns).astype(float).T.clip(-1, 5).rolling(3, min_periods=2).mean()
+    Y.index = pd.DatetimeIndex([pd.Timestamp(int(m[:4]) + (int(m[4:]) == 12), int(m[4:]) % 12 + 1, 11) for m in ms]); Y = Y[~Y.index.duplicated()]
+    return Y.reindex(Y.index.union(C.index)).ffill(limit=50).reindex(C.index)
 
 
 def rowcorr(a, b, m):
@@ -108,9 +154,10 @@ def evaluate(S, C, ok, days, mk):
             nov = c[ix[::h]]; yr = pd.Series(c[ix], index=days[ix]).groupby(days[ix].year).mean()
             q = pd.DataFrame(np.where(m, a, np.nan)).rank(axis=1, pct=True, method="average").to_numpy()
             with np.errstate(all="ignore"):
-                top = np.nanmean(np.where(q >= .8, e, np.nan)[ix[::h]]); bot = np.nanmean(np.where(q <= .2, e, np.nan)[ix[::h]]); win = np.nanmean(np.where(q >= .8, (e > 0).astype(float), np.nan)[ix[::h]])
+                top = np.nanmean(np.where(q >= .8, e, np.nan)[ix[::h]]); bot = np.nanmean(np.where(q <= np.maximum(.2, np.nanmin(q, 1, keepdims=True) + 1e-9), e, np.nan)[ix[::h]]); win = np.nanmean(np.where(q >= .8, (e > 0).astype(float), np.nan)[ix[::h]])
                 wall = np.nanmean(np.where(m, (e > 0).astype(float), np.nan)[ix[::h]])
             t = float(nov.mean() / (nov.std(ddof=1) / len(nov) ** .5 + 1e-9)); pos = float((yr > 0).mean())
+            top, bot, win, wall = (float(v) if np.isfinite(v) else 0.0 for v in (top, bot, win, wall))
             o[str(h)] = {"ic": round(float(np.nanmean(c)), 4), "t": round(t, 2), "pos": round(pos, 2), "yrs": len(yr), "top": round(float(top) * 100, 2), "bot": round(float(bot) * 100, 2), "win": round(float(win), 3), "wall": round(float(wall), 3),
                          "g": grade(float(np.nanmean(c)), t, pos), "from": str(days[ix[0]].date()), "y": {str(y): round(float(v), 3) for y, v in yr.items()}}
         if o:
@@ -125,9 +172,10 @@ def evaluate(S, C, ok, days, mk):
         ys = sorted(set(days.year))
         def wt(end):
             w = {}
+            L_ = {k: int(np.isfinite(IC[(k, h)][:max(0, end - h)]).sum()) for k in out}
             for k in out:
                 c = IC[(k, h)][:max(0, end - h)]; c = c[np.isfinite(c)]
-                if len(c) < 250:
+                if len(c) < 250 or len(c) < .6 * max(L_.values()):          # 歷史太短的先不給權重，等資料補齊再加入
                     continue
                 n = c[::h]; t = n.mean() / (n.std(ddof=1) / len(n) ** .5 + 1e-9)
                 w[k] = float(c.mean() * min(1, abs(t) / 2))        # 不可靠的自動縮小；一直反向的就反著用
