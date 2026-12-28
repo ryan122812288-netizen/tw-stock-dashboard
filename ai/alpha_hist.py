@@ -30,6 +30,11 @@ def chart(sym, rng):
                 f = a / c
                 o, h, l = q["open"][i] or c, q["high"][i] or c, q["low"][i] or c
                 rows.append([int(time.strftime("%Y%m%d", time.gmtime(t + off))), o * f, h * f, l * f, a, (q["volume"][i] or 0)])
+            # 還沒收盤的「今天」只有半天資料，不能當成一根完整日 K
+            loc = time.gmtime(time.time() + off)
+            end = {28800: 14 * 60, -18000: 16 * 60 + 10, -14400: 16 * 60 + 10}.get(off)
+            if rows and end and rows[-1][0] == int(time.strftime("%Y%m%d", loc)) and loc.tm_hour * 60 + loc.tm_min < end:
+                rows.pop()
             return rows
         except Exception:  # noqa: BLE001
             time.sleep(1.5 * (k + 1))
