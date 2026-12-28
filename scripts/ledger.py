@@ -16,6 +16,7 @@ ROOT = os.path.abspath(N.ROOT)
 MODELS = {
     "ind5": (5, "獨立分析師（規則綜合）", 0.012), "alp5": (5, "10 年方向模型", None), "kpt5": (5, "K 線相似型態", 0.008), "rnk5": (5, "量化排名（5 天）", 0.0),
     "alp10": (10, "10 年方向模型（10 天）", None), "gap1": (1, "隔日開高排名", 0.05), "jmp5": (5, "大變動預警（大漲機率）", None), "rng1": (1, "今天高低點範圍", None),
+    "th20": (20, "投資理論綜合（1 個月）", None), "th60": (60, "投資理論綜合（3 個月）", None),
 }
 VOTE = ("ind5", "alp5", "kpt5")                  # 綜合結論用的三個
 DEFAULT = {"tw": {"ind5": .45, "alp5": .35, "kpt5": .20}, "us": {"ind5": .70, "alp5": 0.0, "kpt5": .30}}
@@ -48,7 +49,7 @@ def prices(m):
     """{代號: [[日期 YYYY-MM-DD, 開, 高, 低, 收, 成交值]]}"""
     P = {}
     if m == "tw":
-        for f in sorted(glob.glob(os.path.join(ROOT, "data", "kcache", "*.json")))[-60:]:
+        for f in sorted(glob.glob(os.path.join(ROOT, "data", "kcache", "*.json")))[-95:]:
             d = os.path.basename(f)[:8]
             d = f"{d[:4]}-{d[4:6]}-{d[6:]}"
             for c, r in N.jload(f, {}).items():
@@ -57,7 +58,7 @@ def prices(m):
     else:
         for c, v in N.jload(os.path.join(ROOT, "data", "us_k.json"), {}).items():
             if not c.startswith("^") and "倍" not in (v[0] or ""):
-                P[c] = [[r[0], r[1], r[2], r[3], r[4], r[4] * r[5] / 1e8] for r in v[1][-60:]]
+                P[c] = [[r[0], r[1], r[2], r[3], r[4], r[4] * r[5] / 1e8] for r in v[1][-95:]]
     return P
 
 
@@ -88,6 +89,10 @@ def snapshot(m, src):
     jp = (src("jump") or {}).get(m) or {}
     if jp.get("asof") == day:
         O["jmp5"] = {c: v[5] for c, v in jp["s"].items()}
+    th = (src("theory") or {}).get(m) or {}
+    if th.get("asof") == day:
+        for i, k in enumerate(("th20", "th60")):
+            O[k] = {c: v["l"][i] for c, v in th["s"].items() if v["l"][i] is not None}
     if m == "tw":
         rk = src("rank") or {}
         if str(rk.get("to")) == day.replace("-", ""):
@@ -198,7 +203,7 @@ def update(m, L, src, alpha=None):
                 n += 1
         if not pr[d]:
             del pr[d]
-    for d in sorted(pr)[:-25]:      # 太久都對不到答案的（下市、資料缺）丟掉
+    for d in sorted(pr)[:-90]:      # 太久都對不到答案的（下市、資料缺）丟掉
         del pr[d]
     N.log("ledger", m, "對答案", n)
 
@@ -265,7 +270,7 @@ if __name__ == "__main__":
 
     def src(n):
         if n not in C:
-            C[n] = N.jget(N.RAW + f"alpha/{n}.json?t=%d" % time.time(), {}) if n in ("alpha", "jump") else N.jget(N.RAW + "ai/kall.json?t=%d" % time.time(), {}) if n == "kall" else N.jload(os.path.join(ROOT, "data", n + ".json"), {})
+            C[n] = N.jget(N.RAW + f"alpha/{n}.json?t=%d" % time.time(), {}) if n in ("alpha", "jump", "theory") else N.jget(N.RAW + "ai/kall.json?t=%d" % time.time(), {}) if n == "kall" else N.jload(os.path.join(ROOT, "data", n + ".json"), {})
         return C[n]
     L = load(d)
     if not L["days"] and os.path.exists(os.path.join(d, "days.json")):

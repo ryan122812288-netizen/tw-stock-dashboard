@@ -49,10 +49,15 @@ jobs:
           curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/alpha/jump.json" -o /tmp/alpha/jump.json || true
           cp /tmp/alpha/jump.json /tmp/jump_new.json || true
           python -u -W ignore ai/jump.py /tmp/hist /tmp/jump_new.json "${{ github.event.inputs.markets || 'tw,us' }}" && cp /tmp/jump_new.json /tmp/alpha/jump.json || echo "大變動預警失敗，保留上一版"
+      - name: 投資理論考試＋會診
+        run: |
+          curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/alpha/theory.json" -o /tmp/alpha/theory.json || true
+          cp /tmp/alpha/theory.json /tmp/theory_new.json || true
+          ALPHA_FLOW=$([ -f /tmp/flow/rev.json ] && echo /tmp/flow) python -u -W ignore ai/theory.py /tmp/hist /tmp/theory_new.json "${{ github.event.inputs.markets || 'tw,us' }}" && cp /tmp/theory_new.json /tmp/alpha/theory.json || echo "理論考試失敗，保留上一版"
       - name: 放到 alpha 分支
         run: |
           cd /tmp/alpha
           git init -q -b alpha
-          git add alpha.json jump.json || git add alpha.json
+          git add *.json
           git -c user.name=ai-analyst -c user.email=ai@local commit -qm "5／10 天方向模型 $(date -u +%F)"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" alpha:alpha

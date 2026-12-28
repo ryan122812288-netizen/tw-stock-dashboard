@@ -18,7 +18,7 @@ function swingOf(c,p5){const us=/^[A-Z^]/.test(c);const W=LGW(us),V=window.AIIND
   if(on.a){comp.push([W.alp5,cl((AL.r5-0.5)*2.2)]);parts.push(`10 年模型排在全市場${AL.r5>=0.5?'前 '+Math.max(1,Math.round((1-AL.r5)*100)):'後 '+Math.max(1,Math.round(AL.r5*100))}%（${pw(W.alp5/t).slice(1)}）`)}
   if(on.k){comp.push([W.kpt5,cl((p5-0.5)/0.2,0.8)]);parts.push(`K 線相似型態 ${Math.round(p5*100)}%（${pw(W.kpt5/t).slice(1)}）`)}
   const S=comp.length?cl(comp.reduce((a,x)=>a+x[0]*x[1],0)/comp.reduce((a,x)=>a+x[0],0)):null;return{S,L:S!=null?lab(S):['資料不足',''],parts,V,AL,p5}}
-window.SWING=swingOf;
+window.SWING5=swingOf;
 /* 收盤後「今天」已經結束，講的是下一個交易日 */
 function dayLab(us){try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:us?'America/New_York':'Asia/Taipei',hour:'2-digit',minute:'2-digit',weekday:'short',hour12:false}).formatToParts(new Date());const g=k=>p.find(x=>x.type===k).value;const m=(+g('hour')%24)*60+ +g('minute');return /Sat|Sun/.test(g('weekday'))||m>=(us?965:815)?'下個交易日':'今天'}catch(e){return '今天'}}
 function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+(v>=1000?Math.round(v).toLocaleString('en-US'):f(v,v<10?3:v<100?2:1));
@@ -43,6 +43,8 @@ function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+
    <tr style="border-bottom:1px solid var(--soft,#ddd)"><th style="text-align:left;width:5.5em;vertical-align:top;padding:5px 6px 5px 0">${dayLab(us)}<br><span class="s">當沖</span></th><td style="padding:5px 0">${today}</td></tr>
    ${tmr?`<tr style="border-bottom:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">明天<br><span class="s">隔日沖</span></th><td style="padding:5px 0">${tmr}</td></tr>`:''}
    <tr><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">5–10 天<br><span class="s">波段</span></th><td style="padding:5px 0">${swing2}</td></tr>
+   ${(()=>{const t=window.THROW&&THROW(c);return t?`<tr style="border-top:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">1–3 個月<br><span class="s">長期</span></th><td style="padding:5px 0">${t}</td></tr>`:''})()}
+   ${(()=>{const v=window.VOLCHK&&VOLCHK(c);return v?`<tr style="border-top:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">交易量<br><span class="s">正不正常</span></th><td style="padding:5px 0">${v.html}</td></tr>`:''})()}
    ${(()=>{const j=window.JUMP&&JUMP(c);return j?`<tr style="border-top:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">突然大動<br><span class="s">5 天內</span></th><td style="padding:5px 0">${j}</td></tr>`:''})()}
    ${(()=>{const K=window.KEYLV&&KEYLV[c];if(!K)return '';return `<tr style="border-top:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">關鍵價位<br><span class="s">全頁統一</span></th><td style="padding:5px 0">支撐 <b class="dn">${P(K.S1)}</b>、${P(K.S2)}｜壓力 <b class="up">${P(K.R1)}</b>、${P(K.R2)}｜波段停損 <b>${P(K.stop)}</b>｜一天平均波動約 ${$$}${f(K.atr,K.atr<100?2:0)}（${f(K.atr/K.p*100,1)}%）｜RSI ${Math.round(K.rsi)}</td></tr>`})()}</table>
   <p class="s" style="margin:6px 0 0">三個時間長度方向不同是正常的（例如今天偏弱、但 10 天偏多）。下面的各個卡片是這個結論的來源和細節。回測：振幅、高低點範圍比較準；漲跌方向接近五五波，不是買賣建議。</p></div>`}}

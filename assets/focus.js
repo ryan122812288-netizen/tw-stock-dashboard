@@ -27,19 +27,19 @@ function events(m){const N=window.NEWSW&&NEWSW().J;const now=Date.now()/1000;con
   const d=ts=>{const t=new Date(ts*1000+288e5);return `${t.getUTCMonth()+1}/${t.getUTCDate()}`};
   return E.map(e=>`<li><b>${d(e.ts)} ${esc(e.t||'')}</b> ${'★'.repeat(e.lv)} ${esc(e.n)}</li>`).concat(T.map(t=>`<li>🔥 <b>${esc(t.n)}</b>（近 24 小時 ${t.c1} 則${t.nn>t.pn*1.5?'，標題多半偏空':t.pn>t.nn*1.5?'，標題多半偏多':''}）：${esc((t.a[0]||[])[1]||'')}</li>`))}
 /* 3 自選股一行一檔 */
-function row(m,c,why){const W=window.SWING&&SWING(c);const q=quote(m,c),K=lv(m,c),j=jump(m,c),n=news(m,c);const w=[];if(!W||W.S==null)return '';
+function row(m,c,why){const W=window.SWING5&&SWING5(c);const q=quote(m,c),K=lv(m,c),j=jump(m,c),n=news(m,c);const w=[];if(!W||W.S==null)return '';
   if(j&&j[3]+j[4]>=(us(m)?13:42))w.push(`⚡ 5 天內容易大動（漲 ${Math.round(j[3])}%／跌 ${Math.round(j[4])}%）`);const nn=n.filter(a=>a[2]<0).length,np=n.filter(a=>a[2]>0).length;if(nn>np+1)w.push(`📰 消息偏空（${nn} 則）`);else if(np>nn+1)w.push(`📰 消息偏多（${np} 則）`);
-  if(W.V&&W.V.chg)w.push('🔁 '+esc(W.V.chg));if(K&&q){if(q.p<=K.S1*1.005)w.push('已經貼近支撐');else if(q.p>=K.R1*.995)w.push('已經貼近壓力')}
-  return `<div class="fcR">${btn(m,c)}${q?` ${P(m,q.p)} <span class="${sg(q.ch)}">${pf(q.ch,2)}</span>`:''}<span class="v ${W.L[1]}">5–10 天 ${W.L[0]}</span>
+  const vo=window.VOLCHK&&VOLCHK(c);if(vo&&vo.flag)w.push('📊 '+esc(vo.short));if(W.V&&W.V.chg)w.push('🔁 '+esc(W.V.chg));if(K&&q){if(q.p<=K.S1*1.005)w.push('已經貼近支撐');else if(q.p>=K.R1*.995)w.push('已經貼近壓力')}
+  return `<div class="fcR">${btn(m,c)}${q?` ${P(m,q.p)} <span class="${sg(q.ch)}">${pf(q.ch,2)}</span>`:''}<span class="v ${W.L[1]}">5–10 天 ${W.L[0]}</span>${(()=>{const t=window.THLONG&&THLONG(c);return t?`<span class="v ${t[1]}">3 個月 ${t[0]}</span>`:''})()}
   ${K?`<div>支撐 <b class="dn">${P(m,K.S1)}</b>｜壓力 <b class="up">${P(m,K.R1)}</b>｜跌破 <b>${P(m,K.stop)}</b> 代表看錯</div>`:''}${why?`<div class="s">${why}</div>`:''}${w.length?`<div style="font-size:13.5px">${w.join('　')}</div>`:''}</div>`}
 /* 4、5 全市場挑：綜合分數最高／最低，只看成交夠大的 */
-let PK={};function picks(m){const k=m+Math.floor(Date.now()/3e5)+((window.LEDGER&&LEDGER()||{}).t||'')+!!(window.ALPHADATA&&ALPHADATA());if(PK[m]&&PK[m].k===k)return PK[m];if(!window.SWING||!window.AIINDIE)return null;let C=[];
+let PK={};function picks(m){const k=m+Math.floor(Date.now()/3e5)+((window.LEDGER&&LEDGER()||{}).t||'')+!!(window.ALPHADATA&&ALPHADATA());if(PK[m]&&PK[m].k===k)return PK[m];if(!window.SWING5||!window.AIINDIE)return null;let C=[];
   if(us(m)){C=Object.keys((window.USLIVE||{}).q||{}).filter(c=>/^[A-Z][A-Z\-]*$/.test(c)&&AIINDIE(c)&&USLIVE.q[c][0]*(USLIVE.q[c][5]||0)>3e8&&!/倍/.test(name(m,c))&&!/ETF|基金|美債/.test(name(m,c)))}
   else{const A=window.ALPHADATA&&ALPHADATA();if(!A||!A.tw)return null;const amt=c=>{const r=AIROWS(c);return r&&r.length>5?r.slice(-5).reduce((s,x)=>s+x[4]*(x[5]||0),0)/5/1e5:0};C=Object.keys(A.tw.s).filter(c=>AIINDIE(c)&&amt(c)>=2)}
   if(C.length<30)return null;
   /* 先用不含相似型態的分數初選，再對前後各 25 檔算完整分數（跟個股頁同一個公式） */
   const pre=C.map(c=>{const V=AIINDIE(c),A=!us(m)&&window.ALPHA&&ALPHA(c),W=LGW(us(m));return[c,W.ind5*Math.max(-1,Math.min(1,V.score/.5))+(A&&A.use&&A.r5!=null?W.alp5*(A.r5-.5)*2.2:0)]}).sort((a,b)=>b[1]-a[1]);
-  const full=L=>L.map(([c])=>({c,W:SWING(c)})).filter(x=>x.W.S!=null);const up=full(pre.slice(0,25)).filter(x=>x.W.S>.12).sort((a,b)=>b.W.S-a.W.S),dn=full(pre.slice(-25)).filter(x=>x.W.S<-.12).sort((a,b)=>a.W.S-b.W.S);
+  const full=L=>L.map(([c])=>({c,W:SWING5(c)})).filter(x=>x.W.S!=null);const up=full(pre.slice(0,25)).filter(x=>x.W.S>.12).sort((a,b)=>b.W.S-a.W.S),dn=full(pre.slice(-25)).filter(x=>x.W.S<-.12).sort((a,b)=>a.W.S-b.W.S);
   const ok=up.filter(x=>{const r=AIROWS(x.c);if(!r)return false;const a=r[r.length-1],b=r[r.length-2];const d1=a[4]/b[4]-1;if(!us(m)&&d1>.092)return false;if(d1<-(us(m)?.06:.065))return false;/* 漲停買不到；剛大跌的不列為條件好 */const j=jump(m,x.c);if(j&&j[4]>=(us(m)?20:28))return false;return news(m,x.c).filter(z=>z[2]<0).length<=news(m,x.c).filter(z=>z[2]>0).length+2});
   return PK[m]={k,up:ok.slice(0,5),dn:dn.slice(0,5),n:C.length}}
 const whyOf=x=>x.W.parts.map(esc).join('；');
@@ -64,7 +64,7 @@ function ledger(m){const L=window.LEDGER&&LEDGER();const M=L&&L.m&&L.m[m];if(!M)
   return `<section class="band sep nwS" id="${m}Ledger" data-jump="🧠 模型成績" style="border-color:#16a34a"><h2 style="margin:0">🧠 預測帳本：模型的真實成績（${us(m)?'美股':'台股'}）</h2>
   <p class="s" style="margin:4px 0">每天收盤後把所有模型的預測存起來、不能改，到期自動對答案，一直累積。跟回測不一樣，這是<b>真的先講、後來才揭曉</b>的成績。更新 ${esc(L.t)}</p>
   <div class="pc mid" style="padding:10px 12px;margin:6px 0;font-size:14.5px;line-height:1.6"><b>現在「綜合結論」的權重</b>（依成績自動調整）：${Object.entries(W).sort((a,b)=>b[1]-a[1]).map(([k,w])=>`${nm[k]} <b>${Math.round(w*100)}%</b>`).join('、')}。<br><span class="s">剛開始主要看 10 年回測；真實紀錄愈多，愈看真實成績。準的變重、不準的變輕，單一模型最多 65%。${us(m)?'美股的 10 年模型回測沒效，所以是 0%。':''}</span></div>
-  ${['alp5','ind5','rnk5','alp10','gap1','jmp5','rng1','kpt5'].filter(k=>T[k]).map(k=>line(k,T[k])).join('')}
+  ${['alp5','ind5','rnk5','alp10','th20','th60','gap1','jmp5','rng1','kpt5'].filter(k=>T[k]).map(k=>line(k,T[k])).join('')}
   <p class="s" style="margin:6px 0 0">連續幾天的 5 天預測會重疊，所以 5 天份的紀錄其實差不多只等於 1 次獨立的考試；大約要累積 2～3 個月才看得出真本事。</p></section>`}
 function mount(){[['us','usView'],['tw','twView']].forEach(([m,v])=>{const V=document.getElementById(v);if(!V||(us(m)&&!window.USD))return;if((location.hash==='#us')!==us(m)&&document.getElementById(m+'Focus'))return;
   for(const [id,fn] of [[m+'Focus',html],[m+'Ledger',ledger]]){let h='';try{h=fn(m)}catch(e){console.warn('focus',e)}if(!h)continue;const o=document.getElementById(id);if(o&&o._h===h)continue;const t=document.createElement('div');t.innerHTML=h;const n=t.firstElementChild;n._h=h;o?o.replaceWith(n):V.appendChild(n)}})}

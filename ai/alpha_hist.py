@@ -50,6 +50,37 @@ def fetch_all(syms, rng, workers=6):
     return out
 
 
+def fix_volume(D, repo):
+    """Yahoo 台股最近一兩天（偶爾整天）的成交量常常是 0，會讓所有「量能」都算錯。
+    有交易所日資料（kcache，單位張）的日子用交易所的；整個市場都缺的日子用那檔前 20 天平均代替（等於當作量能正常）。"""
+    n = {"交易所": 0, "補平均": 0}
+    for f in sorted(glob.glob(os.path.join(repo, "data", "kcache", "*.json"))):
+        d = int(os.path.basename(f)[:8])
+        K = json.load(open(f, encoding="utf-8"))
+        for c, rows in D.items():
+            r = K.get(c)
+            if r and r[4]:
+                for x in reversed(rows[-260:]):
+                    if x[0] <= d:
+                        if x[0] == d and x[5] < r[4] * 1000 * .5:
+                            x[5] = r[4] * 1000
+                            n["交易所"] += 1
+                        break
+    tot, low = {}, {}
+    for rows in D.values():
+        for i in range(20, len(rows)):
+            m = sum(z[5] for z in rows[i - 20:i]) / 20
+            tot[rows[i][0]] = tot.get(rows[i][0], 0) + 1
+            low[rows[i][0]] = low.get(rows[i][0], 0) + (rows[i][5] < m * .02)
+    bad = {d for d in tot if tot[d] >= 50 and low[d] / tot[d] > .5}
+    for rows in D.values():
+        for i in range(20, len(rows)):
+            if rows[i][0] in bad and rows[i][5] < 1000:
+                rows[i][5] = sum(z[5] for z in rows[i - 20:i]) / 20
+                n["補平均"] += 1
+    print("  成交量修正", n, "整天缺的日子", len(bad), sorted(bad)[-5:], flush=True)
+
+
 def to_npz(path, D, names):
     days = sorted({r[0] for rows in D.values() for r in rows})
     di = {d: i for i, d in enumerate(days)}
@@ -88,6 +119,7 @@ if __name__ == "__main__":
     TW = {sym[s]: v for s, v in D.items()}
     TW.update({alt[s]: v for s, v in D2.items()})
     print("tw", len(TW), "/", len(tw), f"{time.time() - t0:.0f}s", flush=True)
+    fix_volume(TW, repo)
     to_npz(os.path.join(out, "hist_tw.npz"), TW, nm)
     # 美股
     K = json.load(open(os.path.join(repo, "data", "us_k.json"), encoding="utf-8"))
