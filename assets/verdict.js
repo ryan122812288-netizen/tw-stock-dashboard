@@ -35,8 +35,8 @@ function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+
   <p class="s" style="margin:6px 0 0">三個時間長度方向不同是正常的（例如今天偏弱、但 10 天偏多）。下面的各個卡片是這個結論的來源和細節。回測：振幅、高低點範圍比較準；漲跌方向接近五五波，不是買賣建議。</p></div>`}}
 function apply(){const b=document.querySelector('.qv-wrap.on .qv-body');if(!b)return;const c=codeOf(b);if(!c)return;const head=b.querySelector('.qv-head');if(!head)return;
   let r;try{r=build(b,c)}catch(e){console.warn('verdict',e);return}
-  const old=b.querySelector('.verdict');if(old&&old.dataset.h===r.html.length+''&&old.dataset.c===c)return;
-  const t=document.createElement('div');t.innerHTML=r.html;const n=t.firstElementChild;n.dataset.h=r.html.length;n.dataset.c=c;if(old)old.replaceWith(n);else head.after(n);
+  const old=b.querySelector('.verdict');if(old&&old._h===r.html&&old.dataset.c===c)return;
+  const t=document.createElement('div');t.innerHTML=r.html;const n=t.firstElementChild;n._h=r.html;n.dataset.c=c;if(old)old.replaceWith(n);else head.after(n);
   for(const h of b.querySelectorAll('h4')){if(/^🔮/.test(h.textContent)){const x=h.querySelector('.xt');if(x){x.className='xt';x.textContent='方向看上面 🧭 綜合結論：'+r.L[0]}}}
   const tg=[...head.querySelectorAll('.tag')].find(x=>/^判斷：|^5–10 天：/.test(x.textContent));if(tg)tg.textContent='5–10 天：'+r.L[0]}
 let tm=null;new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(apply,400)}).observe(document.body,{childList:true,subtree:true});
