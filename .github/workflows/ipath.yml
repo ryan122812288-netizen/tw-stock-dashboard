@@ -17,6 +17,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 100
+    env:
+      TZ: Asia/Taipei   # 網頁上顯示的更新時間要是台灣時間
     steps:
       - uses: actions/checkout@v4
         with:

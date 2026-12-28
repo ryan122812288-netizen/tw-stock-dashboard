@@ -313,7 +313,7 @@ def ip_all(Q, t):
     m = (t.hour * 60 + t.minute) - 570
     if t.weekday() >= 5 or not 5 <= m <= 390 + 240:
         return
-    if not hasattr(ip_all, "bt"):
+    if not getattr(ip_all, "bt", None):
         j = U.get(f"https://raw.githubusercontent.com/{REPO}/ipath/ipath_bt.json", tries=1) or {}
         ip_all.bt, ip_all.built = (j.get("us") or {}).get("bt") or {}, j.get("built")
     today = t.strftime("%Y-%m-%d")
@@ -330,6 +330,9 @@ def ip_all(Q, t):
         if f:
             f["y"] = q.get("y")
             out[c] = f
+    if not out:   # 什麼都沒算到就不要把原本的蓋成空的
+        print("ip all 0, keep previous")
+        return
     obj = {"t": t.strftime("%Y-%m-%d %H:%M") + " 美東", "day": today, "built": ip_all.built, "bt": ip_all.bt, "s": out}
     with open(os.path.join(OUT, "us_ip.json"), "w", encoding="utf-8") as fh:
         json.dump(obj, fh, ensure_ascii=False, separators=(",", ":"))
@@ -391,6 +394,12 @@ def main():
         NW = news_watch.Driver()
     except Exception as e:  # noqa: BLE001
         print("news driver fail", e)
+    IL = None
+    try:  # 盤中每 20 分鐘用即時價重跑獨立分析師（美股、台股）
+        import indie_live
+        IL = indie_live.Driver()
+    except Exception as e:  # noqa: BLE001
+        print("indie driver fail", e)
     while True:
         t0 = time.time()
         t = et_now()
@@ -399,6 +408,11 @@ def main():
                 NW.tick()
             except Exception as e:  # noqa: BLE001
                 print("news tick", e)
+        if IL and not once:
+            try:
+                IL.tick()
+            except Exception as e:  # noqa: BLE001
+                print("indie tick", e)
         try:
             Q = {}
             from concurrent.futures import ThreadPoolExecutor

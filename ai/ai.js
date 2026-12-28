@@ -394,9 +394,12 @@ window.USK=window.USK||null;
 
 /* ---------- 📊 獨立分析師（不用 Claude，GitHub 伺服器每次更新把全部股票照規則分析） ---------- */
 let INDIE=null,indieP=null;window.AIREADY=()=>!!INDIE;
-function loadIndie(){return indieP||(indieP=(async()=>{for(const u of['data/indie.json','https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/indie.json']){try{const r=await fetch(u+'?t='+Math.floor(Date.now()/6e5));if(r.ok){INDIE=await r.json();return INDIE}}catch(e){}}INDIE={stocks:{},us:{}};return INDIE})())}
+function loadIndie(){return indieP||(indieP=(async()=>{for(const u of['data/indie.json','https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/main/data/indie.json']){try{const r=await fetch(u+'?t='+Math.floor(Date.now()/6e5));if(r.ok){INDIE=await r.json();await indieLive();return INDIE}}catch(e){}}INDIE={stocks:{},us:{}};return INDIE})())}
+/* 盤中每 20 分鐘重算的分析（live-ai 分支）比收盤那份新，就用新的 */
+async function indieLive(){if(!INDIE)return false;let ch=false;for(const [m,k] of [['us','us'],['tw','stocks']]){try{const r=await fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/live-ai/'+m+'.json?t='+Math.floor(Date.now()/12e4));if(!r.ok)continue;const j=await r.json();if(!j.s||!(j.t>String(INDIE.built||''))||INDIE['_'+m]===j.t)continue;for(const c in j.s){j.s[c].made=j.t;INDIE[k][c]=j.s[c]}INDIE['_'+m]=j.t;ch=true}catch(e){}}return ch}
+setInterval(async()=>{if(document.hidden||!INDIE)return;if(await indieLive()){const e=document.querySelector('.qv-wrap.on .kf[data-indie]');if(e){const h=indieHTML(e.dataset.indie);if(h)e.outerHTML=h}}},3*6e4);
 function claudeFresh(v){if(!v)return false;const m=v.made||(VIEW&&VIEW.made);const t=Date.parse(String(m).replace(' ','T')+':00+08:00');return !t||Date.now()-t<30*36e5}
-function indieOf(code){return INDIE&&(isUS(code)?(INDIE.us||{})[code]:(INDIE.stocks||{})[code])}window.AIINDIE=indieOf;
+function indieOf(code){return INDIE&&(isUS(code)?(INDIE.us||{})[code]:(INDIE.stocks||{})[code])}window.AIINDIE=indieOf;window.INDIEBUILT=()=>INDIE&&INDIE.built;
 
 /* AI 路徑是「分析當下」寫的絕對價格。盤中股價已經動了，就把已經過去的天數跳過、改用現價重新對齊，
    保留 AI 預測的「之後幾天怎麼走」，避免出現「明天 +11%」這種用舊價格算出來的數字。 */
@@ -405,12 +408,12 @@ function mdLE(a,b){const ma=+a.slice(0,2),mb=+b.slice(0,2);if(ma-mb>6)return tru
 function anchorPath(v,rows){const p=rows[rows.length-1][4];const last=mdOf(rows[rows.length-1][0]);let k=0;while(k<v.path.length-1&&v.path[k].d&&mdLE(mdOf(v.path[k].d),last))k++;
   const ref=k>0?+v.path[k-1].c:(+v.base||p);const shock=ref?(p/ref-1)*100:0;const rel=[];for(let i=0;i<10;i++){const pt=v.path[Math.min(k+i,v.path.length-1)];rel.push((pt.c/ref-1)*100)}return{p,rel,k,shock}}
 function indieFC(code){const v=indieOf(code);if(!v||!v.path||v.path.length<3)return null;const us=isUS(code);const rows=us?usRowsMD(code):rowsOf(code);if(!rows)return null;const AP=anchorPath(v,rows),sd=Math.max(.8,ind(rows).vol*100);const q50=[],q25=[],q75=[],pUp=[];
-  for(let i=0;i<10;i++){const m=AP.rel[i],b=sd*Math.sqrt(i+1)*.674;q50.push(r2(m));q25.push(r2(m-b));q75.push(r2(m+b));pUp.push(Math.round(Phi(m/(sd*Math.sqrt(i+1)))*100)/100)}return{q50,q25,q75,pUp,src:'indie',made:INDIE.built,v,us,shock:Math.abs(AP.shock)>=3?r2(AP.shock):0}}
+  for(let i=0;i<10;i++){const m=AP.rel[i],b=sd*Math.sqrt(i+1)*.674;q50.push(r2(m));q25.push(r2(m-b));q75.push(r2(m+b));pUp.push(Math.round(Phi(m/(sd*Math.sqrt(i+1)))*100)/100)}return{q50,q25,q75,pUp,src:'indie',made:v.made||INDIE.built,v,us,shock:Math.abs(AP.shock)>=3?r2(AP.shock):0}}
 const SCN=['趨勢','動能','K棒','籌碼','基本面','消息','量化','相對強弱'];
 function indieHTML(code){const v=indieOf(code);if(!v)return'';const us=isUS(code);const P=v.plan;const sc=v.scores||{};
   const bar=(k,x)=>{const w=Math.round(Math.abs(x)*50);return `<div style="display:grid;grid-template-columns:60px 1fr 40px;gap:6px;align-items:center;font-size:12.5px"><span>${esc(k)}</span><div style="position:relative;height:8px;background:var(--soft,#ddd);border-radius:4px"><i style="position:absolute;top:0;bottom:0;${x>=0?'left:50%':'right:50%'};width:${w}%;background:${x>=0?'var(--up,#d33)':'var(--dn,#2a2)'};border-radius:4px"></i><i style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--ink,#111)"></i></div><b style="text-align:right">${x>0?'+':''}${fmt(x,1)}</b></div>`};
   return `<div class="kf" data-indie="${esc(code)}" style="border-color:#ff7a00"><h4>📊 獨立分析師：${esc(v.view)} <span style="color:#d97706">${'★'.repeat(v.conf)}${'☆'.repeat(5-v.conf)}</span></h4>
-  <div style="font-size:12px;opacity:.75">GitHub 伺服器每次更新時，把全部股票照同一套規則逐檔分析（K 線、動能、K 棒型態、籌碼、營收、新聞、量化模型），不用 Claude｜${esc(INDIE.built||'')}｜圖上橘色線就是它的預測</div>
+  <div style="font-size:12px;opacity:.75">GitHub 伺服器每次更新時，把全部股票照同一套規則逐檔分析（K 線、動能、K 棒型態、籌碼、營收、新聞、量化模型），不用 Claude｜<b>${esc(v.made||INDIE.built||'')} 更新${v.made?'（盤中重算）':''}</b>｜圖上橘色線就是它的預測</div>
   ${v.chg?`<div style="font-size:14px;margin:4px 0;font-weight:700">🔁 ${esc(v.chg)}</div>`:v.prev?`<div style="font-size:13px;margin:4px 0;opacity:.8">前一個交易日（${esc(v.prev.d)}）看法：${esc(v.prev.view)}，維持不變（分數會參考前一天，要明顯改變才換看法）</div>`:''}
   <p style="margin:6px 0">${esc(v.summary)}</p>
   <div style="display:grid;gap:3px;max-width:460px;margin:4px 0 6px">${SCN.filter(k=>sc[k]!=null).map(k=>bar(k,sc[k])).join('')}</div>

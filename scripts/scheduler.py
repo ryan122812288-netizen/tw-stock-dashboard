@@ -17,12 +17,17 @@ TASKS = [
     ("full2",   17, 20, {0, 1, 2, 3, 4}, "update.yml", "full", 90),
     ("night",   21, 30, {0, 1, 2, 3, 4}, "update.yml", "night", 120),
     ("us",       6, 15, {1, 2, 3, 4, 5}, "update.yml", "us", 150),
+    # GitHub 內建排程常常晚好幾小時或漏跑，改由排班員準時啟動
+    ("ipathtw", 14, 10, {0, 1, 2, 3, 4}, "ipath.yml", None, 240),
+    ("alphatw", 18, 10, {0, 1, 2, 3, 4}, "alpha.yml", {"markets": "tw"}, 300),
 ]
 # 美股盤中：用美東時間（自動處理夏令時間）；跑不滿一整盤，所以中午再接一班
 US_TASKS = [
     ("uspre",   3, 58, {0, 1, 2, 3, 4}, "us_intraday.yml", None, 900),   # 盤前開始，之後程式自己交班到盤後結束
     ("usopen",  9, 22, {0, 1, 2, 3, 4}, "us_intraday.yml", None, 30),    # 備援：開盤前確認有在跑
     ("usnight", 20, 3, {6}, "us_intraday.yml", None, 600),             # 週日晚上夜盤開始，之後一直接班到週五盤後
+    ("ipathus", 16, 30, {0, 1, 2, 3, 4}, "ipath.yml", None, 240),
+    ("alphaus", 17, 20, {0, 1, 2, 3, 4}, "alpha.yml", {"markets": "us"}, 300),
     ("usnightb", 20, 9, {0, 1, 2, 3}, "us_intraday.yml", None, 300),    # 備援：平日盤後接夜盤
 ]
 
@@ -63,7 +68,7 @@ def already_ran(wf, since):
 def dispatch(wf, mode=None):
     body = {"ref": "main"}
     if mode:
-        body["inputs"] = {"mode": mode}
+        body["inputs"] = mode if isinstance(mode, dict) else {"mode": mode}
     for i in range(3):
         try:
             gh("POST", f"/actions/workflows/{wf}/dispatches", body)

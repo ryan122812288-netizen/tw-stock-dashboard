@@ -283,20 +283,25 @@ def main_build(repo, outdir):
 
 
 # ---------- 盤中使用 ----------
-_LIB = {}
+_LIB, _LIB_NEXT = {}, {}
 
 
 def load_lib(market, url_base="https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/ipath/"):
-    if market in _LIB:
+    if _LIB.get(market) is not None:
         return _LIB[market]
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url_base + f"lib_{market}.npz", headers=UA), timeout=60) as r:
-            z = np.load(io.BytesIO(r.read()))
-            _LIB[market] = {k: z[k] for k in z.files}
-    except Exception as e:  # noqa: BLE001
-        print("ipath lib load failed", market, e)
-        _LIB[market] = None
-    return _LIB[market]
+    if time.time() < _LIB_NEXT.get(market, 0):   # 剛失敗過，等 3 分鐘再試（不能失敗一次就整班都沒有）
+        return None
+    for i in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url_base + f"lib_{market}.npz", headers=UA), timeout=150) as r:
+                z = np.load(io.BytesIO(r.read()))
+                _LIB[market] = {k: z[k] for k in z.files}
+                return _LIB[market]
+        except Exception as e:  # noqa: BLE001
+            print("ipath lib load failed", market, i, e, flush=True)
+            time.sleep(4 * (i + 1))
+    _LIB_NEXT[market] = time.time() + 180
+    return None
 
 
 def live_forecast(market, bars, prev_close, sym=None, today=None):

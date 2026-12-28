@@ -214,7 +214,11 @@ def run(path, mk, idx):
 if __name__ == "__main__":
     hd, dst = sys.argv[1], sys.argv[2]
     idx = json.load(open(os.path.join(hd, "idx.json")))
-    R = {"built": time.strftime("%Y-%m-%d %H:%M")}
+    try:   # 只重算一個市場時，另一個保留上一版
+        R = json.load(open(dst))
+    except Exception:  # noqa: BLE001
+        R = {}
+    R["built"] = time.strftime("%Y-%m-%d %H:%M")
     for mk in (sys.argv[3] if len(sys.argv) > 3 else "us,tw").split(","):
         try:
             R[mk] = run(os.path.join(hd, f"hist_{mk}.npz"), mk, idx)
