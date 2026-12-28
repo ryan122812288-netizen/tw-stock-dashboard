@@ -556,6 +556,24 @@ def en_names(P, old):
     return N
 
 
+def general():
+    """大盤新聞（取代一天只抓一次的那份）：[時間, 利多利空, 標題, "", 來源, 連結, 市場]"""
+    out = {}
+    for m, qs in (("us", ("美股 when:2d", "那斯達克 費半 when:2d", "輝達 美光 特斯拉 股價 when:2d", "聯準會 when:2d")), ("tw", ("台股 大盤 when:2d", "台積電 when:2d", "外資 買賣超 when:2d", "台股 AI 半導體 when:2d"))):
+        seen, L = set(), []
+        for q in qs:
+            for ts, t, src, link in gnews(q, True):
+                k = re.sub(r"\W", "", t)[:14]
+                if k in seen or len(t) < 8:
+                    continue
+                seen.add(k)
+                kind, pol = classify(t)
+                L.append((ts + (5400 if GOODSRC.search(src) else 0), [datetime.fromtimestamp(ts, TW).strftime("%m/%d %H:%M"), "利多" if pol > 0 else "利空" if pol < 0 else "中性", t, "", src, link, m if m == "us" else ""], ts))
+        L.sort(key=lambda x: -x[0])
+        out[m] = [x[1] for x in sorted(L[:40], key=lambda x: -x[2])]
+    return out
+
+
 def stock_news(P, N, D, ev):
     S = {"us": {}, "tw": {}}
     amt = lambda R: sum(r[2] for r in R[-5:]) / max(1, len(R[-5:]))
@@ -628,8 +646,14 @@ def run(mode, out):
     hs = old.get("hs") if mode == "fast" and (old.get("hs") or {}).get("base") else (hist_stats() or old.get("hs"))
     vix = yday("^VIX", "1mo")
     th = themes(None) or old.get("th")
+    try:
+        gn = general()
+    except Exception as e:  # noqa: BLE001
+        log("general", e)
+        gn = {}
+    gn = {m: gn.get(m) or (old.get("gn") or {}).get(m) or [] for m in ("us", "tw")}
     now = datetime.now(TW)
-    J = {"t": now.strftime("%Y-%m-%d %H:%M"), "ts": int(time.time()), "asof": asof, "wk": wk, "hs": hs, "th": th, "mv": MV, "ext": XT, "bt": bt, "vix": round(vix[max(vix)], 2) if vix else (old.get("vix"))}
+    J = {"gn": gn, "t": now.strftime("%Y-%m-%d %H:%M"), "ts": int(time.time()), "asof": asof, "wk": wk, "hs": hs, "th": th, "mv": MV, "ext": XT, "bt": bt, "vix": round(vix[max(vix)], 2) if vix else (old.get("vix"))}
     if mode == "full":
         S = stock_news(P, N, D, ev)
         # 這次沒抓到的（被限流）保留上一版

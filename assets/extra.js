@@ -125,14 +125,14 @@ function renderRegime(){const d=D(),R=d.regime;const el=$('regime');if(!el)retur
   <p class="note">融資融券每天晚上 9:30 補更新；P/C 比率在台灣習慣上「越高代表賣權賣方越多、下檔支撐越強」，但要配合其他數據看。</p></div></div>`}
 
 /* ---------- 盤前國際 ---------- */
-function renderPre(){const d=D(),X=d.usx;const el=$('pre');if(!el)return;if(!X||!X.series){el.hidden=true;return}
+EX.renderPre=()=>renderPre();function renderPre(){const d=D(),X=d.usx;const el=$('pre');if(!el)return;if(!X||!X.series){el.hidden=true;return}
   const S=X.series;const one=(k,n,u='')=>{const a=S[k];if(!a||a.length<2)return'';const v=a[a.length-1][1],c=(v/a[a.length-2][1]-1)*100;return `<div><span>${n}</span><b>${fmt(v,v<100?2:0)}${u}</b><em class="${k==='^VIX'||k==='^TNX'?'':sg(c)}">${pm(c,2)}%</em></div>`};
   const items=[one('^SOX','費城半導體'),one('^IXIC','那斯達克'),one('^GSPC','標普 500'),one('TSM','台積電 ADR'),one('NVDA','輝達'),one('^VIX','VIX 恐慌指數'),
     one('NQ=F','那斯達克期貨'),one('ES=F','標普期貨'),one('^TNX','美債 10 年','%'),one('^N225','日經 225'),one('^KS11','韓國綜合'),
     X.fx?`<div><span>美元兌台幣</span><b>${fmt(X.fx,3)}</b><em class="mute">ADR 溢價 ${pm(X.adrPrem,2)}%</em></div>`:''].join('');
   const sox=S['^SOX'];const c=sox&&sox.length>1?(sox[sox.length-1][1]/sox[sox.length-2][1]-1)*100:0;
-  const tip=c<=-2?'費半前一晚大跌，台股今天開低的機率高；隔日沖留倉的部位要小心開盤賣壓，當沖不要急著搶第一根。':c>=2?'費半前一晚大漲，電子股今天容易開高；隔日沖的部位常可以趁開高先出，追高要留意開高走低。':'費半前一晚變化不大，今天台股比較看自己的籌碼與消息。';
-  el.querySelector('.wrap').innerHTML=`<div class="secthead"><h2>盤前：昨晚國際市場</h2><span class="note" style="margin:0">${esc(X.asof||'')} 收盤・台灣早上 6:15 更新</span></div><div class="pre">${items}</div><p class="note">${tip} 日經、韓股是前一個交易日收盤；期貨是更新當下的價格。台積電 ADR 溢價 = ADR 換算台幣後比台股貴多少。</p>`}
+  const tip=X.liveAt?`費半現在 ${pm(c,2)}%，美股還沒收盤，明早收盤後才算數。`:c<=-2?'費半前一晚大跌，台股今天開低的機率高；隔日沖留倉的部位要小心開盤賣壓，當沖不要急著搶第一根。':c>=2?'費半前一晚大漲，電子股今天容易開高；隔日沖的部位常可以趁開高先出，追高要留意開高走低。':'費半前一晚變化不大，今天台股比較看自己的籌碼與消息。';
+  el.querySelector('.wrap').innerHTML=`<div class="secthead"><h2>${X.liveAt?'美股現在怎麼樣（影響明天台股）':'盤前：昨晚國際市場'}</h2><span class="note" style="margin:0">${esc(X.asof||'')}${X.liveAt?`・台灣 ${esc(X.liveAt)} 即時`:' 收盤'}</span></div><div class="pre">${items}</div><p class="note">${tip} 日經、韓股是前一個交易日收盤；期貨是更新當下的價格。台積電 ADR 溢價 = ADR 換算台幣後比台股貴多少。</p>`}
 
 /* ---------- 樹狀熱力圖 ---------- */
 function squarify(items,x,y,w,h){const out=[];let rest=items.filter(i=>i.v>0).sort((a,b)=>b.v-a.v);const tot=rest.reduce((a,b)=>a+b.v,0);if(!tot)return out;const sc=w*h/tot;rest.forEach(i=>i.a=i.v*sc);

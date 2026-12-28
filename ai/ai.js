@@ -565,7 +565,7 @@ function usViewHTML(c){const v=VIEW&&VIEW.us&&VIEW.us[c];if(!v||!claudeFresh(v))
   <p style="margin:6px 0">${esc(v.summary)}</p>${planRows(c,v)}${facHTML(v.factors)}
   ${v.reasons.length?`<ul style="margin:4px 0 6px;padding-left:20px">${v.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
   ${v.risk?`<div style="font-size:13px">⚠ ${esc(v.risk)}</div>`:''}</div>`}
-function buildUSPlan(){const uv=$('usView');if(!uv||!VIEW||!VIEW.us||!Object.keys(VIEW.us).length)return;let sec=$('aiUSPlan');if(sec)return;
+function buildUSPlan(){const uv=$('usView');if(!uv||!VIEW||!VIEW.us||!Object.keys(VIEW.us).length)return;/* 超過 3 天沒更新的作戰計畫就不顯示，價位早就不對了 */if(Date.now()-Date.parse(String(VIEW.made).replace(' ','T')+':00+08:00')>3*864e5)return;let sec=$('aiUSPlan');if(sec)return;
   const hd=uv.querySelector('header');sec=document.createElement('section');sec.className='band';sec.id='aiUSPlan';sec.style.borderTop='6px solid var(--line,#111)';
   const L=Object.entries(VIEW.us).sort((a,b)=>b[1].conf-a[1].conf);const um=VIEW.usMarket;
   sec.innerHTML=`<div class="wrap"><h2 style="font-size:28px">🇺🇸 AI 美股作戰計畫：在哪個價位觀察、停損、目標</h2>

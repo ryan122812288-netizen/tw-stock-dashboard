@@ -87,6 +87,8 @@ function card(){const b=document.querySelector('.qv-wrap.on .qv-body');if(!b||!J
   /* 台股原本「最近發生的事」也列新聞，這裡已經有了就不重複 */
   if(((S||{}).tw||{})[c])b.querySelectorAll('.evbox li a[href*="news.google"]').forEach(a=>{const li=a.closest('li');if(li&&!li.hidden){li.hidden=true;li.style.display='none'}})}
 let tm=null;new MutationObserver(()=>{if(busy||!document.querySelector('.qv-wrap.on'))return;clearTimeout(tm);tm=setTimeout(card,450)}).observe(document.body,{childList:true,subtree:true});
-load().then(()=>{mount();setTimeout(mount,5000)});setInterval(()=>{if(!document.hidden)load().then(()=>{mount();card()})},3*6e4);setInterval(()=>{if(!document.hidden)mount()},45000);
+/* 頁面最下面的「新聞」清單也換成每 15 分鐘更新的 */
+function feed(){const G=J&&J.gn;if(!G)return;for(const [D,k,at] of [[window.USD,'us','unf'],[window.TWD,'tw','nf']]){if(!D||!(G[k]||[]).length||D._gn===J.ts)continue;const key=x=>String(x[2]).slice(0,14);const have=new Set(G[k].map(key));D.news=[...G[k],...(D.news||[]).filter(x=>!have.has(key(x))&&k==='tw')].sort((a,b)=>a[0]<b[0]?1:-1).slice(0,60);D._gn=J.ts;const b=document.querySelector(`[data-${at}][aria-pressed="true"]`);if(b)b.click()}}
+load().then(()=>{mount();feed();setTimeout(()=>{mount();feed()},5000)});setInterval(()=>{if(!document.hidden)load().then(()=>{mount();card();feed()})},3*6e4);setInterval(()=>{if(!document.hidden)mount()},45000);
 window.NEWSW=()=>({J,S});
 })();

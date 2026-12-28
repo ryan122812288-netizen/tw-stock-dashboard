@@ -18,6 +18,7 @@ FEE = 0.0016  # 國泰複委託網路單 0.08% 一買一賣（美元交割，不
 MAX_RUN = 5 * 3600 + 40 * 60
 REPO, TOKEN = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
 OUT = os.path.join(os.path.dirname(__file__), "..", ".live-us")
+SECT = ["XLK", "SMH", "XLC", "XLY", "XLF", "XLV", "XLI", "XLE", "XLP", "XLB", "XLU", "XLRE", "^DJI", "^RUT", "^TNX", "^N225", "^KS11"]   # 只抓價格：類股、其他指數
 IDX = ["SPY", "^GSPC", "^IXIC", "^SOX", "^VIX", "NQ=F", "ES=F", "TSM", "UMC", "ASX"]
 NAMES = {"^GSPC": "標普 500", "^IXIC": "那斯達克", "^SOX": "費城半導體", "^VIX": "恐慌指數", "NQ=F": "那斯達克期貨", "ES=F": "標普期貨",
          "TSM": "台積電 ADR", "UMC": "聯電 ADR", "ASX": "日月光 ADR"}
@@ -325,7 +326,7 @@ def ip_all(Q, t):
     out = {}
     for c, q in Q.items():
         rb = q.get("rb") or []
-        if c in IDX or len(rb) < 2:
+        if c[0] == "^" or "=" in c or c in SECT or len(rb) < 2:
             continue
         bars = np.full((IPm.NB["us"], 5), np.nan)
         for b in rb:
@@ -348,7 +349,7 @@ def main():
     once = len(sys.argv) > 1 and sys.argv[1] == "once"
     US = U.load(os.path.join(U.DATA, "us.json"), {})
     A = US.get("all") or {}
-    syms = list(dict.fromkeys(IDX + list(A.keys())))
+    syms = list(dict.fromkeys(IDX + list(A.keys()) + SECT))
     print("universe", len(syms))
     setup_branch()
     restore_ip()

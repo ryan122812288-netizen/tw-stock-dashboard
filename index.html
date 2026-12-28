@@ -375,9 +375,9 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <script src="assets/common.js?v=20261228a"></script>
 <script>if(!window.SC)document.write('<script src="assets/common.js?r='+Date.now()+'"><\/script>')</script>
-<script src="assets/extra.js?v=20261229c"></script>
+<script src="assets/extra.js?v=20261229d"></script>
 <script>if(!window.EX)document.write('<script src="assets/extra.js?r='+Date.now()+'"><\/script>')</script>
-<script src="assets/pro.js?v=20261214i"></script><script src="assets/us_live.js?v=20261229b"></script><script src="ai/ai.js?v=20261229a"></script>
+<script src="assets/pro.js?v=20261214i"></script><script src="assets/us_live.js?v=20261229b"></script><script src="ai/ai.js?v=20261229d"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -651,7 +651,7 @@ function renderFut(){const F=D.fut;if(!F)return;const mx=Math.max(...[F.f[1],F.t
 const US_N={'^DJI':'道瓊工業','^GSPC':'標普 500','^IXIC':'那斯達克','^SOX':'費城半導體','^VIX':'VIX 恐慌指數','^TNX':'美債 10 年殖利率','TSM':'台積電 ADR','NVDA':'輝達','AMD':'超微','AVGO':'博通','MU':'美光','AAPL':'蘋果'};
 function uchg(k){const a=D.usx.series[k];const L=a.length-1;return{v:a[L][1],c:(a[L][1]/a[L-1][1]-1)*100,dd:(a[L][1]/Math.max(...a.map(x=>x[1]))-1)*100}}
 function renderUS(){const X=D.usx;if(!X)return;
-  $('usAsof').textContent='美股資料：'+X.asof+' 收盤';
+  $('usAsof').textContent='美股資料：'+X.asof+(X.liveAt?'・台灣 '+X.liveAt+' 即時':' 收盤');
   $('usK').innerHTML=['^DJI','^GSPC','^IXIC','^SOX','^VIX','^TNX'].map(k=>{const u=uchg(k);const pct=k==='^TNX';return `<div><b>${fmt(u.v,pct?2:2)}${pct?'%':''}</b><span>${US_N[k]} <span class="${k==='^VIX'||k==='^TNX'?'':sg(u.c)}">${pm(u.c,2)}%</span></span></div>`}).join('')+`<div><b>${fmt(X.fx,2)}</b><span>美元兌台幣</span></div><div><b>${X.adrPrem==null?'—':pm(X.adrPrem,1)+'%'}</b><span>台積電 ADR 溢價</span></div>`;
   $('usT').innerHTML=['NVDA','AMD','AVGO','MU','AAPL','TSM'].map(k=>{const u=uchg(k);return `<tr><td><b>${US_N[k]}</b> <span class="mute">${esc(k)}</span></td><td class="n">${fmt(u.v,2)}</td><td class="n ${sg(u.c)}">${pm(u.c,2)}%</td><td class="n ${sg(u.dd)}">${pm(u.dd,1)}%</td><td style="font-size:13px">${esc(X.map[k]||'')}</td></tr>`}).join('');
   X.corr=X.corr||{};$('usLink').innerHTML=`<div><b>${fmt(X.corr['^SOX'],2)}</b><span>前一晚費半與隔天台股的相關係數（1 = 完全同步，0 = 沒關係）</span></div><div><b>${fmt(X.beta,2)}</b><span>費半跌 1%，隔天台股平均約跌 ${fmt(X.beta,2)}%</span></div><div><b>${fmt(X.corr['TSM'],2)}</b><span>前一晚台積電 ADR 與隔天台股的相關係數</span></div>`;
@@ -880,7 +880,7 @@ window.USAPPLY=function(L){if(!D||!L||!L.q||!L.day)return;const Q=L.q;let n=0;
   (D.index||[]).forEach(x=>{const q=Q[x.c];if(q){x.p=q[0];x.ch=q[1];if(x.rows&&x.rows.length){const lr=x.rows[x.rows.length-1];if(String(lr[0])>=L.day)lr[1]=q[0];else x.rows.push([L.day,q[0]])}}});
   Object.entries(D.stocks||{}).forEach(([c,s])=>{const q=Q[c];if(!q||!s.r||!s.r.length)return;const r=s.r;const last=r[r.length-1];const bar=[L.day,q[2],q[3],q[4],q[0],q[5]];if(String(last[0])>=L.day)r[r.length-1]=bar;else r.push(bar)});
   if(D.ohlc)Object.entries(D.ohlc).forEach(([c,r])=>{const q=Q[c];if(!q||!r.length)return;const last=r[r.length-1];const bar=[L.day,q[2],q[3],q[4],q[0],q[5]];if(String(last[0])>=L.day)r[r.length-1]=bar;else r.push(bar)});
-  liveAt=L;[kpis,alerts,ixChart,wcards,picks,rank].forEach(f=>{try{f()}catch(e){console.warn('usapply',f.name,e)}});
+  liveAt=L;D.sectors.forEach(x=>{const q=Q[x[0]];if(q)x[2]=q[1]});[kpis,alerts,ixChart,market,sect,wcards,picks,rank].forEach(f=>{try{f()}catch(e){console.warn('usapply',f.name,e)}});
   const h=$('u_heat');if(h){delete h.dataset.done;try{window.EX&&EX.renderUSHeat&&EX.renderUSHeat()}catch(e){}}
   const a=$('u_asof');if(a){a.innerHTML=`<b style="color:var(--acc)">● 即時價格</b>：美東 ${esc(L.et.slice(5))}（台灣 ${esc(L.t.slice(11,16))}），每 2 分鐘自動更新・其他分析用 ${esc(D.asof)} 收盤資料`}};
 let booting=null;window.USBOOT=()=>booting||(booting=boot());window.USQ=c=>{window.USBOOT().then(()=>D&&quick(c))};
@@ -888,7 +888,7 @@ new MutationObserver(()=>D&&ixChart()).observe(document.documentElement,{attribu
 }
 
 </script>
-<script src="assets/us_watch.js?v=20261217d"></script><script src="assets/usroute.js?v=20261217a"></script><script src="assets/updbar.js?v=20261229b"></script><script src="assets/chop.js?v=20261228a"></script><script src="assets/jumpnav.js?v=20261228e"></script><script src="assets/radar.js?v=20261228a"></script><script src="assets/overnight.js?v=20261228a"></script><script src="assets/alpha.js?v=20261228c"></script><script src="assets/fresh.js?v=20261229b"></script><script src="assets/jump.js?v=20261228b"></script><script src="assets/news.js?v=20261228b"></script><script src="assets/layout.js?v=20261228f"></script><script src="assets/verdict.js?v=20261229a"></script><script src="assets/unify.js?v=20261228a"></script>
+<script src="assets/us_watch.js?v=20261217d"></script><script src="assets/usroute.js?v=20261217a"></script><script src="assets/updbar.js?v=20261229e"></script><script src="assets/chop.js?v=20261228a"></script><script src="assets/jumpnav.js?v=20261228e"></script><script src="assets/radar.js?v=20261228a"></script><script src="assets/overnight.js?v=20261228a"></script><script src="assets/alpha.js?v=20261228c"></script><script src="assets/livefix.js?v=20261229e"></script><script src="assets/fresh.js?v=20261229b"></script><script src="assets/jump.js?v=20261228b"></script><script src="assets/news.js?v=20261229d"></script><script src="assets/layout.js?v=20261229d"></script><script src="assets/verdict.js?v=20261229d"></script><script src="assets/unify.js?v=20261228a"></script>
 <script src="assets/tools.js?v=20261214i"></script>
 <script src="assets/daytrade.js?v=20261217d"></script>
 <script src="assets/ipchart.js?v=20261229b"></script>

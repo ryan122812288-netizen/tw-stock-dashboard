@@ -102,6 +102,12 @@ def occurrences(now, horizon):
 
 
 def main():
+    try:   # 自動巡邏：每 10 分鐘檢查每一份資料的時間，過期就自動重跑
+        import threading, health
+        threading.Thread(target=health.loop, args=(dispatch, RUN_SECONDS), daemon=True).start()
+        log("巡邏開始")
+    except Exception as e:  # noqa: BLE001
+        log("巡邏起不來", e)
     start = datetime_now()
     deadline = start + dt.timedelta(seconds=RUN_SECONDS)
     log("排班員上班，到", deadline.strftime("%H:%M"), "交班")

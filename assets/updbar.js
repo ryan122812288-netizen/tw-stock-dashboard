@@ -27,6 +27,11 @@ const css=`#updBar{position:fixed;left:10px;bottom:12px;z-index:9998;font-size:1
 #updBar button.on{background:#16a34a;color:#fff;border-color:#16a34a}#updBar .spin{display:inline-block;animation:updSp 1s linear infinite}@keyframes updSp{to{transform:rotate(360deg)}}`;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 const box=document.createElement('div');box.id='updBar';document.body.appendChild(box);
+/* 🩺 後台自動巡邏（scripts/health.py，每 10 分鐘） */
+let HL=null;const pullHL=()=>fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/health/health.json?t='+Math.floor(Date.now()/3e5)).then(r=>r.ok?r.json():null).then(j=>{if(j)HL=j}).catch(()=>{});pullHL();setInterval(pullHL,3e5);
+const E=s=>String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function health(){if(!HL)return '';const bad=(HL.rows||[]).filter(r=>r[1]==='bad');const la=(HL.acts||[]).slice(-1)[0];
+  return `<div class="row">🩺 <b>自動巡邏</b>（${E(String(HL.t).slice(5))}）：${bad.length?`<span style="color:#d97706">${bad.map(r=>E(r[0])+'（停在 '+E(r[2])+'）').join('、')} 過期，會自動重跑</span>`:'全部資料都在該有的時間內 ✅'}<div class="mu">每 10 分鐘檢查一次，過期就自動重跑${la?`；最近一次修復：${E(String(la[0]).slice(5))} ${E(la[1])}`:''}</div></div>`}
 function render(){const U=usState(),T=twState();const isUS=location.hash==='#us';const M=isUS?U:T;
   const t=M.t;const lt=isFinite(t)?new Date(t):null;
   const pill=`<div class="pill" data-ub="tg">${busy?'<span class="spin">🔄</span>':M.dot} ${isUS?'美股':'台股'}資料 ${lt?hms(lt):'—'}${lt?`（${ago(Date.now()-t)}）`:''}${auto?' · 自動':' · 手動'}</div>`;
@@ -34,7 +39,7 @@ function render(){const U=usState(),T=twState();const isUS=location.hash==='#us'
     pnl=`<div class="pnl"><b>資料更新狀態</b>
     <div class="row">${T.dot} <b>台股</b>：最後抓到 ${isFinite(T.t)?hms(new Date(T.t))+'（'+ago(Date.now()-T.t)+'）':'—'}${ix&&ix.p?`｜加權 ${ix.p.toFixed(0)}（${((ix.p/ix.y-1)*100).toFixed(2)}%）`:''}<div class="mu">${T.msg}</div></div>
     <div class="row">${U.dot} <b>美股</b>：最後抓到 ${isFinite(U.t)?hms(new Date(U.t))+'（'+ago(Date.now()-U.t)+'）':'—'}${us&&us.et?`，美東 ${String(us.et).slice(11)}`:''}${uq?`｜S&amp;P ${uq[0]}（${uq[1]>=0?'+':''}${uq[1]}%）`:''}<div class="mu">${U.msg}</div></div>
-    <div class="row mu">網頁${auto?'每 20 秒自動檢查一次新資料（盤中盤後都會）':'目前是手動，要按「立即更新」才會抓'}；上次檢查 ${last?hms(new Date(last)):'—'}</div>
+    ${health()}<div class="row mu">網頁${auto?'每 20 秒自動檢查一次新資料（盤中盤後都會）':'目前是手動，要按「立即更新」才會抓'}；上次檢查 ${last?hms(new Date(last)):'—'}</div>
     <div class="bt"><button data-ub="now">🔄 立即更新</button><button data-ub="auto" class="${auto?'on':''}">自動更新：${auto?'開':'關'}</button><button data-ub="full">整頁重新載入</button></div>
     <div class="mu" style="margin-top:6px">「整頁重新載入」會連每日分析（隔日沖、K 線預測、AI 分析）一起抓最新版。</div></div>`}
   box.innerHTML=pnl+pill}

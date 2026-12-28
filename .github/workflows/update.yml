@@ -43,6 +43,12 @@ jobs:
             esac
           fi
           echo "mode=$MODE"
+          # GitHub 內建排程常晚好幾小時才跑；晚超過 100 分鐘的就跳過（排班員早就準時跑過了），免得用半天的盤中資料蓋掉收盤資料
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            CR="${{ github.event.schedule }}"; M=$(echo "$CR" | cut -d' ' -f1); H=$(echo "$CR" | cut -d' ' -f2)
+            LATE=$(( ( $(date -u +%-H) * 60 + $(date -u +%-M) - H * 60 - M + 1440 ) % 1440 ))
+            if [ "$LATE" -gt 100 ]; then echo "晚了 $LATE 分鐘，跳過"; exit 0; fi
+          fi
           python -u scripts/update.py "$MODE"
           python -u ai/kfull.py . || echo "全市場 K 線快取失敗（不影響主資料）"
           pip install --quiet numpy scikit-learn || true

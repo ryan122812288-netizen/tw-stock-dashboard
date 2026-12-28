@@ -8,11 +8,16 @@ const cl=(x,a=1)=>Math.max(-a,Math.min(a,x));
 function codeOf(b){const s=b.querySelector('.qv-head h3 .mute,h3 .mute');return s?s.textContent.trim():null}
 function analogP5(b){for(const k of b.querySelectorAll('.kf[data-kf],.kf[data-kfus],.kf[data-kfus2]'))for(const d of k.querySelectorAll('.g>div')){const sp=d.querySelector('span');if(sp&&/^5 天後上漲/.test(sp.textContent)){const v=parseFloat(d.querySelector('b').textContent);if(isFinite(v))return v/100}}return null}
 function cone(b){for(const x of b.querySelectorAll('.qv-fc span')){const m=x.textContent.match(/68% 機率：\s*([\d.,]+)\s*–\s*([\d.,]+)/);if(m)return[+m[1].replace(/,/g,''),+m[2].replace(/,/g,'')]}return null}
+/* 收盤後「今天」已經結束，講的是下一個交易日 */
+function dayLab(us){try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:us?'America/New_York':'Asia/Taipei',hour:'2-digit',minute:'2-digit',weekday:'short',hour12:false}).formatToParts(new Date());const g=k=>p.find(x=>x.type===k).value;const m=(+g('hour')%24)*60+ +g('minute');return /Sat|Sun/.test(g('weekday'))||m>=(us?965:815)?'下個交易日':'今天'}catch(e){return '今天'}}
 function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+(v>=1000?Math.round(v).toLocaleString('en-US'):f(v,v<10?3:v<100?2:1));
   const V=window.AIINDIE&&AIINDIE(c);const p5=analogP5(b);const T=window.DTGET&&DTGET(c);
   /* 今天 */
   let today='—';if(T){const dir=T.pNow!=null?(T.pNow>=58?'收盤比現在高的機率 '+T.pNow+'%':T.pNow<=42?'收盤比現在低的機率 '+(100-T.pNow)+'%':'方向接近五五波'):(T.pUp>=58?'偏收紅（'+Math.round(T.pUp)+'%）':T.pUp<=42?'偏收黑（'+Math.round(100-T.pUp)+'%）':'方向接近五五波');
     today=`最高約 <b class="up">${P(T.pH)}</b>、最低約 <b class="dn">${P(T.pL)}</b>，收盤中間值約 ${P(T.pC)}；${dir}。<span class="s">（${esc(T.basis||'')}）</span>`}
+  /* ETF 等沒有當天模型的：用這檔近 60 天「開盤到最高／最低」的中間值估 */
+  if(!T){try{const r=window.__QV&&__QV.c===c&&__QV.r;if(r&&r.length>=30){const h=r.slice(-61,-1),md=a=>a.slice().sort((x,y)=>x-y)[a.length>>1];const live=!!(us?(window.USLIVE&&(USLIVE.intra||{}).phase==='盤中'):window.EX&&EX.liveQ&&EX.liveQ(c));const z=r[r.length-1],o=live?z[1]:z[4];const u=md(h.map(x=>x[2]/x[1]-1)),d=md(h.map(x=>x[3]/x[1]-1));
+    today=`最高約 <b class="up">${P(Math.max(o*(1+u),live?z[2]:0))}</b>、最低約 <b class="dn">${P(Math.min(o*(1+d),live?z[3]:1e9))}</b>；方向接近五五波。<span class="s">（用近 60 天的平常走法估：開盤後最高 +${f(u*100,1)}%、最低 ${f(d*100,1)}%${live?'，已超出的換成實際高低':'，假設平盤開'}）</span>`}}catch(e){}}
   /* 明天 */
   let tmr='';try{const O=window.OVDATA&&OVDATA();const M=O&&O[us?'us':'tw'];if(M&&M.s){const i=M.s.findIndex(r=>r.c===c);
     tmr=i>=0&&i<15?`在隔日沖名單第 <b>${i+1}</b> 名：預估明天開盤 <b class="${M.s[i].po>0?'up':'dn'}">${pf(M.s[i].po)}</b>，碰到 +${f(M.tgt,1)}% 的機率 ${Math.round(M.s[i].pt*100)}%（回測扣成本後沒有穩定優勢，要做就開盤賣）。`:'不在隔日沖名單裡：模型不覺得它明天特別容易開高。'}}catch(e){}
@@ -27,7 +32,7 @@ function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+
   return {L,html:`<div class="verdict" style="margin:10px 0;padding:12px 14px;border:3px solid var(--ink,#111);border-radius:12px">
   <b style="font-size:18px">🧭 綜合結論（以這裡為準）</b>
   <table style="width:100%;border-collapse:collapse;font-size:14.5px;margin-top:6px;line-height:1.55">
-   <tr style="border-bottom:1px solid var(--soft,#ddd)"><th style="text-align:left;width:5.5em;vertical-align:top;padding:5px 6px 5px 0">今天<br><span class="s">當沖</span></th><td style="padding:5px 0">${today}</td></tr>
+   <tr style="border-bottom:1px solid var(--soft,#ddd)"><th style="text-align:left;width:5.5em;vertical-align:top;padding:5px 6px 5px 0">${dayLab(us)}<br><span class="s">當沖</span></th><td style="padding:5px 0">${today}</td></tr>
    ${tmr?`<tr style="border-bottom:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">明天<br><span class="s">隔日沖</span></th><td style="padding:5px 0">${tmr}</td></tr>`:''}
    <tr><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">5–10 天<br><span class="s">波段</span></th><td style="padding:5px 0">${swing2}</td></tr>
    ${(()=>{const j=window.JUMP&&JUMP(c);return j?`<tr style="border-top:1px solid var(--soft,#ddd)"><th style="text-align:left;vertical-align:top;padding:5px 6px 5px 0">突然大動<br><span class="s">5 天內</span></th><td style="padding:5px 0">${j}</td></tr>`:''})()}
