@@ -53,7 +53,17 @@ def fetch_all(syms, rng, workers=6):
 def fix_volume(D, repo):
     """Yahoo 台股最近一兩天（偶爾整天）的成交量常常是 0，會讓所有「量能」都算錯。
     有交易所日資料（kcache，單位張）的日子用交易所的；整個市場都缺的日子用那檔前 20 天平均代替（等於當作量能正常）。"""
-    n = {"交易所": 0, "補平均": 0}
+    n = {"補整天": 0, "交易所": 0, "補平均": 0}
+    # Yahoo 常常隔一兩天才有台股最新的日 K：缺的日子直接用交易所資料接上（最新價不需要除權息調整），不然會拿舊價格當今天算
+    for f in sorted(glob.glob(os.path.join(repo, "data", "kcache", "*.json")))[-10:]:
+        d = int(os.path.basename(f)[:8])
+        K = json.load(open(f, encoding="utf-8"))
+        for c, rows in D.items():
+            r = K.get(c)
+            if r and r[3] and rows and rows[-1][0] < d:
+                q = r[3]
+                rows.append([d, r[0] or q, r[1] or q, r[2] or q, q, (r[4] or 0) * 1000])
+                n["補整天"] += 1
     for f in sorted(glob.glob(os.path.join(repo, "data", "kcache", "*.json"))):
         d = int(os.path.basename(f)[:8])
         K = json.load(open(f, encoding="utf-8"))
