@@ -15,8 +15,7 @@ function etNow(){const s=new Date().toLocaleString('en-US',{timeZone:'America/Ne
 window.USTRYAPPLY=tryApply;function tryApply(){const j=window.USLIVE,s0=session();if(j&&(s0==='live'||s0==='post')&&window.USAPPLY&&window.USD&&j.q&&(Date.now()-Date.parse(j.t.replace(' ','T')+'+08:00'))<20*60e3){try{USAPPLY(j)}catch(e){console.warn(e)}}}
 function session(){const e=etNow();const wk=e.wd>=1&&e.wd<=5;if(!wk)return'off';return e.hm<240?'night':e.hm<570?'pre':e.hm<960?'live':e.hm<1200?'post':'night'}
 window.USPULL=()=>pull();async function pull(){let j=null;
-  if(Date.now()>apiOff){try{j=window.GHFETCH?await GHFETCH(API):null;if(!window.GHFETCH){const r=await fetch(API,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-cache'});if(r.ok)j=await r.json()}}catch(e){if(e.rate)apiOff=Date.now()+900000}}
-  if(!j){try{j=await fetch(RAW+'?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}
+  j=await FRESH('live-us','us_live.json');
   if(!j){try{j=await fetch('data/us_live.json?t='+Date.now()).then(r=>r.ok?r.json():null)}catch(e){}}
   if(j&&j.intra){L=j;window.USLIVE=j}tryApply();try{window.EX&&EX.nightBoard&&EX.nightBoard()}catch(e){}render();strip();window.EX&&EX.sysStatus&&EX.sysStatus()}
 const stars=n=>`<span style="color:#d97706">${'★'.repeat(n||0)}${'☆'.repeat(5-(n||0))}</span>`;

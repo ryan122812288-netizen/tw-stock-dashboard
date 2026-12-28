@@ -15,6 +15,7 @@ function html(c){const us=/^[A-Z]/.test(c);const T=mins(us?'America/New_York':'A
   return `<div class="frB">🕒 ${on?'<b class="up">盤中，持續更新</b>':'<b>現在沒開盤，價格停在最後一筆是正常的</b>'}｜${X.join('｜')}<br><span class="s">收盤後才會更新的：${close.join('；')||'—'}。時間都是台灣時間。</span></div>`}
 function go(){const b=document.querySelector('.qv-wrap.on .qv-body');if(!b)return;const m=b.querySelector('.qv-head h3 .mute,h3 .mute');const c=m&&m.textContent.trim();if(!c||!/^([A-Z][A-Z.\-]*|\d{4,6}[A-Z]?)$/.test(c))return;const hd=b.querySelector('.qv-head');if(!hd)return;
   let h;try{h=html(c)}catch(e){console.warn('fresh',e);return}const o=b.querySelector('.frB');if(!(o&&o._h===h)){const t=document.createElement('div');t.innerHTML=h;const n=t.firstElementChild;n._h=h;o?o.replaceWith(n):hd.after(n)}
+  const f=b.querySelector('.frB'),v=b.querySelector('.verdict');if(f&&v&&(f.compareDocumentPosition(v)&2))v.before(f);
   /* 收盤時寫死的「自動摘要」跟即時數字會打架，內容上面的卡片都有，拿掉 */
   b.querySelectorAll('.note').forEach(e=>{if(/^(自動摘要|Claude 分析)：/.test(e.textContent.trim())){const i=e.textContent.indexOf('台灣相關供應鏈');const j=e.textContent.indexOf('利多利空與進出場');e.textContent=e.textContent.slice(i>=0?i:Math.max(j,0))}})}
 let tm=null;new MutationObserver(()=>{if(!document.querySelector('.qv-wrap.on'))return;clearTimeout(tm);tm=setTimeout(go,300)}).observe(document.body,{childList:true,subtree:true});

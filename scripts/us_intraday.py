@@ -234,6 +234,11 @@ def publish(obj, first):
         git("add", "us_ip.json")
     if os.path.exists(os.path.join(OUT, "us_sig_hist.json")):
         git("add", "us_sig_hist.json")
+    try:
+        import slots
+        slots.spread(OUT, ["us_live.json", "us_ip.json"], git)
+    except Exception as e:  # noqa: BLE001
+        print("slots", e)
     git("commit", "-q", *([] if first else ["--amend"]), "-m", "us live")
     r = git("push", "-q", "-f", "origin", "live-us")
     print("push", "ok" if r.returncode == 0 else r.stderr[-200:])

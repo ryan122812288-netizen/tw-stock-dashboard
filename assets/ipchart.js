@@ -9,7 +9,7 @@ const pf=v=>(v>=0?'+':'')+v.toFixed(2)+'%';
 const px=p=>p==null?'—':(+p).toFixed(p<10?2:p<1000?2:0);
 async function loadPre(){if(Date.now()-preT<36e5)return;preT=Date.now();await Promise.all(['tw','us'].map(async m=>{try{const r=await fetch(RAW+'ipath/pre_'+m+'.json?t='+Math.floor(Date.now()/36e5));if(r.ok)PRE[m]=await r.json()}catch(e){}}))}
 async function load(force){await loadPre();if(!force&&Date.now()-last<90e3)return;last=Date.now();
-  await Promise.all([['tw','live/tw_ip.json'],['us','live-us/us_ip.json']].map(async([m,f])=>{try{const r=await fetch(RAW+f+'?t='+Date.now());if(r.ok)IP[m]=await r.json()}catch(e){}}))}
+  await Promise.all([['tw','live','tw_ip.json'],['us','live-us','us_ip.json']].map(async([m,b,f])=>{const j=await FRESH(b,f);if(j&&j.s)IP[m]=j}))}
 function get(c){const m=isUS(c)?'us':'tw';const J=IP[m];if(!J||!J.s||!J.s[c])return null;return{m,J,f:J.s[c]}}
 const todayOf=m=>{const t=new Date(t0Of(m)*1000);return t.toISOString().slice(0,10)};
 const isDST=()=>{try{return /EDT/.test(new Date().toLocaleString('en-US',{timeZone:'America/New_York',timeZoneName:'short'}))}catch(e){return false}};
@@ -65,5 +65,5 @@ function draw(el){const c=el.dataset.ip;const box=el.querySelector('.ipc');if(!b
   ch.timeScale().fitContent()}
 window.IPGET=c=>get(c);window.IPTODAY=m=>todayOf(m);window.IPHM=(m,k)=>hm(m,k);window.IPDRAW=root=>{(root||document).querySelectorAll('.ipcard[data-ip]').forEach(draw)};
 async function refresh(){await load(true);document.querySelectorAll('.ipcard[data-ip]').forEach(el=>{const h=window.IPHTML(el.dataset.ip);const t=document.createElement('div');t.innerHTML=h;const n=t.firstElementChild;el.replaceWith(n);draw(n)})}
-window.IPLOAD=load;load(true);setInterval(()=>{if(!document.hidden)refresh()},120000);
+window.IPLOAD=load;load(true);setTimeout(()=>refresh(),12000);setInterval(()=>{if(!document.hidden)refresh()},60000);
 })();
