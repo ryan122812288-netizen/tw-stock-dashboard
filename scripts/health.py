@@ -75,6 +75,9 @@ def check(now=None):
         a = ((A.get(m) or {}).get("asof") or "")[:10]
         bad = late and a < base
         out.append((nm, "bad" if bad else "ok", a, ("alpha.yml", {"markets": m}) if bad else None))
+    L = load("ledger", "sum.json")
+    t = tms((L or {}).get("t") or "")
+    add("預測帳本", t, 80 * 60, True, ("ledger.yml", {"markets": "tw,us"}))
     return out
 
 

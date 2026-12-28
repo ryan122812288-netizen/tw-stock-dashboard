@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 240
     env:
       TZ: Asia/Taipei
     steps:
@@ -36,6 +36,12 @@ jobs:
           curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/alpha/alpha.json" -o /tmp/alpha/alpha.json || true
       - name: 下載 10 年日 K
         run: python -u ai/alpha_hist.py . /tmp/hist 10
+      - name: 籌碼、營收歷史（flow 分支）＋補最近幾天
+        if: contains(github.event.inputs.markets || 'tw,us', 'tw')
+        run: |
+          git clone -q --depth 1 -b flow "https://github.com/${{ github.repository }}" /tmp/flow && rm -rf /tmp/flow/.git || true
+          N=$(ls /tmp/flow/flow_*.npz 2>/dev/null | wc -l)
+          if [ "$N" -ge 8 ]; then python -u ai/flow_hist.py /tmp/flow 6 || true; echo "ALPHA_FLOW=/tmp/flow" >> "$GITHUB_ENV"; else echo "籌碼歷史還沒收集完（$N 年），先用原版"; fi
       - name: 訓練＋滾動回測＋今天的分數
         run: python -u ai/alpha.py /tmp/hist /tmp/alpha/alpha.json "${{ github.event.inputs.markets || 'tw,us' }}"
       - name: 大變動預警（突然大漲大跌能不能提前看出來）

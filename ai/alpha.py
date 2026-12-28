@@ -356,7 +356,7 @@ def index_model(idx, main, extra):
     return out
 
 
-def run_market(path, mk, idx):
+def run_market(path, mk, idx, prev=None):
     O, H, L, C, V, ok, names = load(path, *((10, 3e7) if mk == "tw" else (5, 2e7)))
     log(mk, "資料", C.shape, str(C.index[0].date()), "→", str(C.index[-1].date()), "可交易平均", int(ok.sum(1).tail(250).mean()))
     fn, X, Y = feats(O, H, L, C, V)
@@ -375,15 +375,35 @@ def run_market(path, mk, idx):
         mi = index_model(idx, "^TWII" if mk == "tw" else "^GSPC", ["^GSPC", "^SOX", "^VIX", "TWD=X"] if mk == "tw" else ["^IXIC", "^SOX", "^VIX"])
     except Exception as e:  # noqa: BLE001
         log("大盤模型失敗", e); mi = {}
-    cmp_ = {}
-    if extra and os.environ.get("ALPHA_COMPARE"):       # 同一段樣本外：不加籌碼營收的版本，拿來比較
-        b, _, _ = evaluate(days, X[:, :, :-extra], Y, okn, fn[:-extra])
-        cmp_ = {h: {k: v for k, v in b[h].items()} for h in b}
-    res, cal, fac = evaluate(days, X, Y, okn, fn)
+    # 加了籌碼、營收的新版 vs 原本只看價量的版本：同一段樣本外比，新版明顯比較準才採用（IC 多 0.003 以上、統計上可靠、每年大多是正的）
+    pick, cmp_ = None, {}
+    if extra:
+        full = (prev or {}).get("pick")
+        need = os.environ.get("ALPHA_COMPARE") or not full or time.time() - full.get("at", 0) > 27 * 86400     # 大約每個月重新比一次
+        if need:
+            nb = X.shape[2] - extra
+            b = evaluate(days, X[:, :, :nb], Y, okn, fn[:nb])
+            a = evaluate(days, X, Y, okn, fn)
+            x, y = a[0]["5"], b[0]["5"]
+            ys = [v["ic"] > 0 for v in x["years"].values()]
+            win = x["ic"] >= y["ic"] + 0.003 and x["ic_t"] >= 2 and sum(ys) >= len(ys) - 1
+            pick = {"flow": bool(win), "at": int(time.time()), "new": {k: v for k, v in x.items()}, "old": {k: v for k, v in y.items()}, "new10": a[0]["10"], "old10": b[0]["10"], "extra": extra, "nf": len(fn)}
+            log("新版 IC", x["ic"], "t", x["ic_t"], "｜原版 IC", y["ic"], "t", y["ic_t"], "→", "採用新版" if win else "維持原版")
+            res, cal, fac = a if win else b
+        else:
+            pick = full
+        if not pick["flow"]:
+            nb = X.shape[2] - extra
+            X, fn = X[:, :, :nb], fn[:nb]
+        if not need:
+            res, cal, fac = evaluate(days, X, Y, okn, fn)
+    else:
+        pick = (prev or {}).get("pick")
+        res, cal, fac = evaluate(days, X, Y, okn, fn)
     S, asof = final_scores(days, X, Y, okn, C.columns.to_numpy(), cal)
     for c in S:
         S[c]["n"] = str(names.get(c, c))
-    return {"asof": asof, "n": len(S), "bt": res, "cal": cal, "factors": fac, "mkt": mi, "s": S, "nf": len(fn), "extra": extra, **({"cmp": cmp_} if cmp_ else {})}
+    return {"asof": asof, "n": len(S), "bt": res, "cal": cal, "factors": fac, "mkt": mi, "s": S, "nf": len(fn), **({"pick": pick} if pick else {})}
 
 
 if __name__ == "__main__":
@@ -402,7 +422,7 @@ if __name__ == "__main__":
         p = os.path.join(hd, f"hist_{mk}.npz")
         if os.path.exists(p):
             try:
-                R[mk] = run_market(p, mk, idx)
+                R[mk] = run_market(p, mk, idx, R.get(mk))
             except Exception as e:  # noqa: BLE001
                 import traceback; traceback.print_exc()
                 log(mk, "失敗", e)

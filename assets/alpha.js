@@ -26,10 +26,11 @@ function html(){const M=AD&&AD.tw;if(!M||!M.s)return '';const B=M.bt['5'],B10=M.
   const th=`<thead><tr style="text-align:left;opacity:.75"><th>#</th><th>股票</th><th style="text-align:right">強弱排名</th><th style="text-align:right">5 天贏過一半股票</th><th style="text-align:right">5 天後上漲</th><th style="text-align:right">10 天後上漲</th></tr></thead>`;
   return `<section class="band sep" id="twAlpha" data-jump="📈 10 年模型" style="border:3px solid #0ea5e9;border-radius:12px;padding:12px 14px;margin:10px 0">
   <h2 style="margin:0">📈 10 年方向模型：接下來 5 天比較可能比大盤強的（台股）</h2>
-  <p class="s" style="margin:4px 0">每天把成交值夠大的約 ${M.n} 檔台股，用 49 個特徵（動能、反轉、波動、量能、位置、一年高點、K 棒、大盤狀態）一起算、全部排名。模型用 10 年日 K 練，${esc(M.asof)} 收盤資料。</p>
+  <p class="s" style="margin:4px 0">每天把成交值夠大的約 ${M.n} 檔台股，用 ${M.nf||49} 個特徵（動能、反轉、波動、量能、位置、一年高點、K 棒、大盤狀態${M.pick&&M.pick.flow?'、<b>外資投信自營買賣超、月營收、本益比</b>':''}）一起算、全部排名。模型用 10 年日 K 練，${esc(M.asof)} 收盤資料。</p>
   <div class="pc mid" style="padding:10px 12px;margin:6px 0;font-size:14px;line-height:1.6"><b>老實的回測成績</b>（${esc(B.from)}～${esc(B.to)}，${B.days} 個交易日，每一天都只用「當時以前」的資料重新練、從沒看過答案）：<br>
   5 天：預測和實際強弱的相關（IC）平均 <b>${f(B.ic,3)}</b>，${pc(B.ic_pos)} 的日子是對的方向，統計 t=${f(B.ic_t,1)}（2 以上才算可靠 ✅）；${Object.entries(B.years||{}).filter(([y])=>+y>=2023).every(([y,v])=>v.ic>0)?'每年都是正的':'⚠️ 有的年份是負的'}（${yrs(B)}）。
   排第一級（前 10%）的股票 5 天後上漲比例 <b>${pc(B.top_up)}</b>，最後 10% 只有 ${pc(B.bot_up)}（全部平均 ${pc(B.all_up)}）。<br>
+  ${M.pick&&M.pick.new?`<b>新舊版同場比較</b>：加了法人買賣超、營收、本益比的新版 IC ${f(M.pick.new.ic,3)}，只看價量的舊版 IC ${f(M.pick.old.ic,3)} → ${M.pick.flow?'新版比較準，已經換上 ✅':'新版沒有比較準，所以維持舊版'}（每個月重新比一次）。<br>`:''}
   10 天：IC ${f(B10.ic,3)}、t=${f(B10.ic_t,1)}（比 5 天弱，還不夠可靠）。<br>
   <b>這代表什麼</b>：模型確實能把「比較可能強」和「比較可能弱」分開，但差距不大（前後 10% 每 5 天只差約 ${f(B.spread,2)}%，比一買一賣成本約 0.6% 還小），所以拿來<u>挑股票、避開弱的</u>有用，單靠它短線進出會被成本吃掉。美股同樣方法回測<b>沒有效果</b>，所以美股不列入。</div>
   ${mktLine('tw')?`<p style="font-size:14px;margin:6px 0">🌐 ${mktLine('tw')}。</p>`:''}
