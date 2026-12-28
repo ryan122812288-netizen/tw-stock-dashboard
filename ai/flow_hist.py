@@ -45,6 +45,9 @@ def trading_days():
     r = j["chart"]["result"][0]
     off = r["meta"]["gmtoffset"]
     ds = sorted({time.strftime("%Y%m%d", time.gmtime(t + off)) for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]) if c})
+    # Yahoo 指數偶爾缺最近一兩天，用網站自己的日 K 日期補
+    k = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "kcache", "*.json")
+    ds = sorted(set(ds) | {os.path.basename(f)[:8] for f in glob.glob(k)})
     now = datetime.now(TWT)
     if now.hour < 17:   # 今天的法人資料下午才公布
         ds = [d for d in ds if d < now.strftime("%Y%m%d")]
