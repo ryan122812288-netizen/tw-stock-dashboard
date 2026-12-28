@@ -25,7 +25,7 @@ const css=`#updBar{position:fixed;left:10px;bottom:12px;z-index:9998;font-size:1
 #updBar .pnl b{font-size:14px}#updBar .row{margin:6px 0}#updBar .mu{opacity:.75;font-size:12px}
 #updBar .bt{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}#updBar button{padding:8px 10px;border-radius:8px;border:2px solid var(--line,#111);background:var(--bg,#fff);color:inherit;font-weight:700;font-size:13px;cursor:pointer}
 #updBar button.on{background:#16a34a;color:#fff;border-color:#16a34a}#updBar .spin{display:inline-block;animation:updSp 1s linear infinite}@keyframes updSp{to{transform:rotate(360deg)}}`;
-const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+const st=document.createElement('style');st.textContent=css+'@media(max-width:600px){#aiFab{display:none!important}#updBar .pill{padding:5px 9px;font-size:12px}#updBar .pill .lg{display:none}}';document.head.appendChild(st);
 const box=document.createElement('div');box.id='updBar';document.body.appendChild(box);
 /* 🩺 後台自動巡邏（scripts/health.py，每 10 分鐘） */
 let HL=null;const pullHL=()=>fetch('https://raw.githubusercontent.com/ryan122812288-netizen/tw-stock-dashboard/health/health.json?t='+Math.floor(Date.now()/3e5)).then(r=>r.ok?r.json():null).then(j=>{if(j)HL=j}).catch(()=>{});pullHL();setInterval(pullHL,3e5);
@@ -34,7 +34,7 @@ function health(){if(!HL)return '';const bad=(HL.rows||[]).filter(r=>r[1]==='bad
   return `<div class="row">🩺 <b>自動巡邏</b>（${E(String(HL.t).slice(5))}）：${bad.length?`<span style="color:#d97706">${bad.map(r=>E(r[0])+'（停在 '+E(r[2])+'）').join('、')} 過期，會自動重跑</span>`:'全部資料都在該有的時間內 ✅'}<div class="mu">每 10 分鐘檢查一次，過期就自動重跑${la?`；最近一次修復：${E(String(la[0]).slice(5))} ${E(la[1])}`:''}</div></div>`}
 function render(){const U=usState(),T=twState();const isUS=location.hash==='#us';const M=isUS?U:T;
   const t=M.t;const lt=isFinite(t)?new Date(t):null;
-  const pill=`<div class="pill" data-ub="tg">${busy?'<span class="spin">🔄</span>':M.dot} ${isUS?'美股':'台股'}資料 ${lt?hms(lt):'—'}${lt?`（${ago(Date.now()-t)}）`:''}${auto?' · 自動':' · 手動'}</div>`;
+  const pill=`<div class="pill" data-ub="tg">${busy?'<span class="spin">🔄</span>':M.dot} ${isUS?'美股':'台股'}資料 ${lt?hms(lt):'—'}${lt?`（${ago(Date.now()-t)}）`:''}<span class="lg">${auto?' · 自動':' · 手動'}</span></div>`;
   let pnl='';if(open){const us=U.j,uq=us&&us.q&&(us.q['^GSPC']||us.q.SPY);const ix=T.j&&T.j.ix;
     pnl=`<div class="pnl"><b>資料更新狀態</b>
     <div class="row">${T.dot} <b>台股</b>：最後抓到 ${isFinite(T.t)?hms(new Date(T.t))+'（'+ago(Date.now()-T.t)+'）':'—'}${ix&&ix.p?`｜加權 ${ix.p.toFixed(0)}（${((ix.p/ix.y-1)*100).toFixed(2)}%）`:''}<div class="mu">${T.msg}</div></div>
