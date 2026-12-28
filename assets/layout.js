@@ -7,7 +7,7 @@ const ORDER={twView:['@HEADER','alertsSec','twNews','twMoves','twJump','twRadar'
 const FOLD=['usSig','track','glossary','regime','rank','u_rank'];  // 預設收起來（點標題打開）
 const css=['#twView,#usView{display:flex;flex-direction:column}#twView>*,#usView>*{order:60}',
   HIDE.map(i=>'#'+i).join(',')+'{display:none!important}',
-  '#regime .aibox{display:none!important}',
+  '#regime .aibox{display:none!important}','.jump{display:none!important}',
   '.lyFold>:not(h2):not(.lyKeep):not(.secthead){display:none!important}.lyFold>.secthead>:not(h2){display:none!important}.lyFoldable>h2,.lyFoldable>.secthead>h2{cursor:pointer}.lyFoldable>h2::after,.lyFoldable>.secthead>h2::after{content:"  ▾ 收起";font-size:13px;font-weight:600;opacity:.6}.lyFold>h2::after,.lyFold>.secthead>h2::after{content:"  ▸ 點我打開"!important}'];
 Object.entries(ORDER).forEach(([v,L])=>L.forEach((id,i)=>{const o=(i+1)*2;if(id==='@HEADER')css.push(`#${v}>header{order:0!important}`);else if(id==='@FOOTER')css.push(`#${v}>footer{order:999!important}`);
   else if(!id.startsWith('@'))css.push(`#${v}>#${id}{order:${o}!important}`);else css.push(`#${v}>[data-ly="${id.slice(1)}"]{order:${o}!important}`)}));
