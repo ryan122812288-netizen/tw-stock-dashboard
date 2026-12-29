@@ -1,0 +1,35 @@
+name: 尾盤隔日沖模型（10 年資料）
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ovpro
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy pandas scikit-learn lightgbm
+      - name: 上一版＋今天尾盤名單
+        run: |
+          mkdir -p /tmp/ovm; B="https://raw.githubusercontent.com/${{ github.repository }}"
+          curl -sfL "$B/ovm/meta.json" -o /tmp/ovm/meta.json || true
+          curl -sfL "$B/ovm/log.json" -o /tmp/ovm/log.json || true
+          curl -sfL "$B/live/pre.json" -o /tmp/ovm/pre.json || rm -f /tmp/ovm/pre.json
+      - run: python -u ai/alpha_hist.py . /tmp/hist 10
+      - run: python -u -W ignore ai/ovpro.py train /tmp/hist /tmp/ovm
+      - name: 放到 ovm 分支
+        run: |
+          cd /tmp/ovm; rm -f pre.json; git init -q -b ovm; git add .
+          git -c user.name=ai-analyst -c user.email=ai@local commit -qm "尾盤隔日沖模型 $(date +%F)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ovm:ovm

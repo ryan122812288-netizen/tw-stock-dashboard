@@ -407,9 +407,11 @@ def publish(obj, first):
     git("add", "live.json")
     if os.path.exists(os.path.join(OUT, "tw_ip.json")):
         git("add", "tw_ip.json")
+    if os.path.exists(os.path.join(OUT, "pre.json")):
+        git("add", "pre.json")
     try:
         import slots
-        slots.spread(OUT, ["live.json", "tw_ip.json"], git)
+        slots.spread(OUT, ["live.json", "tw_ip.json", "pre.json"], git)
     except Exception as e:  # noqa: BLE001
         print("slots", e)
     if first:
@@ -418,6 +420,37 @@ def publish(obj, first):
         git("commit", "-q", "--amend", "-m", "live")
     r = git("push", "-q", "-f", "origin", "live")
     print("push", "ok" if r.returncode == 0 else r.stderr[-200:])
+
+
+def preclose():
+    """13:06、13:12、13:18 各算一次「尾盤隔日沖」名單（ai/ovpro.py），13:12 那次推播"""
+    import shutil
+    root, d, done, b = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."), "/tmp/ovm", set(), 0
+    while True:
+        t = U.now_tw(); m = t.hour * 60 + t.minute
+        if m > 808 or t.weekday() >= 5:
+            return
+        if m >= 780 and not os.path.exists(d + "/meta.json") and b < 5:
+            b += 1
+            subprocess.run(["git", "clone", "-q", "--depth", "1", "-b", "ovm", f"https://github.com/{REPO}", d], capture_output=True, timeout=120)
+        for k in (786, 792, 798):
+            if k <= m < k + 6 and k not in done and os.path.exists(d + "/meta.json"):
+                done.add(k)
+                try:
+                    shutil.copyfile(os.path.join(OUT, "live.json"), "/tmp/pre_live.json")
+                    r = subprocess.run([sys.executable, "-W", "ignore", os.path.join(root, "ai", "ovpro.py"), "live", d, "/tmp/pre_live.json", "/tmp/pre.json"], capture_output=True, text=True, timeout=240)
+                    print("尾盤名單", r.stdout[-400:], r.stderr[-300:])
+                    if r.returncode == 0:
+                        shutil.copyfile("/tmp/pre.json", os.path.join(OUT, "pre.json.tmp")); os.replace(os.path.join(OUT, "pre.json.tmp"), os.path.join(OUT, "pre.json"))
+                        if k >= 792 and "push" not in done and U.CFG.get("ntfy"):
+                            done.add("push")
+                            import extra_data as X
+                            j = json.load(open("/tmp/pre.json", encoding="utf-8")); L = (j["bt"].get("lvl") or [])[j["lv"]]
+                            X.push(U.CFG["ntfy"], "🌙 尾盤隔日沖名單（13:25 前）", "\n".join(f"{i + 1}. {x['n']} {x['c']}　現價 {x['p']}　今天 {x['r1']:+.1f}%" for i, x in enumerate(j["s"][:5]))
+                                   + (f"\n今天這種強度，過去前 5 名扣成本平均 {L[3]:+.2f}%、{L[4]}% 賺錢" if L[3] is not None else "") + "\n做法是明天開盤就賣。遇到突發大跌，一天可能賠 10%，不要重壓。不是買賣建議。", "crescent_moon", U.CFG.get("site"))
+                except Exception as e:  # noqa: BLE001
+                    print("  ! 尾盤名單", type(e).__name__, str(e)[:200])
+        time.sleep(10)
 
 
 def main():
@@ -435,6 +468,8 @@ def main():
         ext = []
     prio = [c for c in dict.fromkeys((U.CFG.get("fast") or ["2303", "9933", "4927"]) + (D.get("watch") or []) + (U.CFG.get("watch") or [])) if c][:25]
     PM = Pump(prio, codes, ext)
+    if not once:
+        threading.Thread(target=preclose, daemon=True).start()
     cyc, tick_at = 0, 0
     for _ in range(45):      # 等第一輪大致抓到
         if len(PM.q) >= len(codes) * .6:
