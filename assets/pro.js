@@ -117,7 +117,7 @@ const GL={
 '出貨':['籌碼','主力或大戶趁股價高的時候把股票賣給散戶。',''],
 '洗盤':['籌碼','主力故意把股價壓低或震盪，嚇走意志不堅的散戶，之後再拉抬。','']
 };
-const TERMS=Object.keys(GL).sort((a,b)=>b.length-a.length);
+window.GLOSSARY=GL;const TERMS=Object.keys(GL).sort((a,b)=>b.length-a.length);
 const RE=new RegExp(TERMS.map(t=>t.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&')).join('|'),'g');
 PRO.GL=GL;
 

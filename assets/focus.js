@@ -43,6 +43,7 @@ let PK={};function picks(m){const k=m+Math.floor(Date.now()/3e5)+((window.LEDGER
   const ok=up.filter(x=>{const r=AIROWS(x.c);if(!r)return false;const a=r[r.length-1],b=r[r.length-2];const d1=a[4]/b[4]-1;if(!us(m)&&d1>.092)return false;if(d1<-(us(m)?.06:.065))return false;/* 漲停買不到；剛大跌的不列為條件好 */const j=jump(m,x.c);if(j&&j[4]>=(us(m)?20:28))return false;return news(m,x.c).filter(z=>z[2]<0).length<=news(m,x.c).filter(z=>z[2]>0).length+2});
   return PK[m]={k,up:ok.slice(0,5),dn:dn.slice(0,5),n:C.length}}
 const whyOf=x=>x.W.parts.map(esc).join('；');
+window.FOCUSD={picks,events,market,watch,name,quote,lv,news,jump};
 function record(m){const L=window.LEDGER&&LEDGER();const M=L&&L.m&&L.m[m];if(!M)return '';const t=M.T||{};const a=t.ind5,b=t.alp5;const f=x=>x&&x.days?`${esc(x.n)} ${x.days} 天、平均猜對 ${(x.hit*100).toFixed(0)}%`:null;const s=[f(a),f(b)].filter(Boolean);return s.length?`上線後真實成績：${s.join('；')}（<a href="#${m}Ledger" data-goto="${m}Ledger">看全部</a>）。`:''}
 function html(m){const mk=market(m),ev=events(m),W=watch(m).slice(0,12),pk=picks(m);if(!mk.length&&!pk)return '';const A=window.ALPHADATA&&ALPHADATA();const weak=us(m);
   return `<section class="band sep fcS" id="${m}Focus" data-jump="⭐ 今天重點"><h2 style="margin:0">⭐ 今天重點：看這裡就好（${us(m)?'美股':'台股'}）</h2><p class="s" style="margin:2px 0">系統每 5 分鐘把大盤、消息、所有模型整理成這一頁，點股票名字看細節。</p>

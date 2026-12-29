@@ -251,7 +251,7 @@ function sysText(){const n=new Date();const tr=track();
 6. 使用者提到持股、成本、習慣、偏好等之後用得到的事，呼叫 remember 記下來。
 7. 不下買賣命令，用「如果…可以考慮…，停損…」的條件說法，附風險提醒。資料不是最新的時候要提醒。`}
 async function ask(text,ctxCode){text=(text||'').trim();if(!text||busy)return;openPanel('chat');S=S||await samp();
-  if(!S){if(window.LOCALAI){busy=true;try{$('aiOff').hidden=true}catch(e){}add('ai-u',text);try{await loadIndie();await loadKall()}catch(e){}const b=add('ai-a');try{b.innerHTML=await LOCALAI(text,ctxCode)}catch(e){b.textContent='分析時出錯：'+e.message}busy=false;return}offline();return}
+  if(!S){if(window.LOCALAI){busy=true;try{$('aiOff').hidden=true}catch(e){}add('ai-u',text);try{await loadIndie();await loadKall()}catch(e){}const b=add('ai-a','整理資料中…');try{b.innerHTML=await LOCALAI(text,ctxCode);b.scrollIntoView({block:'start',behavior:'smooth'})}catch(e){b.textContent='分析時出錯：'+e.message}busy=false;return}offline();return}
   await loadKall();
   busy=true;$('aiSend').disabled=true;add('ai-u',text);const codes=ctxCode?[ctxCode]:findCodes(text);const imgs=[];let canImg=false;try{canImg=!!(await S.limits()).images}catch(e){}
   for(const c of codes){const ch=chartCard(c,null);if(canImg&&ch){await new Promise(r=>setTimeout(r,300));const b=await shot(ch);if(b)imgs.push(b)}}
@@ -267,7 +267,7 @@ async function saveChat(){HIST=HIST.slice(-40);try{localStorage.setItem('ai-chat
   if(DB)try{await DB.doc('data/users/'+UID+'/lists/chat/main').set({h:HIST.map(m=>({r:m.r,t:m.t.slice(0,6000)})),ts:Date.now()})}catch(e){}}
 async function loadChat(){try{HIST=JSON.parse(localStorage.getItem('ai-chat-v2')||'[]')}catch(e){}
   if(DB)try{const s=await DB.doc('data/users/'+UID+'/lists/chat/main').get();if(s.exists&&!s.metadata?.fromCache){const h=s.data().h||[];if(h.length>=HIST.length)HIST=h.map(x=>({...x}))}}catch(e){}}
-function offline(){$('aiOff').hidden=false;if(window.LOCALAI){$('aiOff').innerHTML='🤖 這裡由<b>網站內建分析師</b>回答，不用 Claude、不耗用量、隨時可用：直接打「聯電怎麼看」「NVDA 可以買嗎」「現在美股當沖買哪個」「大盤怎樣」。想要更深入的文字分析，可以<a href="'+ART+'" target="_blank" rel="noopener">在 Claude 打開</a>。';return}$('aiOff').innerHTML=`要和 AI 對話，請在 Claude 裡打開這個網站：<a href="${ART}" target="_blank" rel="noopener">在 Claude 打開 AI 分析師 ↗</a>。這裡還是可以看 K 線相似型態預測和本週走勢。`}
+function offline(){$('aiOff').hidden=false;if(window.LOCALAI){$('aiOff').innerHTML='🤖 直接打字問就可以，像平常講話一樣，例如「聯電怎麼看」「台積電跟聯電哪個好」。不用 Claude，隨時可用。';return}$('aiOff').innerHTML=`要和 AI 對話，請在 Claude 裡打開這個網站：<a href="${ART}" target="_blank" rel="noopener">在 Claude 打開 AI 分析師 ↗</a>。這裡還是可以看 K 線相似型態預測和本週走勢。`}
 
 /* ---------- 面板 ---------- */
 
