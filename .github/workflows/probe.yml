@@ -1,0 +1,15 @@
+name: probe
+on: {push: {branches: [probe]}}
+permissions: {contents: read}
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy: {fail-fast: false, matrix: {m: [tw, us]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --quiet numpy pandas scikit-learn lightgbm
+      - run: python -u ai/alpha_hist.py . /tmp/hist 10
+      - run: python -u -W ignore ai/on_lab.py /tmp/hist /tmp/o.json ${{ matrix.m }}
