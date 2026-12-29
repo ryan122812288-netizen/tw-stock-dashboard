@@ -36,7 +36,7 @@ function html(){const M=AD&&AD.tw;if(!M||!M.s)return '';const B=M.bt['5'],B10=M.
   排第一級（前 10%）的股票 5 天後上漲比例 <b>${pc(B.top_up)}</b>，最後 10% 只有 ${pc(B.bot_up)}（全部平均 ${pc(B.all_up)}）。<br>
   ${cmpT(M)}
   10 天：IC ${f(B10.ic,3)}、t=${f(B10.ic_t,1)}（比 5 天弱一點）。<br>
-  <b>這代表什麼</b>：模型確實能把「比較可能強」和「比較可能弱」分開，但差距不大（前後 10% 每 5 天只差約 ${f(B.spread,2)}%，比一買一賣成本約 0.6% 還小），所以拿來<u>挑股票、避開弱的</u>有用，單靠它短線進出會被成本吃掉。美股同樣方法回測<b>沒有效果</b>，所以美股不列入。</div>
+  <b>這代表什麼</b>：模型確實能把「比較可能強」和「比較可能弱」分開，但差距不大（前後 10% 每 5 天只差約 ${f(B.spread,2)}%，${B.spread<.6?'比一買一賣成本約 0.6% 還小':'跟一買一賣成本約 0.6% 差不多'}；而且台股沒辦法輕鬆放空最弱的，只買最強 10% 平均只多 ${f(B.top_ex,2)}%），所以拿來<u>挑股票、避開弱的</u>有用，單靠它短線進出會被成本吃掉。美股同樣方法回測<b>沒有效果</b>，所以美股不列入。</div>
   ${mktLine('tw')?`<p style="font-size:14px;margin:6px 0">🌐 ${mktLine('tw')}。</p>`:''}
   <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">${th}<tbody>${top.map(row).join('')}</tbody></table></div>
   <details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">⚠️ 模型覺得接下來 5 天最可能比大盤弱的 10 檔（手上有的要小心）</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">${th}<tbody>${bot.map(row).join('')}</tbody></table></div></details>
