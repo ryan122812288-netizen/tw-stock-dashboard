@@ -2,8 +2,8 @@
    用 CSS order 排，不管各區塊是什麼時候插進來的都會在對的位置。 */
 (function(){
 const HIDE=['aiSurge','aiQuickTW','aiRank','dtTW','pro','intra','aiRegTW','aiQuickUS','dtUS','u_watch','u_picks','u_plan','aiRegUS'];
-const ORDER={twView:['@HEADER','twFocus','twLab','alertsSec','twNews','twMoves','twJump','twRadar','chop','twOv','twAlpha','twTheory','twLedger','track','aiSurge','watch','port','picks','regime','pre','market','heat','us','aiWeek','rank','@tops','news','jSectw','glossary','@FOOTER'],
-  usView:['@HEADER','usFocus','usLab','u_alertsSec','usNews','usMoves','usJump','usRadar','usSig','u_chop','usOv','usGuru','usTheory','usLedger','usWatch','aiUSPlan','u_heat','@index','u_rank','u_news','jSecus','@FOOTER']};
+const ORDER={twView:['@HEADER','twFocus','twFlash','twLab','alertsSec','twNews','twMoves','twJump','twRadar','chop','twOv','twAlpha','twTheory','twLedger','track','aiSurge','watch','port','picks','regime','pre','market','heat','us','aiWeek','rank','@tops','news','jSectw','glossary','@FOOTER'],
+  usView:['@HEADER','usFocus','usFlash','usLab','u_alertsSec','usNews','usMoves','usJump','usRadar','usSig','u_chop','usOv','usGuru','usTheory','usLedger','usWatch','aiUSPlan','u_heat','@index','u_rank','u_news','jSecus','@FOOTER']};
 const FOLD=['usSig','track','glossary','regime','rank','u_rank'];  // 預設收起來（點標題打開）
 const css=['#twView,#usView{display:flex;flex-direction:column}#twView>*,#usView>*{order:60}',
   HIDE.map(i=>'#'+i).join(',')+'{display:none!important}',
