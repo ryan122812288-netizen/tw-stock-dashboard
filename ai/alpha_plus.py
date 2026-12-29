@@ -114,3 +114,56 @@ def feats2(O, H, L, C, V, ind=None, fd=None):
         F["ftcorr"] = r1.rolling(40, min_periods=30).corr(fo / (vol + 1))                                          # 股價跟外資多同步
     names = list(F)
     return names, np.stack([F[k].rank(axis=1, pct=True).to_numpy(np.float32) for k in names], -1)
+
+
+def chip_feats(cd, C, V):
+    """融資融券＋借券（ai/chip_hist.py）。當晚 9 點後才公布，所以一律晚一天才用。"""
+    import glob
+    G = [pd.DataFrame(np.nan, index=C.index, columns=C.columns, dtype=np.float32) for _ in range(8)]
+    for f in sorted(glob.glob(os.path.join(cd, "chip_*.npz"))):
+        z = np.load(f); ix = pd.to_datetime(z["days"].astype(str))
+        for i in range(8):
+            d = pd.DataFrame(z["N"][i], index=ix, columns=z["codes"].astype(str)).reindex(columns=C.columns)
+            d = d.loc[d.index.isin(C.index)]; G[i].loc[d.index] = d.to_numpy(np.float32)
+    mb, bu, se, sb, lim, dt, lb, ls = (x.shift(1).ffill(limit=3) for x in G)
+    v = (V / 1000).shift(1); v20 = v.rolling(20, min_periods=15).mean() + 1
+    r5 = C.shift(1) / C.shift(6) - 1
+    F = {"mg_use": mb / (lim + 1), "mg_v": mb / v20, "sh_mg": sb / (mb + 1), "dt_v": dt / (v + 1), "dt20": dt.rolling(20, min_periods=14).sum() / (v.rolling(20, min_periods=14).sum() + 1),
+         "lb_v": lb / v20, "ls5": ls.rolling(5, min_periods=3).sum() / (v.rolling(5).sum() + 1), "ls20": ls.rolling(20, min_periods=14).sum() / (v.rolling(20).sum() + 1)}
+    for k in (1, 5, 20):
+        F[f"mgc{k}"] = (mb - mb.shift(k)) / (v20 * k ** .5); F[f"lbc{k}"] = (lb - lb.shift(k)) / (v20 * k ** .5)
+    F["shc5"] = (sb - sb.shift(5)) / v20
+    F["mgp"] = mb / mb.rolling(250, min_periods=120).max()                         # 融資在一年高點的幾成
+    F["lbp"] = lb / lb.rolling(250, min_periods=120).max()
+    F["mg_div"] = F["mgc5"].rank(axis=1, pct=True) - r5.rank(axis=1, pct=True)      # 股價跌、散戶融資反而加
+    F["lb_div"] = F["lbc5"].rank(axis=1, pct=True) - r5.rank(axis=1, pct=True)
+    n = list(F)
+    return n, np.stack([F[k].rank(axis=1, pct=True).to_numpy(np.float32) for k in n], -1)
+
+
+def targets(C, ex, ok, ind):
+    """三種訓練目標：一般強弱、按波動調整、扣掉同產業"""
+    rk = lambda a: pd.DataFrame(np.where(ok, a, np.nan)).rank(axis=1, pct=True).to_numpy(np.float32)
+    sd = C.pct_change(fill_method=None).clip(-.5, 1).rolling(60, min_periods=40).std().to_numpy(np.float32)
+    exn = ex.copy(); g = np.array([(ind or {}).get(str(c)) or "無" for c in C.columns])
+    for u in set(g):
+        j = np.where(g == u)[0]
+        if u != "無" and len(j) >= 6:
+            exn[:, j] = ex[:, j] - .7 * np.nan_to_num(np.nanmean(np.where(ok[:, j], ex[:, j], np.nan), 1, keepdims=True))
+    return [rk(ex), rk(ex / (sd + .005)), rk(exn)]
+
+
+class Stack:
+    """三個目標各練一組 LightGBM，當天各自排名後平均"""
+    def fit(self, X, tt, jj, ys, seeds=(1, 2)):
+        import lightgbm as lgb
+        self.M = []
+        Xa = X[tt, jj]
+        for y in ys:
+            ya = y[tt, jj]; k = np.isfinite(ya)
+            self.M.append([lgb.LGBMRegressor(n_estimators=400, learning_rate=.03, num_leaves=31, min_child_samples=800, colsample_bytree=.35, subsample=.6, subsample_freq=1,
+                                             reg_lambda=5, random_state=s, n_jobs=-1, verbose=-1).fit(Xa[k], ya[k]) for s in seeds])
+        return self
+
+    def predict(self, X):
+        return sum(pd.Series(sum(m.predict(X) for m in g)).rank(pct=True).to_numpy() for g in self.M)

@@ -12,6 +12,10 @@ function good(m){const B=AD&&AD[m]&&AD[m].bt&&AD[m].bt['5'];if(!B)return false;c
 function mktLine(m){const M=AD&&AD[m]&&AD[m].mkt;if(!M||!M['5'])return '';const a=M['5'],b=M['10'];const nm=m==='tw'?'加權指數':'標普 500';
   const skill=a.skill>0.005&&a.acc>a.always_up;
   return `${nm} 5 天後上漲機率 <b>${pc(a.p)}</b>、10 天後 <b>${pc(b&&b.p)}</b>（${skill?'回測比「永遠猜漲」好一點':'⚠️ 回測沒有比「永遠猜漲」好：歷史上 5 天後上漲的比例本來就約 '+pc(a.always_up)+'，這個數字只當參考'}）`}
+/* 各代模型同場比較＋行情考試 */
+const VN={v2:'第 2 代（價量＋法人、營收、本益比）',v3:'第 3 代（再加同產業、相似股票、隔夜報酬，三種目標一起練）',v4:'第 4 代（再加融資融券、借券賣出）'};
+function cmpT(M){const p=M.pick;if(!p||!p.cmp)return '';const R=(M.bt['5']||{}).reg,g={up:'大盤過去 20 天漲超過 3%',flat:'盤整（±3%）',dn:'大盤過去 20 天跌超過 3%'};
+  return `<b>各代模型同場比賽</b>（同一段時間，都沒看過答案；每個月重新比一次）：<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:14px;width:100%;margin:4px 0"><tr style="opacity:.75"><th style="text-align:left">版本</th><th style="text-align:right">準度 IC</th><th style="text-align:right">前後 10% 差</th></tr>${Object.entries(p.cmp).map(([v,x])=>`<tr style="border-top:1px solid var(--soft,#ddd)"><td style="padding:4px 0">${v===p.ver?'✅ <b>使用中</b> ':''}${VN[v]||v}</td><td style="text-align:right">${x['5'].ic.toFixed(3)}</td><td style="text-align:right">${x['5'].spread.toFixed(2)}%</td></tr>`).join('')}</table></div>${R?`<b>行情考試</b>（不同行情都要有用才算過關，0 等於亂猜）：${Object.keys(g).filter(k=>R[k]).map(k=>`${g[k]} <b>${R[k][0].toFixed(3)}</b>（${R[k][2]} 天）`).join('、')}。<br>`:''}`}
 window.ALPHA=function(c){if(!AD)return null;const m=/^[A-Z^]/.test(c)?'us':'tw';const M=AD[m];const s=M&&M.s&&M.s[c];if(!s)return null;
   const use=good(m),a=s['5']||[],b=s['10']||[];
   const top=r=>r==null?'—':(r>=0.5?'前 '+Math.max(1,Math.round((1-r)*100))+'%':'後 '+Math.max(1,Math.round(r*100))+'%');
@@ -26,11 +30,11 @@ function html(){const M=AD&&AD.tw;if(!M||!M.s)return '';const B=M.bt['5'],B10=M.
   const th=`<thead><tr style="text-align:left;opacity:.75"><th>#</th><th>股票</th><th style="text-align:right">強弱排名</th><th style="text-align:right">5 天贏過一半股票</th><th style="text-align:right">5 天後上漲</th><th style="text-align:right">10 天後上漲</th></tr></thead>`;
   return `<section class="band sep" id="twAlpha" data-jump="📈 10 年模型" style="border:3px solid #0ea5e9;border-radius:12px;padding:12px 14px;margin:10px 0">
   <h2 style="margin:0">📈 10 年方向模型：接下來 5 天比較可能比大盤強的（台股）</h2>
-  <p class="s" style="margin:4px 0">每天把成交值夠大的約 ${M.n} 檔台股，用 ${M.nf||49} 個特徵（動能、反轉、波動、量能、位置、一年高點、K 棒、大盤狀態${M.pick&&M.pick.flow?'、<b>外資投信自營買賣超、月營收、本益比</b>':''}）一起算、全部排名。模型用 10 年日 K 練，${esc(M.asof)} 收盤資料。</p>
+  <p class="s" style="margin:4px 0">每天把成交值夠大的約 ${M.n} 檔台股，用 ${M.nf||49} 個特徵（動能、反轉、波動、量能、位置、一年高點、K 棒、大盤狀態${M.pick&&M.pick.flow?'、<b>外資投信自營買賣超、月營收、本益比</b>':''}${M.pick&&/v[34]/.test(M.pick.ver||'')?'、<b>同產業和走勢相似股票的表現、隔夜與盤中報酬、資金流向同伴</b>':''}${M.pick&&M.pick.ver==='v4'?'、<b>融資融券、借券賣出</b>':''}）一起算、全部排名。模型用 10 年日 K 練，${esc(M.asof)} 收盤資料。</p>
   <div class="pc mid" style="padding:10px 12px;margin:6px 0;font-size:14px;line-height:1.6"><b>老實的回測成績</b>（${esc(B.from)}～${esc(B.to)}，${B.days} 個交易日，每一天都只用「當時以前」的資料重新練、從沒看過答案）：<br>
   5 天：預測和實際強弱的相關（IC）平均 <b>${f(B.ic,3)}</b>，${pc(B.ic_pos)} 的日子是對的方向，統計 t=${f(B.ic_t,1)}（2 以上才算可靠 ✅）；${Object.entries(B.years||{}).filter(([y])=>+y>=2023).every(([y,v])=>v.ic>0)?'每年都是正的':'⚠️ 有的年份是負的'}（${yrs(B)}）。
   排第一級（前 10%）的股票 5 天後上漲比例 <b>${pc(B.top_up)}</b>，最後 10% 只有 ${pc(B.bot_up)}（全部平均 ${pc(B.all_up)}）。<br>
-  ${M.pick&&M.pick.new?`<b>新舊版同場比較</b>：加了法人買賣超、營收、本益比的新版 IC ${f(M.pick.new.ic,3)}，只看價量的舊版 IC ${f(M.pick.old.ic,3)} → ${M.pick.flow?'新版比較準，已經換上 ✅':'新版沒有比較準，所以維持舊版'}（每個月重新比一次）。<br>`:''}
+  ${cmpT(M)}
   10 天：IC ${f(B10.ic,3)}、t=${f(B10.ic_t,1)}（比 5 天弱一點）。<br>
   <b>這代表什麼</b>：模型確實能把「比較可能強」和「比較可能弱」分開，但差距不大（前後 10% 每 5 天只差約 ${f(B.spread,2)}%，比一買一賣成本約 0.6% 還小），所以拿來<u>挑股票、避開弱的</u>有用，單靠它短線進出會被成本吃掉。美股同樣方法回測<b>沒有效果</b>，所以美股不列入。</div>
   ${mktLine('tw')?`<p style="font-size:14px;margin:6px 0">🌐 ${mktLine('tw')}。</p>`:''}

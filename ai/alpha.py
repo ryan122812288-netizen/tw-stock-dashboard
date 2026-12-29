@@ -184,6 +184,18 @@ def rankrows(a, ok):
     return pd.DataFrame(np.where(ok, a, np.nan)).rank(axis=1, pct=True).to_numpy(np.float32)
 
 
+def pick_rows(y, ok, ts, cap=450000, seed=0):
+    tt, jj = [], []
+    for t in ts:
+        j = np.where(ok[t] & np.isfinite(y[t]))[0]
+        tt.append(np.full(len(j), t)); jj.append(j)
+    tt, jj = np.concatenate(tt), np.concatenate(jj)
+    if len(tt) > cap:
+        i = np.sort(np.random.default_rng(seed).choice(len(tt), cap, replace=False))
+        tt, jj = tt[i], jj[i]
+    return tt, jj
+
+
 def train_rows(X, y, ok, ts, cap=450000, seed=0):
     tt, jj = [], []
     for t in ts:
@@ -215,7 +227,8 @@ def spearman(a, b):
     return float(np.corrcoef(pd.Series(a).rank(), pd.Series(b).rank())[0, 1])
 
 
-def evaluate(days, X, Y, ok, names):
+def evaluate(days, X, Y, ok, names, tg=None):
+    """tg＝{h: 三種訓練目標} 時用第二代模型（alpha_plus.Stack）"""
     T = len(days)
     test0 = int(np.searchsorted(days.values, (days[-1] - pd.Timedelta(days=int(TEST_YEARS * 365.25))).to_datetime64()))
     test0 = max(test0, MIN0)
@@ -225,21 +238,27 @@ def evaluate(days, X, Y, ok, names):
         yr = rankrows(ex, ok)
         P = np.full(fr.shape, np.nan, np.float32)
         for b0 in range(test0, T - h, RETRAIN):
-            Xtr, ytr = train_rows(X, yr, ok, range(F0, b0 - h, 2))   # 每隔一天取樣；空出 h 天，不偷看
-            m = Model().fit(Xtr, ytr)
+            ts = range(F0, b0 - h, 2)                                # 每隔一天取樣；空出 h 天，不偷看
+            if tg:
+                import alpha_plus
+                tt, jj = pick_rows(yr, ok, ts); ytr = tt
+                m = alpha_plus.Stack().fit(X, tt, jj, tg[h])
+            else:
+                Xtr, ytr = train_rows(X, yr, ok, ts)
+                m = Model().fit(Xtr, ytr)
             for t in range(b0, min(b0 + RETRAIN, T - h)):
                 j = np.where(ok[t])[0]
                 if len(j) > 30:
                     P[t, j] = m.predict(X[t, j])
             log(f"  h{h} 重練 {days[b0].date()} 訓練 {len(ytr)} 筆")
-        rows, cnt = [], np.zeros((10, 3))
+        rows, cnt, im = [], np.zeros((10, 3)), names.index("m_r20")
         for t in range(test0, T - h):
             j = np.where(ok[t] & np.isfinite(P[t]) & np.isfinite(ex[t]))[0]
             if len(j) < 30:
                 continue
             p, e, f = P[t, j], ex[t, j], fr[t, j]
             q1, q9 = np.quantile(p, [0.1, 0.9])
-            rows.append({"y": days[t].year, "ic": spearman(p, e),
+            rows.append({"m20": float(X[t, 0, im]), "y": days[t].year, "ic": spearman(p, e),
                          "hit": np.mean((p > np.median(p)) == (e > np.median(e))),
                          "spread": e[p >= q9].mean() - e[p <= q1].mean(),
                          "top_up": np.mean(f[p >= q9] > 0), "bot_up": np.mean(f[p <= q1] > 0), "all_up": np.mean(f > 0),
@@ -255,6 +274,7 @@ def evaluate(days, X, Y, ok, names):
             "hit": round(R.hit.mean(), 4), "spread": round(R.spread.mean() * 100, 2),
             "top_up": round(R.top_up.mean(), 3), "bot_up": round(R.bot_up.mean(), 3), "all_up": round(R.all_up.mean(), 3),
             "top_ex": round(R.top_ex.mean() * 100, 2), "top_ox": round(R.top_ox.mean() * 100, 2), "bot_ox": round(R.bot_ox.mean() * 100, 2), "days": len(R),
+            "reg": {k: [round(float(R.ic[q].mean()), 4), round(float(R.spread[q].mean()) * 100, 2), int(q.sum())] for k, q in (("up", R.m20 > .03), ("flat", R.m20.abs() <= .03), ("dn", R.m20 < -.03)) if q.sum()},
             "from": str(days[test0].date()), "to": str(days[T - h - 1].date()),
             "years": {str(y): {"ic": round(g.ic.mean(), 3), "spread": round(g.spread.mean() * 100, 2), "hit": round(g.hit.mean(), 3)}
                       for y, g in R.groupby("y")},
@@ -276,14 +296,20 @@ def evaluate(days, X, Y, ok, names):
     return res, cal, fac
 
 
-def final_scores(days, X, Y, ok, codes, cal):
+def final_scores(days, X, Y, ok, codes, cal, tg=None):
     T, last = len(days), len(days) - 1
     j = np.where(ok[last])[0]
     out = {}
     for h in HS:
         fr, ex = Y[h]
-        Xtr, ytr = train_rows(X, rankrows(ex, ok), ok, range(F0, T - h, 2))
-        pr = pd.Series(Model().fit(Xtr, ytr).predict(X[last, j])).rank(pct=True).to_numpy()
+        if tg:
+            import alpha_plus
+            tt, jj = pick_rows(rankrows(ex, ok), ok, range(F0, T - h, 2))
+            m = alpha_plus.Stack().fit(X, tt, jj, tg[h], seeds=(1, 2, 3))
+        else:
+            Xtr, ytr = train_rows(X, rankrows(ex, ok), ok, range(F0, T - h, 2))
+            m = Model().fit(Xtr, ytr)
+        pr = pd.Series(m.predict(X[last, j])).rank(pct=True).to_numpy()
         for c, p in zip(codes[j], pr):
             b = min(int(p * 10), 9)
             out.setdefault(str(c), {})[str(h)] = [round(float(p), 3), cal[str(h)][b][0], cal[str(h)][b][1]]
@@ -375,32 +401,63 @@ def run_market(path, mk, idx, prev=None):
         mi = index_model(idx, "^TWII" if mk == "tw" else "^GSPC", ["^GSPC", "^SOX", "^VIX", "TWD=X"] if mk == "tw" else ["^IXIC", "^SOX", "^VIX"])
     except Exception as e:  # noqa: BLE001
         log("大盤模型失敗", e); mi = {}
-    # 加了籌碼、營收的新版 vs 原本只看價量的版本：同一段樣本外比，新版明顯比較準才採用（IC 多 0.003 以上、統計上可靠、每年大多是正的）
-    pick, cmp_ = None, {}
+    # 台股：好幾代模型用同一段樣本外比賽，新的要「準度多 0.003 以上、前後 10% 的差距不能變小、統計可靠、每年大多是正的、
+    # 而且大盤漲／盤整／跌三種行情都有用、沒有哪種明顯變差」才換。大約每個月重新比一次；有新資料（例如融資借券收集完）也會馬上比。
+    nb = X.shape[2] - extra
+    VS = {"v1": (list(range(nb)), 0)}
     if extra:
-        full = (prev or {}).get("pick")
-        need = os.environ.get("ALPHA_COMPARE") or not full or time.time() - full.get("at", 0) > 27 * 86400     # 大約每個月重新比一次
-        if need:
-            nb = X.shape[2] - extra
-            b = evaluate(days, X[:, :, :nb], Y, okn, fn[:nb])
-            a = evaluate(days, X, Y, okn, fn)
-            x, y = a[0]["5"], b[0]["5"]
-            ys = [v["ic"] > 0 for v in x["years"].values()]
-            win = x["ic"] >= y["ic"] + 0.003 and x["ic_t"] >= 2 and sum(ys) >= len(ys) - 1
-            pick = {"flow": bool(win), "at": int(time.time()), "new": {k: v for k, v in x.items()}, "old": {k: v for k, v in y.items()}, "new10": a[0]["10"], "old10": b[0]["10"], "extra": extra, "nf": len(fn)}
-            log("新版 IC", x["ic"], "t", x["ic_t"], "｜原版 IC", y["ic"], "t", y["ic_t"], "→", "採用新版" if win else "維持原版")
-            res, cal, fac = a if win else b
+        VS["v2"] = (list(range(nb + extra)), 0)
+        tg = None
+        try:
+            import alpha_plus as P2
+            ind = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "data.json"))).get("ind")
+            f3, X3 = P2.feats2(O, H, L, C, V, ind, fd)
+            n0 = X.shape[2]; X = np.concatenate([X, X3], -1); fn = fn + f3; del X3
+            VS["v3"] = (list(range(n0 + len(f3))), 1)
+            cd = os.environ.get("ALPHA_CHIPS")
+            if cd:
+                f4, X4 = P2.chip_feats(cd, C, V)
+                X = np.concatenate([X, X4], -1); fn = fn + f4; del X4
+                VS["v4"] = (list(range(X.shape[2])), 1)
+            tg = {h: P2.targets(C, Y[h][1], okn, ind) for h in HS}
+        except Exception as e:  # noqa: BLE001
+            import traceback; traceback.print_exc(); log("第二代特徵失敗，用前一代", e)
+    old = (prev or {}).get("pick") or {}
+    take = lambda v: (X if len(VS[v][0]) == X.shape[2] else X[:, :, VS[v][0]], [fn[i] for i in VS[v][0]], tg if VS[v][1] else None)
+    pick = None
+    if mk == "tw" and extra:
+        fresh = old.get("ver") in VS and old.get("bt") and time.time() - old.get("at", 0) < 27 * 86400 and set(old.get("has", [])) >= set(VS) - {"v1"} and not os.environ.get("ALPHA_COMPARE")
+        if fresh:
+            pick = old
+            res, cal, fac = old["bt"]
         else:
-            pick = full
-        if not pick["flow"]:
-            nb = X.shape[2] - extra
-            X, fn = X[:, :, :nb], fn[:nb]
-        if not need:
-            res, cal, fac = evaluate(days, X, Y, okn, fn)
+            RS, best = {}, None
+            for v in [v for v in VS if v != "v1"]:
+                log("== 比賽", v)
+                x_, f_, t_ = take(v)
+                RS[v] = evaluate(days, x_, Y, okn, f_, t_)
+                del x_
+                a = RS[v][0]["5"]
+                if best:
+                    b = RS[best][0]["5"]
+                    ys = [z["ic"] > 0 for z in a["years"].values()]
+                    good = (a["ic"] >= b["ic"] + .003 and a["spread"] >= b["spread"] and a["ic_t"] >= 2 and sum(ys) >= len(ys) - 1
+                            and all(z[0] > 0 and z[0] >= b["reg"].get(k, [0])[0] - .015 for k, z in a["reg"].items()))
+                    log(v, "vs", best, "IC", a["ic"], b["ic"], "差距", a["spread"], b["spread"], "行情", a["reg"], b["reg"], "→", "換上" if good else "不換")
+                    best = v if good else best
+                else:
+                    best = v
+            res, cal, fac = RS[best]
+            pick = {"ver": best, "flow": True, "at": int(time.time()), "has": [v for v in VS if v != "v1"], "bt": [res, cal, fac],
+                    "cmp": {v: {"5": z[0]["5"], "10": z[0]["10"], "nf": len(VS[v][0])} for v, z in RS.items()}}
+        ver = pick["ver"]
     else:
-        pick = (prev or {}).get("pick")
-        res, cal, fac = evaluate(days, X, Y, okn, fn)
-    S, asof = final_scores(days, X, Y, okn, C.columns.to_numpy(), cal)
+        ver = "v1"
+        pick = old or None
+        x_, f_, t_ = take(ver)
+        res, cal, fac = evaluate(days, x_, Y, okn, f_, t_)
+    X, fn, tg_ = take(ver)
+    S, asof = final_scores(days, X, Y, okn, C.columns.to_numpy(), cal, tg_)
     for c in S:
         S[c]["n"] = str(names.get(c, c))
     return {"asof": asof, "n": len(S), "bt": res, "cal": cal, "factors": fac, "mkt": mi, "s": S, "nf": len(fn), **({"pick": pick} if pick else {})}

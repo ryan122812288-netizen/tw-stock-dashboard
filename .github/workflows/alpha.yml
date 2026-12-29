@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 340
     env:
       TZ: Asia/Taipei
     steps:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install --quiet numpy pandas scikit-learn
+      - run: pip install --quiet numpy pandas scikit-learn lightgbm
       - name: 取上一版結果
         run: |
           mkdir -p /tmp/alpha
@@ -43,6 +43,8 @@ jobs:
           git clone -q --depth 1 -b flow "https://github.com/${{ github.repository }}" /tmp/flow && rm -rf /tmp/flow/.git || true
           N=$(ls /tmp/flow/flow_*.npz 2>/dev/null | wc -l)
           if [ "$N" -ge 7 ]; then timeout 540 python -u ai/flow_hist.py /tmp/flow 5 || true; echo "ALPHA_FLOW=/tmp/flow" >> "$GITHUB_ENV"; else echo "籌碼歷史還沒收集完（$N 年），先用原版"; fi
+          git clone -q --depth 1 -b chips "https://github.com/${{ github.repository }}" /tmp/chips && rm -rf /tmp/chips/.git || true
+          if [ "$(ls /tmp/chips/chip_*.npz 2>/dev/null | wc -l)" -ge 7 ]; then echo "ALPHA_CHIPS=/tmp/chips" >> "$GITHUB_ENV"; else echo "融資借券歷史還沒收集完"; fi
       - name: 訓練＋滾動回測＋今天的分數
         run: python -u ai/alpha.py /tmp/hist /tmp/alpha/alpha.json "${{ github.event.inputs.markets || 'tw,us' }}"
       - name: 大變動預警（突然大漲大跌能不能提前看出來）
