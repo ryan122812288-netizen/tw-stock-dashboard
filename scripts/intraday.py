@@ -122,6 +122,7 @@ class Pump:
         self.core = [rest[i:i + 45] for i in range(0, len(rest), 45)]
         self.ext = [ext[i:i + 45] for i in range(0, len(ext), 45)]
         self.ci = self.ei = self.k = 0
+        self.every = 4
         self.lk = threading.Lock()
         for f in (self.fast, self.slow, self.slow):
             threading.Thread(target=f, daemon=True).start()
@@ -144,7 +145,7 @@ class Pump:
         while True:
             with self.lk:
                 self.k += 1
-                if self.ext and (self.k % 4 == 0 or not self.core):
+                if self.ext and (self.k % self.every == 0 or not self.core):
                     b, kind = self.ext[self.ei % len(self.ext)], 1
                     self.ei += 1
                 else:
@@ -422,7 +423,7 @@ def publish(obj, first):
     print("push", "ok" if r.returncode == 0 else r.stderr[-200:])
 
 
-def preclose():
+def preclose(PM, D):
     """13:06、13:12、13:18 各算一次「尾盤隔日沖」名單（ai/ovpro.py），13:12 那次推播"""
     import shutil
     root, d, done, b = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."), "/tmp/ovm", set(), 0
@@ -430,9 +431,25 @@ def preclose():
         t = U.now_tw(); m = t.hour * 60 + t.minute
         if m > 808 or t.weekday() >= 5:
             return
-        if m >= 780 and not os.path.exists(d + "/meta.json") and b < 5:
+        if m >= 765 and not os.path.exists(d + "/meta.json") and b < 5:
             b += 1
             subprocess.run(["git", "clone", "-q", "--depth", "1", "-b", "ovm", f"https://github.com/{REPO}", d], capture_output=True, timeout=120)
+        if m >= 765 and "uni" not in done and os.path.exists(d + "/meta.json"):      # 12:45 起把模型要看的 400 多檔都排進輪流抓的名單
+            done.add("uni")
+            try:
+                U_ = [c for c in json.load(open(d + "/meta.json", encoding="utf-8")).get("uni") or []]
+                tse = set(D.get("close") or {})
+                have = {c for p in [PM.prio] + PM.core for c in p}
+                new = [c for c in U_ if c not in have]
+                for c in new:
+                    if c not in tse:
+                        EXCH[c] = "otc"
+                ch = [new[i:i + 45] for i in range(0, len(new), 45)]
+                with PM.lk:
+                    PM.ext, PM.ei, PM.every = ch or PM.ext, 0, 2
+                print("尾盤名單：多抓", len(new), "檔")
+            except Exception as e:  # noqa: BLE001
+                print("  ! 尾盤名單擴充", e, file=sys.stderr)
         for k in (786, 792, 798):
             if k <= m < k + 6 and k not in done and os.path.exists(d + "/meta.json"):
                 done.add(k)
@@ -469,7 +486,7 @@ def main():
     prio = [c for c in dict.fromkeys((U.CFG.get("fast") or ["2303", "9933", "4927"]) + (D.get("watch") or []) + (U.CFG.get("watch") or [])) if c][:25]
     PM = Pump(prio, codes, ext)
     if not once:
-        threading.Thread(target=preclose, daemon=True).start()
+        threading.Thread(target=preclose, args=(PM, D), daemon=True).start()
     cyc, tick_at = 0, 0
     for _ in range(45):      # 等第一輪大致抓到
         if len(PM.q) >= len(codes) * .6:

@@ -94,7 +94,7 @@ def train(hd, d):
     for i, m in enumerate(ms + [mr]):
         m.booster_.save_model(os.path.join(d, f"m{i}.txt"))
     np.savez_compressed(os.path.join(d, "panel.npz"), days=days.strftime("%Y%m%d").to_numpy(str)[-KEEP:], codes=np.array([str(x) for x in C.columns]), A=np.stack([x.to_numpy(np.float32)[-KEEP:] for x in (O, H, L, C, V)]))
-    meta.update(asof=days[-1].strftime("%Y%m%d"), names={str(k): str(n) for k, n in names.items()}, built=datetime.now(TW).strftime("%Y-%m-%d %H:%M"))
+    meta.update(asof=days[-1].strftime("%Y%m%d"), names={str(k): str(n) for k, n in names.items()}, uni=[str(x) for x, g in zip(C.columns, ok.iloc[-1].to_numpy()) if g], built=datetime.now(TW).strftime("%Y-%m-%d %H:%M"))
     # 真實成績：把當天尾盤名單收進來，用隔天開盤價對答案（報酬以名單當時價格算）
     LG = rd("log.json", [])
     P = rd("pre.json", None)
@@ -166,7 +166,7 @@ def live(d, lf, out):
     g = np.isfinite(bar[3]) & (dv >= MINDV) & (C2.iloc[-1].to_numpy() >= 10) & np.isfinite(X[T, :, :6]).all(-1) & np.array([k not in lu and k not in bad for k in codes])
     j = np.where(g)[0]; B = [lgb.Booster(model_file=os.path.join(d, f"m{i}.txt")) for i in range(4)]
     s = np.mean([b.predict(X[T, j]) for b in B[:3]], 0); raw = B[3].predict(X[T, j]); o_ = np.argsort(-s); S = []
-    for n in o_[:20]:
+    for n in o_[:30]:
         k = j[n]; w = {a: float(b[T, k]) for a, b in W.items()}; why = []
         if w["on20"] > .003: why.append(f"近 20 天平均開高 {w['on20'] * 100:.1f}%")
         if w["onw"] > .55: why.append(f"近 60 天有 {w['onw'] * 100:.0f}% 的日子開高")
@@ -178,8 +178,8 @@ def live(d, lf, out):
         S.append({"c": codes[k], "n": meta["names"].get(codes[k], codes[k]), "p": round(float(C2.iloc[-1, k]), 2), "r1": round(w["r1"] * 100, 2), "g": round(float(raw[n]) * 100, 2), "atr": round(w["atr"] * 100, 1), "why": why})
     pm = float(np.mean(raw[o_[:5]])); lv = next((i for i, (a, b) in enumerate(zip(BK, BK[1:])) if a < pm <= b), 0)
     A5 = [{"c": codes[j[n]], "n": meta["names"].get(codes[j[n]], codes[j[n]]), "r1": round(float(r1[T, j[n]]) * 100, 2)} for n in o_[::-1][:8]]
-    json.dump({"d": td, "t": J["t"][:19], "asof": dd[-1], "n": int(len(j)), "s": S, "bad": A5, "pm": round(pm * 100, 2), "lv": lv, "bt": meta["bt"], "real": meta.get("real")}, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"), default=float)
-    log("尾盤名單", J["t"], "可選", len(j), "強度", round(pm * 100, 2), [(x["c"], x["n"], x["g"]) for x in S[:5]])
+    json.dump({"d": td, "t": J["t"][:19], "asof": dd[-1], "n": int(len(j)), "u": len(meta.get("uni") or []), "s": S, "bad": A5, "pm": round(pm * 100, 2), "lv": lv, "bt": meta["bt"], "real": meta.get("real")}, open(out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"), default=float)
+    log("尾盤名單", J["t"], "有報價", got, "可選", len(j), "強度", round(pm * 100, 2), [(x["c"], x["n"], x["g"]) for x in S[:5]])
 
 
 if __name__ == "__main__":
