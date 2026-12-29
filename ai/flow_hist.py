@@ -12,11 +12,17 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 REPO, TOKEN = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_TOKEN")
 TWT = timezone(timedelta(hours=8))
 LAST = {}
+FAIL, SKIP = {}, {}      # 某網站連續失敗 3 次就先跳過 10 分鐘
+DEAD = time.time() + (float(sys.argv[2]) if len(sys.argv) > 2 else 200) * 60 + 90      # 超過時間上限後不再連線
 
 
 def get(url, gap=3.0, tries=3):
     host = urllib.parse.urlparse(url).netloc
+    if time.time() < SKIP.get(host, 0):
+        return b""
     for k in range(tries):
+        if time.time() > DEAD:
+            return b""
         w = LAST.get(host, 0) + gap - time.time()
         if w > 0:
             time.sleep(w)
@@ -27,12 +33,17 @@ def get(url, gap=3.0, tries=3):
                 while True:
                     c = r.read1(1 << 16)
                     if not c:
+                        FAIL[host] = 0
                         return b
                     b += c
                     if time.time() - t1 > 60:
                         raise TimeoutError(url)
         except Exception:  # noqa: BLE001
             time.sleep(8 * (k + 1))
+    FAIL[host] = FAIL.get(host, 0) + 1
+    if FAIL[host] >= 3:
+        SKIP[host], FAIL[host] = time.time() + 600, 0
+        print("  連不上，先跳過 10 分鐘", host, flush=True)
     return b""
 
 
