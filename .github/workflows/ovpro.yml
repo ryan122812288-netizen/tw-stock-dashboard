@@ -28,6 +28,10 @@ jobs:
           curl -sfL "$B/live/pre.json" -o /tmp/ovm/pre.json || rm -f /tmp/ovm/pre.json
       - run: python -u ai/alpha_hist.py . /tmp/hist 10
       - run: python -u -W ignore ai/ovpro.py train /tmp/hist /tmp/ovm
+      - name: 用收盤價再算一次（網頁在下次尾盤名單出來前顯示這份）
+        run: |
+          curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/live/live.json" -o /tmp/live.json
+          python -u -W ignore ai/ovpro.py live /tmp/ovm /tmp/live.json /tmp/ovm/pre_close.json || true
       - name: 放到 ovm 分支
         run: |
           cd /tmp/ovm; rm -f pre.json; git init -q -b ovm; git add .

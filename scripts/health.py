@@ -77,6 +77,11 @@ def check(now=None):
         a = ((A.get(m) or {}).get("asof") or "")[:10]
         bad = late and a < base
         out.append((nm, "bad" if bad else "ok", a, ("alpha.yml", {"markets": m}) if bad else None))
+    M = load("ovm", "meta.json") or {}
+    oa = M.get("asof") or ""
+    late = (wm >= 1290 or wm < 750) and twd
+    want = asof.replace("-", "")
+    out.append(("尾盤隔日沖模型", "bad" if late and oa < want else "ok", oa, ("ovpro.yml", None) if late and oa < want else None))
     L = load("ledger", "sum.json")
     t = tms((L or {}).get("t") or "")
     add("預測帳本", t, 80 * 60, True, ("ledger.yml", {"markets": "tw,us"}))

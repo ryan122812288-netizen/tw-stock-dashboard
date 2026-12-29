@@ -31,7 +31,7 @@ function build(b,c){const us=/^[A-Z^]/.test(c);const $$=us?'$':'';const P=v=>$$+
     today=`最高約 <b class="up">${P(Math.max(o*(1+u),live?z[2]:0))}</b>、最低約 <b class="dn">${P(Math.min(o*(1+d),live?z[3]:1e9))}</b>；方向接近五五波。<span class="s">（用近 60 天的平常走法估：開盤後最高 +${f(u*100,1)}%、最低 ${f(d*100,1)}%${live?'，已超出的換成實際高低':'，假設平盤開'}）</span>`}}catch(e){}}
   /* 明天 */
   let tmr='';try{const O=window.OVDATA&&OVDATA();const M=O&&O[us?'us':'tw'];if(M&&M.s){const i=M.s.findIndex(r=>r.c===c);
-    tmr=i>=0&&i<15?`在隔日沖名單第 <b>${i+1}</b> 名：預估明天開盤 <b class="${M.s[i].po>0?'up':'dn'}">${pf(M.s[i].po)}</b>，碰到 +${f(M.tgt,1)}% 的機率 ${Math.round(M.s[i].pt*100)}%（回測扣成本後沒有穩定優勢，要做就開盤賣）。`:'不在隔日沖名單裡：模型不覺得它明天特別容易開高。'}}catch(e){}
+    tmr=M.pro?(i>=0&&i<10?`在尾盤隔日沖名單第 <b>${i+1}</b> 名（${+M.asof.slice(4,6)}/${+M.asof.slice(6)} 算的）。做法是收盤前買、隔天開盤就賣；過去前 10 名平均扣成本 ${pf(M.bt.top10.net)}、${M.bt.top10.win}% 賺錢。`:'不在尾盤隔日沖前 10 名裡。'):i>=0&&i<15?`在隔日沖名單第 <b>${i+1}</b> 名：預估明天開盤 <b class="${M.s[i].po>0?'up':'dn'}">${pf(M.s[i].po)}</b>，碰到 +${f(M.tgt,1)}% 的機率 ${Math.round(M.s[i].pt*100)}%（回測扣成本後沒有穩定優勢，要做就開盤賣）。`:'不在隔日沖名單裡：模型不覺得它明天特別容易開高。'}}catch(e){}
   /* 5–10 天 */
   const SW=swingOf(c,p5);const S=SW.S,parts=SW.parts,AL=SW.AL;
   const L=S!=null?lab(S):['資料不足',''];const end=V&&V.path&&V.path.length?V.path[V.path.length-1]:null;const cn=cone(b);
