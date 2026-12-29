@@ -37,6 +37,7 @@ for b0 in range(test0, T - 1, 63):
     ms = [lgb.LGBMRegressor(**p, random_state=s).fit(X[tt, jj], y[tt, jj]) for s in (1, 2)]; mr_ = lgb.LGBMRegressor(**p).fit(X[tt, jj], np.clip(gap[tt, jj], -.05, .05))
     for t in range(b0, min(b0 + 63, T - 1)):
         j = np.where(okn[t])[0]
+        if len(j) < 40: continue
         P["clean"][t, j] = sum(m.predict(X[t, j]) for m in ms); P["noisy"][t, j] = sum(m.predict(XN[t, j]) for m in ms); P["raw"][t, j] = mr_.predict(X[t, j])
     log(days[b0].date())
 # 官方價（交易所）核對
