@@ -76,7 +76,7 @@ def go(tag, m, feat, tgt, alt, cost):
                  "yr": {str(y): [round(g.net.mean() * 100, 2), round(g.win.mean() * 100, 1)] for y, g in D.groupby("y")}}
             for th in (cost, cost + .002, cost + .005):   # 只在模型預估扣成本還有賺的日子才做
                 g = D[D.pred > th]; r[f"only>{th:.4f}"] = [len(g), round(g.net.mean() * 100, 2), round(g.win.mean() * 100, 1)] if len(g) > 5 else [len(g)]
-            out[f"{k}{n}"] = r; log(tag, k, n, json.dumps(r, ensure_ascii=False))
+            out[f"{k}{n}"] = r; log(tag, k, n, json.dumps(r, ensure_ascii=False, default=float))
     return out
 R = {}
 fx = lambda tt, jj: np.concatenate([X[tt, jj], np.zeros((len(tt), 1), np.float32)], 1)
@@ -84,4 +84,4 @@ R["ov"] = go("ov開盤賣", okov, fx, gap, plan, COST[0])
 R["pl"] = go("ov碰目標賣", okov, fx, plan, gap, COST[0])
 fd = lambda tt, jj: np.concatenate([X[tt, jj], gt[tt, jj][:, None]], 1)
 R["dt"] = go("當沖開盤買收盤賣", okdt, fd, dayr, dup, COST[1])
-json.dump(R, open(dst, "w"), ensure_ascii=False)
+json.dump(R, open(dst, "w"), ensure_ascii=False, default=float)
