@@ -42,7 +42,7 @@ jobs:
         run: |
           git clone -q --depth 1 -b flow "https://github.com/${{ github.repository }}" /tmp/flow && rm -rf /tmp/flow/.git || true
           N=$(ls /tmp/flow/flow_*.npz 2>/dev/null | wc -l)
-          if [ "$N" -ge 8 ]; then python -u ai/flow_hist.py /tmp/flow 6 || true; echo "ALPHA_FLOW=/tmp/flow" >> "$GITHUB_ENV"; else echo "籌碼歷史還沒收集完（$N 年），先用原版"; fi
+          if [ "$N" -ge 7 ]; then python -u ai/flow_hist.py /tmp/flow 6 || true; echo "ALPHA_FLOW=/tmp/flow" >> "$GITHUB_ENV"; else echo "籌碼歷史還沒收集完（$N 年），先用原版"; fi
       - name: 訓練＋滾動回測＋今天的分數
         run: python -u ai/alpha.py /tmp/hist /tmp/alpha/alpha.json "${{ github.event.inputs.markets || 'tw,us' }}"
       - name: 大變動預警（突然大漲大跌能不能提前看出來）

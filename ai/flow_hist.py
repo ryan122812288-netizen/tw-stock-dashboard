@@ -22,8 +22,15 @@ def get(url, gap=3.0, tries=3):
             time.sleep(w)
         LAST[host] = time.time()
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=40) as r:
-                return r.read()
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+                b, t1 = b"", time.time()          # 對方有時一點一點慢慢給，會卡住整個工作：最多等 60 秒
+                while True:
+                    c = r.read1(1 << 16)
+                    if not c:
+                        return b
+                    b += c
+                    if time.time() - t1 > 60:
+                        raise TimeoutError(url)
         except Exception:  # noqa: BLE001
             time.sleep(8 * (k + 1))
     return b""
