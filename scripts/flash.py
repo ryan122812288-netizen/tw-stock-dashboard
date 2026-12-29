@@ -20,7 +20,7 @@ MKQ = "(tariff OR chips OR Fed OR rates OR stocks OR market OR economy OR China 
 PE = [
     ("川普", "美國總統", 1, f"Trump {MKQ}", "川普 (關稅 OR 晶片 OR 台積電 OR 聯準會 OR 股市 OR 伊朗 OR 中國)", r"Trump|川普"),
     ("華許", "聯準會主席", 1, "Fed Warsh (rates OR inflation OR hike OR cut)", "華許 聯準會", r"Warsh|華許|沃什"),
-    ("聯準會官員", "決定利率的人", 2, "Fed (Waller OR Williams OR Bowman OR Jefferson) says rates", "聯準會 官員 (升息 OR 降息)", r"Waller|Williams|Bowman|Jefferson|Fed'?s |聯準會|Fed"),
+    ("聯準會官員", "決定利率的人", 2, "Fed (Waller OR Williams OR Bowman OR Jefferson) says rates", "聯準會 官員 (升息 OR 降息)", r"Waller|Williams|Bowman|Jefferson|Fed (official|governor|president)|(聯準會|Fed)\s*(官員|理事|副主席)"),
     ("貝森特", "美國財政部長", 1, "Bessent (Treasury OR tariff OR China OR market)", "貝森特", r"Bessent|貝森特|貝桑"),
     ("盧特尼克", "美國商務部長（管晶片出口、關稅）", 1, "Lutnick (chips OR tariff OR Nvidia OR export)", "盧特尼克", r"Lutnick|盧特尼克"),
     ("黃仁勳", "輝達執行長", 1, "Jensen Huang Nvidia", "黃仁勳", r"Jensen|Huang|黃仁勳"),
@@ -43,7 +43,7 @@ TP = [
     (r"tariffs?|關稅|301", "關稅", "調低或豁免 → 出口股、電子股鬆一口氣", "加稅或擴大 → 出口股、蘋果供應鏈有壓力", ["AAPL", "TSLA"], ["2330", "2317", "2382"]),
     (r"chips?\b.*(ban|curb|export|restrict|licen|China)|export (control|curb|ban)|(ban|curb|export|restrict)\w*.*\bchips?\b|晶片.*(管制|禁|出口|許可)|出口管制", "晶片出口管制", "放寬 → 輝達、超微、台積電受惠", "收緊 → 賣中國的營收受影響", ["NVDA", "AMD", "TSM"], ["2330", "3711"]),
     (r"\b(rate hikes?|hike rates|hik(e|es|ing)|rate cuts?|cut rates|inflation|interest rates?|hawkish|dovish)\b|升息|降息|利率|通膨", "利率", "偏向降息 → 科技股、成長股受惠", "偏向升息 → 高本益比股票先跌", ["NVDA", "TSLA", "JPM"], ["2330", "2881"]),
-    (r"Taiwan strait|blockade|invasion|military drill|台海|共軍|軍演|封鎖", "台海局勢", "降溫 → 外資回流", "升高 → 台股、台積電 ADR 先跌", ["TSM", "LMT"], ["2330", "2634"]),
+    (r"Taiwan strait|(Taiwan|Taipei).*(blockade|invasion|invade|drill)|(blockade|invasion|invade|drill).*Taiwan|台海|共軍|侵台|攻台|(台灣|對台).*(軍演|封鎖)", "台海局勢", "降溫 → 外資回流", "升高 → 台股、台積電 ADR 先跌", ["TSM", "LMT"], ["2330", "2634"]),
     (r"\b(Iran|Israel|missile|strikes?|ceasefire|Hormuz|war)\b|伊朗|以色列|飛彈|停火|戰爭|荷莫茲", "戰爭／中東", "停火、降溫 → 油價跌、股市鬆口氣", "升高 → 油價漲、股市有壓力", ["XOM", "DAL"], ["6505", "2618"]),
     (r"\b(oil|crude|OPEC)\b|油價|原油", "油價", "油價跌 → 航空、消費受惠", "油價大漲 → 通膨又起", ["XOM", "DAL"], ["6505", "2618"]),
     (r"bubble|overvalued|crash|recession|泡沫|崩盤|衰退|過熱", "泡沫／衰退警告", "", "警告通常影響情緒，很少馬上應驗", ["NVDA", "SPY"], ["2330", "0050"]),
@@ -53,7 +53,7 @@ TP = [
 ]
 TP = [(re.compile(a, re.I), *b) for a, *b in TP]
 GOOD = re.compile(r"\b(exempt\w*|pause[sd]?|delay\w*|eas(e|es|ed|ing)|cut(s|ting)? (tariffs?|rates?)|rate cuts?|lower(s|ed)? (tariffs?|rates?)|deal|truce|ceasefire|approv\w+|allow\w*|dovish|suspend\w* tariffs?)\b|豁免|暫緩|延後|放寬|降息|達成協議|停火|調降關稅|鬆綁|批准", re.I)
-BAD = re.compile(r"\b(threat\w*|impos\w+|hike[sd]?|rais(e|es|ed|ing) (tariffs?|rates?)|ban(s|ned)?|block\w*|restrict\w*|sanction\w*|warn\w*|hawkish|attack\w*|strikes?|escalat\w+|retaliat\w+|crash|probe)\b|威脅|加徵|課徵|升息|禁止|制裁|警告|攻擊|開戰|升高|報復|調查|收緊", re.I)
+BAD = re.compile(r"\b(threat\w*|impos\w+|hike[sd]?|rais(e|es|ed|ing) (tariffs?|rates?)|ban(s|ned)?|block\w*|restrict\w*|sanction\w*|warn\w*|hawkish|attack\w*|strikes?|escalat\w+|retaliat\w+|crash|probe|blockade|invasion)\b|威脅|加徵|課徵|升息|禁止|制裁|警告|攻擊|開戰|升高|報復|調查|收緊|軍演|封鎖|侵台", re.I)
 
 
 # ---------------------------------------------------------------- 行情
@@ -71,6 +71,12 @@ def moves(B, k=3):
     return [(B[i][0], (B[i][1] / B[i - k][1] - 1) * 100, i) for i in range(k, len(B)) if B[i][0] - B[i - k][0] <= k * 300 + 120]
 
 
+def lim(s, sd):
+    """警報門檻：平常波動的 4 倍，但不低於最低門檻、也不高於它的 1.7 倍（免得波動大的時期都不響）"""
+    mn = MK[s][1]
+    return min(max(mn, 4 * sd), 1.7 * mn) if sd else 1.4 * mn
+
+
 def base_rates():
     """過去 60 天：15 分鐘急動之後，1 小時後、當天／隔天同時間怎麼走"""
     out = {}
@@ -80,7 +86,7 @@ def base_rates():
         if len(M) < 500:
             continue
         sd = st.pstdev([m for _, m, _ in M])
-        th = max(MK[s][1], 4 * sd)
+        th = lim(s, sd)
         r, last = {"up": [], "dn": []}, 0
         for t, m, i in M:
             if abs(m) < th or t - last < 7200:
@@ -164,7 +170,7 @@ class Mkt:
             if not v.get("live") or v.get("m15") is None or time.time() - v["t"] > 600:
                 continue
             sd = self.sd.get(s) or (BR.get(s) or {}).get("sd")
-            th = max(MK[s][1], 4 * sd) if sd else MK[s][1] * 1.4
+            th = lim(s, sd)
             v["x"] = round(abs(v["m15"]) / sd, 1) if sd else None
             if abs(v["m15"]) >= th:
                 o.append((s, v))
@@ -198,6 +204,8 @@ def topic(t):
     for r, zh, up, dn, us, tw in TP:
         if r.search(t):
             g, b = bool(GOOD.search(t)), bool(BAD.search(t))
+            if re.search(r"逼|呼籲|要求|卻|但|為何|\?|？|\b(calls? for|urges?|wants?|but|could|may|might|why)\b", t, re.I):
+                g = b = False
             return {"k": zh, "up": up, "dn": dn, "us": us, "tw": tw, "s": 1 if g and not b else -1 if b and not g else 0}
     return None
 
@@ -234,6 +242,18 @@ class Flash:
         self.BR, self.brt = j.get("br") or {}, j.get("brt") or 0
         self.mk, self.i1, self.i2, self.k, self.last = Mkt(), 0, 0, 0, 0
 
+    def dedupe(self):
+        """同一則新聞只掛在標題裡最先提到的那個人"""
+        rg = {p[0]: re.compile(p[5]) for p in PE}
+        pos = lambda k, t: (m.start() if (m := rg[k].search(t)) else 9999)
+        own = {}
+        for k, v in self.pp.items():
+            for x in v:
+                q = pos(k, x["t"])
+                if x["t"] not in own or q < own[x["t"]][0]:
+                    own[x["t"]] = (q, k)
+        self.pp = {k: [x for x in v if own[x["t"]][1] == k and pos(k, x["t"]) < 9999] for k, v in self.pp.items()}
+
     def push(self, title, body, big=False):
         """推播節制：一天最多 8 則、間隔 30 分鐘；台灣半夜 1～7 點只推特別大的"""
         now = time.time()
@@ -267,7 +287,7 @@ class Flash:
 
     def tick(self):
         now = time.time()
-        if now - self.brt > 86400:
+        if now - self.brt > 86400 or (self.BR.get("TW") or {}).get("th", 0) > 1.1:
             b = base_rates()
             if b:
                 self.BR, self.brt = b, now
@@ -285,6 +305,7 @@ class Flash:
             if L:
                 self.pp[p[0]] = L
         self.pp = {k: [x for x in v if now - x["b"] < 86400 * 1.5] for k, v in self.pp.items()}
+        self.dedupe()
         # 名人警報
         for k, v in self.pp.items():
             for x in v:

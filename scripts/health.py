@@ -61,6 +61,8 @@ def check(now=None):
     add("台股盤中走勢", tms((J or {}).get("t") or ""), 25, twd and 575 <= wm <= 805, ("intraday.yml", None))
     J = load("news", "news.json")
     add("新聞", tms((J or {}).get("t") or ""), 75, us_on, ("news.yml", {"mode": "fast"}))
+    J = load("flash", "flash.json")
+    add("突發快訊", tms((J or {}).get("t") or ""), 20, True, None)
     J = load("live-ai", "us.json")
     add("分析師（美股盤中）", tms((J or {}).get("t") or ""), 60, usd and 660 <= em <= 955, None)
     J = load("main", "data/data.json") or {}
