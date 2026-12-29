@@ -5,7 +5,7 @@
 用法：python scripts/intraday.py            # 一直跑到 13:36
       python scripts/intraday.py once       # 只跑一次（測試用）
 """
-import json, math, os, re, subprocess, sys, time, urllib.parse
+import json, math, os, re, socket, subprocess, sys, threading, time, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import update as U  # noqa: E402
 
@@ -65,23 +65,108 @@ def extras(D, core):
     return tse + otc
 
 
-def quotes(codes, with_ix=True):
+def parse(r):
     out = {}
-    for i in range(0, len(codes), 45):
-        part = codes[i:i + 45]
-        ex = "|".join(f"{EXCH.get(c, 'tse')}_{c}.tw" for c in part)
-        if i == 0 and with_ix:
-            ex = "tse_t00.tw|" + ex
-        r = U.get("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?" + urllib.parse.urlencode({"ex_ch": ex, "json": "1", "delay": "0"}), pause=0.4, tries=2)
-        for x in (r or {}).get("msgArray", []) or []:
-            z = U.num(x.get("z"))
-            if z is None:
-                z = U.num((x.get("b") or "").split("_")[0]) or U.num((x.get("a") or "").split("_")[0])
-            sv = lambda k: sum(U.num(v) or 0 for v in (x.get(k) or "").split("_") if v)
-            bv, av = sv("g"), sv("f")
-            out[x.get("c")] = {"bv": bv, "av": av, "n": x.get("n"), "p": z, "y": U.num(x.get("y")), "o": U.num(x.get("o")), "h": U.num(x.get("h")),
-                               "l": U.num(x.get("l")), "v": U.num(x.get("v")), "u": U.num(x.get("u")), "w": U.num(x.get("w")), "tm": x.get("t"), "x": "otc" if x.get("ex") == "otc" else "tse"}
+    for x in (r or {}).get("msgArray", []) or []:
+        z = U.num(x.get("z"))
+        if z is None:
+            z = U.num((x.get("b") or "").split("_")[0]) or U.num((x.get("a") or "").split("_")[0])
+        sv = lambda k: sum(U.num(v) or 0 for v in (x.get(k) or "").split("_") if v)
+        bv, av = sv("g"), sv("f")
+        out[x.get("c")] = {"bv": bv, "av": av, "n": x.get("n"), "p": z, "y": U.num(x.get("y")), "o": U.num(x.get("o")), "h": U.num(x.get("h")),
+                           "l": U.num(x.get("l")), "v": U.num(x.get("v")), "u": U.num(x.get("u")), "w": U.num(x.get("w")), "tm": x.get("t"), "x": "otc" if x.get("ex") == "otc" else "tse"}
     return out
+
+
+# 交易所對 GitHub 主機常常回應很慢（一次 10 秒以上，還會逾時、查不到網址），所以：
+#   自選股自己一小批、最優先；其他分批在背景輪流抓；抓不到就保留上一筆，不會整批消失；主迴圈每 PUSH 秒把手上最新的推出去。
+PUSH = int(os.environ.get("LIVE_PUSH", "30"))
+_dns, _gai = {}, socket.getaddrinfo
+
+
+def _getaddrinfo(host, *a, **k):      # 網址查詢偶爾失敗時，用上一次查到的結果
+    key = (host, a, tuple(sorted(k.items())))
+    for i in range(3):
+        try:
+            _dns[key] = _gai(host, *a, **k)
+            return _dns[key]
+        except OSError:
+            if key in _dns:
+                return _dns[key]
+            if i == 2:
+                raise
+            time.sleep(.5)
+
+
+socket.getaddrinfo = _getaddrinfo
+
+
+def raw_quotes(part, ix, timeout):
+    ex = "|".join(f"{EXCH.get(c, 'tse')}_{c}.tw" for c in part)
+    if ix:
+        ex = "tse_t00.tw|" + ex
+    try:
+        req = urllib.request.Request("https://mis.twse.com.tw/stock/api/getStockInfo.jsp?" + urllib.parse.urlencode({"ex_ch": ex, "json": "1", "delay": "0"}), headers=U.UA)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return parse(json.loads(r.read().decode("utf-8", "replace")))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+class Pump:
+    """3 條線一起抓（每次之間停一下，不猛打）：1 條專抓自選股，2 條輪流抓其他，每 4 批插 1 批冷門股"""
+    def __init__(self, prio, codes, ext):
+        self.q, self.ft, self.qa, self.qf, self.n = {}, {}, {}, {}, [0, 0]
+        self.prio = prio
+        rest = [c for c in codes if c not in prio]
+        self.core = [rest[i:i + 45] for i in range(0, len(rest), 45)]
+        self.ext = [ext[i:i + 45] for i in range(0, len(ext), 45)]
+        self.ci = self.ei = self.k = 0
+        self.lk = threading.Lock()
+        for f in (self.fast, self.slow, self.slow):
+            threading.Thread(target=f, daemon=True).start()
+
+    def put(self, r):
+        now = time.time()
+        self.n[0 if r else 1] += 1
+        with self.lk:
+            for c, v in r.items():
+                if v.get("p"):
+                    self.q[c], self.ft[c] = v, now
+
+    def fast(self):
+        while True:
+            t0 = time.time()
+            self.put(raw_quotes(self.prio, True, 14))
+            time.sleep(max(3, 15 - (time.time() - t0)))
+
+    def slow(self):
+        while True:
+            with self.lk:
+                self.k += 1
+                if self.ext and (self.k % 4 == 0 or not self.core):
+                    b, kind = self.ext[self.ei % len(self.ext)], 1
+                    self.ei += 1
+                else:
+                    b, kind = self.core[self.ci % len(self.core)], 0
+                    self.ci += 1
+            r = raw_quotes(b, False, 18)
+            if kind:
+                self.n[0 if r else 1] += 1
+                for c, v in r.items():
+                    if v.get("p"):
+                        self.qa[c] = [v["p"], v.get("y"), v.get("o"), v.get("h"), v.get("l"), v.get("v"), v.get("n")]
+                        self.qf[c] = time.time()
+            else:
+                self.put(r)
+            time.sleep(1.5)
+
+    def snap(self):
+        """開盤後不用開盤前抓的（那是昨天的收盤和成交量）"""
+        n = U.now_tw()
+        op = time.time() - ((n.hour * 60 + n.minute - 540) * 60 + n.second) if n.hour >= 9 else 0
+        with self.lk:
+            return {c: v for c, v in self.q.items() if self.ft[c] >= op}, {c: v for c, v in list(self.qa.items()) if self.qf.get(c, 0) >= op}
 
 
 def frac_now():
@@ -348,38 +433,29 @@ def main():
     except Exception as e:  # noqa: BLE001
         print("  ! extras", e, file=sys.stderr)
         ext = []
-    QA, cyc = {}, 0
-
-    def ext_loop():  # 背景慢慢抓其他全部股票，不拖慢主清單
-        while True:
-            try:
-                for i in range(0, len(ext), 45):
-                    for c, v in quotes(ext[i:i + 45], False).items():
-                        if v.get("p"):
-                            QA[c] = [v["p"], v.get("y"), v.get("o"), v.get("h"), v.get("l"), v.get("v"), v.get("n")]
-            except Exception as e:  # noqa: BLE001
-                print("  ! extras quotes", e, file=sys.stderr)
-            time.sleep(20)
-
-    if ext:
-        import threading
-        threading.Thread(target=ext_loop, daemon=True).start()
+    prio = [c for c in dict.fromkeys((U.CFG.get("fast") or ["2303", "9933", "4927"]) + (D.get("watch") or []) + (U.CFG.get("watch") or [])) if c][:25]
+    PM = Pump(prio, codes, ext)
+    cyc, tick_at = 0, 0
+    for _ in range(45):      # 等第一輪大致抓到
+        if len(PM.q) >= len(codes) * .6:
+            break
+        time.sleep(1)
     LQ = {}
     try:  # 盤中 K 線預測（背景）：自選股＋當沖候選＋漲跌最大的
         import ip_live
         def movers():
-            r = sorted(((abs(v["p"] / v["y"] - 1), c) for c, v in LQ.items() if v.get("p") and v.get("y") and len(c) == 4 and not c.startswith("00")), reverse=True)
+            r = sorted(((abs(v["p"] / v["y"] - 1), c) for c, v in list(LQ.items()) if v.get("p") and v.get("y") and len(c) == 4 and not c.startswith("00")), reverse=True)
             return [c for _, c in r[:15]]
-        ip_live.IPLive("tw", OUT, os.path.join(os.path.dirname(__file__), ".."), lambda: {c: (v.get("p"), v.get("x"), v.get("o"), v.get("y")) for c, v in LQ.items()}, movers, every=180, cap=560).start()
+        ip_live.IPLive("tw", OUT, os.path.join(os.path.dirname(__file__), ".."), lambda: {c: (v.get("p"), v.get("x"), v.get("o"), v.get("y")) for c, v in list(LQ.items())}, movers, every=180, cap=560).start()
     except Exception as e:  # noqa: BLE001
         print("  ! ip start", e, file=sys.stderr)
     while True:
         t0 = time.time()
         try:
-            Q = quotes(codes)
+            Q, QA = PM.snap()
             if Q:
-                LQ.clear()
                 LQ.update(Q)
+                big = time.time() - tick_at >= INTERVAL - 5          # 急拉急殺、提醒照舊每 90 秒看一次
                 ix = Q.get("t00") or {}
                 if ix.get("p") and ix.get("y"):
                     last_ix = ix
@@ -387,9 +463,14 @@ def main():
                     ix = dict(last_ix, stale=True)
                 cyc += 1
                 obj = {"t": U.now_tw().strftime("%Y-%m-%d %H:%M:%S"), "q": {c: v for c, v in Q.items()}, "qa": dict(QA), "ix": ix, "intra": compute(D, Q)}
-                HIST.append((time.time(), {c: (v.get("p"), v.get("v") or 0) for c, v in Q.items()}, ix.get("p")))
-                del HIST[:-3]
+                if big:
+                    tick_at = time.time()
+                    HIST.append((time.time(), {c: (v.get("p"), v.get("v") or 0) for c, v in Q.items()}, ix.get("p")))
+                    del HIST[:-3]
                 publish(obj, first)
+                first = False
+                if not big:
+                    raise StopIteration
                 try:
                     alerts(D, obj["intra"])
                 except Exception as e:  # noqa: BLE001
@@ -405,14 +486,16 @@ def main():
                     print("  ! price alerts", e, file=sys.stderr)
                 first = False
                 I = obj["intra"]
-                print(obj["t"], "quotes", len(Q), "qa", len(QA), "otc", I["notc"], "rd", I["nrd"], "ro", I["nro"], "jump", I["njump"], "ixmo", I["ixmo"])
+                print(obj["t"], "quotes", len(Q), "qa", len(QA), "otc", I["notc"], "rd", I["nrd"], "ro", I["nro"], "jump", I["njump"], "ixmo", I["ixmo"], "抓成功/失敗", PM.n)
+        except StopIteration:
+            pass
         except Exception as e:  # noqa: BLE001
             print("  ! loop error", e, file=sys.stderr)
         t = U.now_tw()
         mm = t.hour * 60 + t.minute
         if once or mm > 13 * 60 + 36 or mm < 8 * 60 + 30 or t.weekday() >= 5:
             break
-        time.sleep(max(10, INTERVAL - (time.time() - t0)))
+        time.sleep(max(5, PUSH - (time.time() - t0)))
 
 
 if __name__ == "__main__":
